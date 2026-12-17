@@ -1,0 +1,73 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+test.use({ serviceWorkers: 'block' })
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.picture img').first()).toBeVisible()
+  await expect(page.locator('.strip .chosen')).toHaveText('Lava Orange')
+})
+test('Paint, save, reopen, compare and export', async ({ page }) => {
+  await page.getByTitle('Emerald Green').click()
+  await page.getByText('Apply', { exact: true }).click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
+  await page.getByTitle('Save', { exact: true }).click()
+  await expect(page.locator('.car').first()).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
+  await page.getByText('Compare', { exact: true }).click()
+  await expect(page.locator('.slider')).toBeVisible()
+  await page.getByText('Side by side').click()
+  await expect(page.locator('.pair img')).toHaveCount(2)
+  await page.getByText('Done', { exact: true }).click()
+  await page.locator('.bar .export').click()
+  const download = page.waitForEvent('download')
+  await page.getByText('Download image').click()
+  const png = await download
+  expect(png.suggestedFilename()).toMatch(/png$/)
+  const saved = page.waitForEvent('download')
+  await page.getByText('Save project file').click()
+  const path = await (await saved).path()
+  await page.keyboard.press('Escape')
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'p.opencarmods', mimeType: 'application/zip', buffer: await readFile(path) })
+  await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
+})
+test('Mobile, all categories and consent before generation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let sent = 0
+  await page.route('**/api/edit', async (route) => {
+    sent++
+    expect(route.request().postDataJSON().prompt).toContain('spoiler')
+    await route.fulfill({ json: { image: '/wheels.webp' } })
+  })
+  await page.locator('.connect').click()
+  await page.getByText('OpenAI', { exact: true }).click()
+  await page.locator('input[type=password]').fill('test-only')
+  await page.getByText('Use this connection').click()
+  for (let i = 0; i < 9; i++) {
+    await page.locator('aside button').nth(i).click()
+    await expect(page.locator('.inspector h2')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  }
+  await page.locator('.note textarea').fill('Add a spoiler')
+  await page.locator('.generate .primary').click()
+  expect(sent).toBe(0)
+  await page.getByText('Send & generate').click()
+  await expect(page.locator('.strip .chosen')).toHaveText('AI prompt')
+  expect(sent).toBe(1)
+  await page.locator('.lang').click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+  await expect(page.locator('.generate .primary')).toHaveText('Générer un aperçu')
+})
+test('Upload, brush, redact and preserve source', async ({ page }) => {
+  await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
+  await expect(page.locator('.title span')).toHaveText('silver')
+  await page.getByText('Mask', { exact: true }).click()
+  await page.locator('.picture canvas').click()
+  await page.getByText('Redact', { exact: true }).click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Redacted')
+  await page.getByTitle('Undo', { exact: true }).click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Original')
+})

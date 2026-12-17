@@ -1,0 +1,77 @@
+import Dexie, { type Table } from 'dexie'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { z } from 'zod'
+import { create } from 'zustand'
+import i18next from 'i18next'
+const version = z.object({
+  image: z
+    .string()
+    .max(32000000)
+    .regex(/^(?:data:image\/(?:jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*|\/(?:gt3|wheels|silver)\.webp)$/),
+  name: z.string().max(120),
+  prompt: z.string().max(6000).optional(),
+})
+const schema = z
+  .object({
+    format: z.literal(1),
+    title: z.string().max(128),
+    versions: z.array(version).min(1).max(100),
+    index: z.number().int().nonnegative(),
+  })
+  .refine((v) => v.index < v.versions.length)
+export type Version = z.infer<typeof version>
+export type Project = z.infer<typeof schema> & { id: string; favorite: boolean; updated: number }
+export const demo = (): Project => ({
+  format: 1,
+  id: 'demo',
+  title: 'Porsche 911 GT3',
+  index: 2,
+  versions: [
+    { image: '/silver.webp', name: 'Original' },
+    { image: '/wheels.webp', name: 'Cobalt Blue' },
+    { image: '/gt3.webp', name: 'Lava Orange' },
+  ],
+  favorite: false,
+  updated: Date.now(),
+})
+export const uid = () => crypto.randomUUID()
+const db = new Dexie('OpenCarMods') as Dexie & { projects: Table<Project, string> }
+db.version(1).stores({ projects: 'id,updated' })
+export const projects = db.projects
+const lang = localStorage.getItem('language') || 'en'
+i18next.init({
+  lng: lang,
+  resources: { en: { translation: {} }, fr: { translation: {} } },
+  fallbackLng: 'en',
+  initAsync: false,
+})
+export const useLang = create<{ fr: boolean; toggle: () => void }>((set) => ({
+  fr: lang === 'fr',
+  toggle: () =>
+    set((s) => {
+      const code = s.fr ? 'en' : 'fr'
+      localStorage.setItem('language', code)
+      i18next.changeLanguage(code)
+      return { fr: !s.fr }
+    }),
+}))
+export function archive(p: Project) {
+  const data = strToU8(JSON.stringify(schema.parse(p)))
+  if (data.length > 100_000_000) throw Error('100 MB')
+  return new Blob([new Uint8Array(zipSync({ 'project.json': data }, { level: 0 }))], {
+    type: 'application/zip',
+  })
+}
+export async function restore(file: File): Promise<Project> {
+  if (file.size > 101_000_000) throw Error()
+  const contents = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+    filter: (e) => e.name === 'project.json' && e.compression === 0 && e.size <= 100_000_000,
+  })
+  if (!contents['project.json']) throw Error()
+  return {
+    ...schema.parse(JSON.parse(strFromU8(contents['project.json']))),
+    id: uid(),
+    favorite: false,
+    updated: Date.now(),
+  }
+}

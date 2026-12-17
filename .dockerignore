@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!LICENSE
+!tsconfig.json
+!apps/
+!apps/web/
+!apps/web/**
+!apps/server/
+!apps/server/**
+!packages/
+!packages/**
+apps/web/dist
+**/node_modules
+**/.env*
+**/*.opencarmods

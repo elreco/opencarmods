@@ -1,0 +1,76 @@
+import Fastify from 'fastify'
+import helmet from '@fastify/helmet'
+import rateLimit from '@fastify/rate-limit'
+import serve from '@fastify/static'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { existsSync } from 'node:fs'
+import { buildRequest, defaults, relay, unpack } from '../../packages/core/providers.mjs'
+export async function server(transport = fetch) {
+  const app = Fastify({ logger: false, bodyLimit: 16 * 1024 * 1024, requestTimeout: 60000 })
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        upgradeInsecureRequests: null,
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        fontSrc: ["'self'"],
+        workerSrc: ["'self'", 'blob:'],
+        connectSrc: ["'self'", 'https://openrouter.ai', 'http://127.0.0.1:49381'],
+        frameAncestors: ["'none'"],
+      },
+    },
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  })
+  await app.register(rateLimit, {
+    global: false,
+    max: 15,
+    timeWindow: 60000,
+    keyGenerator: (req) => (process.env.FLY_APP_NAME ? req.headers['fly-client-ip'] || req.ip : req.ip),
+  })
+  const custom = process.env.OCM_IMAGE_ENDPOINT
+  app.get('/health', () => ({ ok: true, version: process.env.REVISION || 'dev' }))
+  app.get('/api/providers', () => ({
+    ...defaults,
+    ...(custom ? { custom: process.env.OCM_IMAGE_MODEL || 'default' } : {}),
+  }))
+  let active = 0
+  app.post('/api/edit', { config: { rateLimit: { max: 15, timeWindow: 60000 } } }, async (req, res) => {
+    res.header('Cache-Control', 'no-store')
+    if (req.headers['sec-fetch-site'] === 'cross-site') return res.code(403).send({ error: 'Origin' })
+    const parsed = relay.safeParse(req.body)
+    if (!parsed.success || (parsed.data.provider === 'custom' && !custom))
+      return res.code(400).send({ error: 'Invalid request' })
+    if (active >= 3) return res.code(429).send({ error: 'Busy' })
+    const stop = new AbortController()
+    res.raw.once('close', () => stop.abort())
+    active++
+    try {
+      const [url, init] = buildRequest(parsed.data, custom)
+      const r = await transport(url, {
+        ...init,
+        signal: AbortSignal.any([stop.signal, AbortSignal.timeout(210000)]),
+      })
+      if (!r.ok) {
+        await r.body?.cancel()
+        return res.code(r.status >= 400 ? r.status : 502).send({ error: 'Provider rejected request' })
+      }
+      return unpack(parsed.data.provider, await r.json())
+    } catch (e) {
+      return res
+        .code(e.name === 'TimeoutError' ? 504 : 502)
+        .send({ error: 'Image provider unavailable' })
+    } finally {
+      active--
+    }
+  })
+  app.setErrorHandler((err, req, res) =>
+    res.code(err.statusCode || 500).send({ error: 'Request failed' }),
+  )
+  const root = fileURLToPath(new URL('../web/dist', import.meta.url))
+  if (existsSync(root)) await app.register(serve, { root })
+  return app
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const app = await server()
+  await app.listen({ host: process.env.HOST || '127.0.0.1', port: Number(process.env.PORT || 8080) })
+}
