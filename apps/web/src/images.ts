@@ -89,6 +89,20 @@ export async function composite(src: string, edit: string, lines: Stroke[]) {
   g.drawImage(layer, 0, 0)
   return c.toDataURL('image/png')
 }
+// A coarse silhouette clips the color key to the car in the bundled demo.
+function demoBody(width: number, height: number) {
+  const g = canvas(width, height).getContext('2d')!
+  g.scale(width / 1586, height / 992)
+  const shape = new Path2D(
+    'M144 700 L145 583 L204 513 L261 445 L326 424 L548 405 L577 376 L621 379 Q731 284 803 278 Q1045 251 1210 326 L1456 315 L1454 383 L1382 367 L1378 402 L1427 440 L1454 501 L1460 628 L1425 639 L1288 670 L933 706 L722 725 L581 732 L144 709 Z',
+  )
+  shape.moveTo(931, 622)
+  shape.ellipse(829, 622, 102, 142, 0, 0, Math.PI * 2)
+  shape.moveTo(1430, 590)
+  shape.ellipse(1364, 590, 65, 112, 0, 0, Math.PI * 2)
+  g.fill(shape, 'evenodd')
+  return g.getImageData(0, 0, width, height).data
+}
 export async function local(src: string, lines: Stroke[], hex: string, finish: number, hide = false) {
   const c = await resize(src),
     g = c.getContext('2d')!,
@@ -96,6 +110,7 @@ export async function local(src: string, lines: Stroke[], hex: string, finish: n
   const m = lines.length
     ? maskFor(c, lines).getContext('2d')!.getImageData(0, 0, c.width, c.height).data
     : null
+  const silhouette = m ? null : demoBody(c.width, c.height)
   const data = pixels.data
   const target = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   const clamp = (n: number) => Math.max(0, Math.min(1, n))
@@ -106,10 +121,7 @@ export async function local(src: string, lines: Stroke[], hex: string, finish: n
     // Automatic color key only for the orange body in the bundled demo.
     const alpha = m
       ? m[i + 3] / 255
-      : clamp((r - b - 25) / 65) *
-        clamp((r - green - 15) / 42) *
-        clamp((i / (4 * c.width * c.height) - 0.255) * 100) *
-        clamp((0.75 - i / (4 * c.width * c.height)) * 65)
+      : clamp((r - b - 25) / 65) * clamp((r - green - 15) / 42) * (silhouette![i + 3] / 255)
     if (!alpha) continue
     let value = m ? (0.3 * r + 0.59 * green + 0.11 * b) / 145 : (r + green * 0.18) / 262
     let shine = clamp((value - 0.83) * 1.6) * (1 - (finish === 2 ? 0.8 : finish === 3 ? 0.5 : 0))

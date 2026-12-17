@@ -3,12 +3,33 @@ import { readFile } from 'node:fs/promises'
 test.use({ serviceWorkers: 'block' })
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
   await expect(page.locator('.picture img').first()).toBeVisible()
   await expect(page.locator('.strip .chosen')).toHaveText('Lava Orange')
 })
 test('Paint, save, reopen, compare and export', async ({ page }) => {
   await page.getByTitle('Emerald Green').click()
   await page.getByText('Apply', { exact: true }).click()
+  // The orange key used to tint the sunlit wall and brake calipers.
+  const protectedPixels = await page.locator('.strip img').evaluateAll(async (elements) => {
+    return Promise.all(
+      [elements[2], elements[3]].map(async (el) => {
+        const img = el as HTMLImageElement
+        await img.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+        const ctx = canvas.getContext('2d')!
+        ctx.drawImage(img, 0, 0)
+        return [
+          [300, 273],
+          [861, 589],
+          [1400, 800],
+        ].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data))
+      }),
+    )
+  })
+  expect(protectedPixels[0]).toEqual(protectedPixels[1])
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
   await page.getByTitle('Save', { exact: true }).click()
   await expect(page.locator('.car').first()).toBeVisible()
@@ -28,6 +49,8 @@ test('Paint, save, reopen, compare and export', async ({ page }) => {
   await page.getByText('Save project file').click()
   const path = await (await saved).path()
   await page.keyboard.press('Escape')
+  await page.getByTitle('Undo', { exact: true }).click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Lava Orange')
   await page
     .locator('input[type=file]')
     .first()
