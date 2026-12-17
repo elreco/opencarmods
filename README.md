@@ -6,15 +6,15 @@
 
 ![The OpenCarMods studio with paint samples, an orange 911 and three versions](docs/studio.jpg)
 
-Try a different finish, swap a wheel design, lower the ride height or bring in a photo of a real part. OpenCarMods is an English and French web app. It works without an OpenCarMods account. Local editing is free. AI requests use your own provider and may cost credits.
+Try a different finish, swap a wheel design, lower the ride height or bring in a photo of a real part. OpenCarMods is an English and French web app. It works without an OpenCarMods account. Planning a build is free. Rendering the changes uses your own image provider and may cost credits.
 
 ## Try it in one minute
 
-1. Open the studio and choose a color on the orange demo car. Press **Apply** to keep a version. Use **Compare** to slide between versions.
-2. Upload a JPEG, PNG, WebP or AVIF. Choose **Mask**, brush the panels, erase any overspill and press the check mark. Pick a color and finish for a local preview.
-3. For an AI edit, select Paint, Wrap, Wheels, Body kit, Stance, Lights, Details, Parts or Prompt. Attach up to three references. Try “Fit the wheels from the second image, keeping the tire sidewall and brake calipers.”
-4. Choose **Generate preview** and review the images, destination and editable prompt before sending. You can also use **Manual transfer** with an external chat.
-5. The garage saves versions in this browser. Download a PNG, JPEG, WebP or split image. Back up the entire project with **Export → Save project file**. Reopen it with **Upload photo**.
+1. Upload a JPEG, PNG, WebP or AVIF, or use the demo. The three demo versions are existing photos.
+2. Select a paint color and finish, then choose wheels and a suspension setup. **Your build** updates immediately. Each category keeps its own settings. The photo changes only after rendering.
+3. In **Parts**, add up to three reference photos and pick their locations. Click a build row to edit it or the × to remove it.
+4. Choose **Review changes**. Check the images, automatically generated instructions and destination. Connect an image provider and confirm with **Send & generate** for one combined render. You can also use **Manual transfer to ChatGPT**. No requests to generate images run while you configure the build.
+5. The garage saves versions and pending selections, including reference photos, in this browser. Download a PNG, JPEG, WebP or split image. Back up the entire project with **Export → Save project file**. Reopen it with **Upload photo**.
 
 Preview size and stance are visual approximations. Check physical fitment independently. Models may change details or miss part geometry. Brush a mask to limit the result to selected pixels. The model still receives the full working photo.
 
@@ -25,7 +25,7 @@ Preview size and stance are visual approximations. Check physical fitment indepe
 | [OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) | OAuth with PKCE or an API key in the tab. Browser requests go directly to OpenRouter. The model list comes from its image catalog. |
 | [OpenAI](https://developers.openai.com/api/reference/resources/images/methods/edit) | Personal API key and GPT Image edits via the server. API charges are separate from ChatGPT. |
 | [Gemini](https://ai.google.dev/gemini-api/docs/image-generation) | Google API key and an image-capable Gemini model via the server. |
-| [Claude](https://support.claude.com/en/articles/9002504-can-claude-produce-images) | Optional photo analysis and prompt refinement with an Anthropic key. Review the revised text and choose an image model for the render. |
+| [Claude](https://support.claude.com/en/articles/9002504-can-claude-produce-images) | Optional photo analysis and prompt refinement with an Anthropic key. This makes a separate request only after confirmation. Review the revised text and choose an image model for the render. |
 | ChatGPT | Pair the optional local Codex connector below. Availability depends on your CLI version, workspace and image quota. |
 | Custom | Self-hosters can set a fixed OpenAI-compatible image edit endpoint. |
 

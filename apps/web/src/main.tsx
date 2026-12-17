@@ -14,7 +14,7 @@ import {
   RotateCcw,
   Plug,
   PlugZap,
-  Brush,
+  ListChecks,
   Share2,
   FolderOpen,
   ImagePlus,
@@ -38,11 +38,12 @@ import '@fontsource-variable/manrope/index.css'
 
 import './styles.css'
 import { projects, archive, restore, uid, demo, useLang, type Project } from './storage'
+import { RenderProgress } from './RenderProgress'
 import { Wheel } from './Automotive'
 import { Canvas } from './Canvas'
 import { Connections } from './Connections'
-import { brief, categories, colors, names } from './options'
-import { local, save, readPhoto, exported, composite, type Stroke, picture } from './images'
+import { brief, categories, colors, names, targets, selections, type Settings } from './options'
+import { hasSelection, redact, save, readPhoto, exported, composite, picture } from './images'
 import {
   models,
   generate,
@@ -62,6 +63,7 @@ function App() {
   const [p, setP] = useState<Project>(demo),
     [ready, loaded] = useState(false),
     [items, setItems] = useState<Project[]>([])
+  const [saved, setSaved] = useState<Project | null>()
   const [more, setMore] = useState(false)
   const [dialog, open] = useState(''),
     [msg, show] = useState(''),
@@ -72,17 +74,10 @@ function App() {
     timer.current = window.setTimeout(() => show(''), 4200)
   }
   const [cat, tab] = useState(0),
-    [option, opt] = useState(0),
-    [hex, color] = useState(colors[5]),
-    [amount, setAmount] = useState(20),
-    [camber, setCamber] = useState(0),
-    [note, setNote] = useState(''),
-    [refs, attach] = useState<string[]>([]),
     [list, setList] = useState<Choice[]>([])
-  const [lines, setLines] = useState<Stroke[]>([]),
-    [paint, setPaint] = useState(false),
-    [preview, setPreview] = useState(''),
-    [dirty, change] = useState(false)
+  const [paint, setPaint] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [returnToReview, resume] = useState(false)
   const [provider, selectProvider] = useState<Provider>('openrouter'),
     [busy, wait] = useState(false),
     [prompt, setPrompt] = useState(''),
@@ -112,12 +107,57 @@ function App() {
   const current = p.versions[p.index],
     src = current.image,
     base = p.versions[baseIndex]?.image || p.versions[0].image
+  const draft = p.draft ?? { mods: {}, parts: [], lines: [] }
+  const { mods, parts: photos, lines } = draft
+  const refs = photos.map((part) => part.image)
   const all = categories(t),
-    tool = all[cat],
-    colorName = names[colors.indexOf(hex)] || hex
-  const summary = cat === 0 ? colorName : tool.options[option] || tool.heading
+    tool = all[cat]
+  const { option, hex, amount, camber } = mods[cat] ?? {}
+  const colorName = hex ? names[colors.indexOf(hex)] || hex : t('Original color', 'Couleur d’origine')
+  const changes = selections(draft, t)
+  const count = changes.length
+  const summary = count === 1 ? changes[0].description : count + t(' changes', ' modifications')
   const choice = list.find((m) => m.id === models.openrouter)
-  const text = brief(cat, option, hex, amount, camber, note, refs.length)
+  const connected = !!keys[provider]
+  const selectedRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = selectedRow.current
+    if (row) row.scrollIntoView({ block: 'nearest' })
+  }, [cat, mods, photos])
+  function update(patch: Partial<typeof draft>) {
+    setP({ ...p, draft: { ...draft, ...patch } })
+  }
+  function change(values: Settings) {
+    const settings = { ...mods[cat], ...values }
+    if (
+      cat === 4 &&
+      !settings.amount &&
+      !settings.camber &&
+      (settings.option === undefined || settings.option < 2)
+    )
+      return remove(cat)
+    if (cat === 4 && settings.amount && settings.option === undefined) settings.option = 0
+    if (cat === 2 && settings.option !== undefined) settings.amount ??= 20
+    if (Object.entries(values).every(([key, v]) => mods[cat]?.[key as keyof Settings] === v)) return
+    if (!Object.values(settings).some((value) => value !== undefined)) remove(cat)
+    else update({ mods: { ...mods, [cat]: settings } })
+  }
+  function remove(i: number) {
+    if (i === 7) update({ parts: [] })
+    else {
+      const next = { ...mods }
+      delete next[i]
+      update({ mods: next })
+    }
+  }
+  function switchTool(i: number) {
+    setMore(false)
+    tab(i)
+  }
+  function connect(fromReview = false) {
+    resume(fromReview)
+    open('ai')
+  }
   const error = () =>
     notify(
       t(
@@ -129,7 +169,9 @@ function App() {
     try {
       await projects.put(proj)
       localStorage.setItem('current', proj.id)
+      setSaved(proj)
     } catch {
+      setSaved(null)
       notify(
         t(
           'Storage full or unavailable. Export your project.',
@@ -138,32 +180,17 @@ function App() {
       )
     }
   }
-  function reset(i = cat) {
-    setMore(false)
-    tab(i)
-    opt(0)
-    setAmount(i === 4 ? 30 : 20)
-    setCamber(0)
-    setNote('')
-    color(colors[5])
-    attach([])
-    clear()
-  }
-  function clear() {
-    change(false)
-    setPreview('')
-    setPaint(false)
-    setLines([])
-  }
   function go(project: Project) {
-    reset(0)
+    switchTool(0)
+    setPaint(false)
     baseSelect(0)
     setP(project)
     open('')
   }
   function choose(index: number) {
-    clear()
-    setP({ ...p, index })
+    if (index === p.index) return
+    setPaint(false)
+    setP({ ...p, index, draft: { ...draft, lines: [] } })
     if (index === baseIndex) baseSelect(0)
   }
   function add(image: string, name: string, instruction?: string) {
@@ -173,11 +200,12 @@ function App() {
     }
     setP({
       ...p,
+      draft: instruction ? undefined : { ...draft, lines: [] },
       index: p.versions.length,
       versions: [...p.versions, { image, name, prompt: instruction }],
       updated: Date.now(),
     })
-    clear()
+    setPaint(false)
     open('')
   }
   useEffect(() => {
@@ -214,26 +242,14 @@ function App() {
     )
   }
   useEffect(() => {
-    if (!dirty || cat !== 0 || paint || (!lines.length && src !== '/gt3.webp')) {
-      setPreview('')
-      return
-    }
-    let active = true
-    const id = setTimeout(() => {
-      local(src, lines, hex, option)
-        .then((v) => {
-          if (active) setPreview(v)
-        })
-        .catch(error)
-    }, 65)
-    return () => {
-      active = false
-      clearTimeout(id)
-    }
-  }, [dirty, src, hex, option, lines, cat, paint])
-  useEffect(() => {
     function keyboard(e: KeyboardEvent) {
-      if (dialog || busy || paint || ['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName))
+      if (
+        dialog ||
+        busy ||
+        loading ||
+        paint ||
+        ['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)
+      )
         return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault()
@@ -244,7 +260,8 @@ function App() {
     return () => window.removeEventListener('keydown', keyboard)
   })
   async function upload(f?: File) {
-    if (!f || busy || !ready) return
+    if (!f || busy || loading || !ready) return
+    setLoading(true)
     try {
       if (f.name.endsWith('.opencarmods')) {
         const v = await restore(f)
@@ -260,6 +277,8 @@ function App() {
         })
     } catch {
       error()
+    } finally {
+      setLoading(false)
     }
   }
   function duplicate(v: Project) {
@@ -267,7 +286,7 @@ function App() {
   }
   async function download(share = false) {
     try {
-      const blob = await exported(preview || src, pair ? base : undefined, 'image/' + format)
+      const blob = await exported(src, pair ? base : undefined, 'image/' + format)
       const name = 'opencarmods-' + Date.now() + '.' + format
       const file = new File([blob], name, { type: blob.type })
       if (share && navigator.canShare?.({ files: [file] }))
@@ -277,29 +296,36 @@ function App() {
       if ((e as Error).name !== 'AbortError') notify(t('Export failed', 'Export impossible'))
     }
   }
-  function review(isAssistant = false) {
-    if (cat === 8 && !note.trim()) {
-      notify(t('Describe your changes first.', 'Décrivez les modifications.'))
+  function review() {
+    if (!count || loading || !ready || busy) return
+    if (p.versions.length >= 100) {
+      notify(t('Project full. Start a new project.', 'Projet plein. Créez un projet.'))
       return
     }
-
-    if (cat === 7 && !refs.length) {
-      notify(t('Add a part photo first.', 'Ajoutez une photo de la pièce.'))
-      parts.current?.click()
+    if (lines.length && !hasSelection(lines)) {
+      setPaint(true)
+      notify(
+        t(
+          'Empty mask. Brush an area or clear the mask.',
+          'Masque vide. Peignez une zone ou effacez le masque.',
+        ),
+      )
       return
     }
-    assist(isAssistant)
-    setPrompt(text)
+    assist(false)
+    setPrompt(brief(draft))
     open('review')
   }
   async function run() {
+    if (!count || ctrl.current || loading) return
     const id = assistant ? 'claude' : provider
     if (!keys[id]) {
-      open('ai')
+      connect(true)
       return
     }
     const abort = new AbortController()
     ctrl.current = abort
+    show('')
     wait(true)
     try {
       const result = await generate(
@@ -309,7 +335,10 @@ function App() {
         AbortSignal.any([abort.signal, AbortSignal.timeout(310000)]),
         choice,
       )
+      if (abort.signal.aborted) return
       if (assistant) {
+        if (typeof result.prompt !== 'string' || !result.prompt.trim() || result.prompt.length > 5000)
+          throw Error()
         setPrompt(result.prompt)
         assist(false)
         return
@@ -335,6 +364,7 @@ function App() {
             ),
         )
     } finally {
+      ctrl.current = null
       wait(false)
     }
   }
@@ -342,22 +372,23 @@ function App() {
     ai: t('AI connections', 'Connexions IA'),
     garage: t('My garage', 'Mon garage'),
     export: t('Export & share', 'Exporter et partager'),
-    review: assistant
-      ? t('Review with Claude', 'Analyser avec Claude')
-      : t('Generate preview', 'Générer un aperçu'),
+    review: busy
+      ? assistant
+        ? t('Photo analysis', 'Analyse de la photo')
+        : t('AI render', 'Rendu IA')
+      : assistant
+        ? t('Review with Claude', 'Analyser avec Claude')
+        : t('Review changes', 'Vérifier les choix'),
     name: t('Project settings', 'Réglages du projet'),
     compare: t('Compare versions', 'Comparer les versions'),
     help: t('Welcome to OpenCarMods', 'Bienvenue sur OpenCarMods'),
   }
   const AI = keys[provider] ? providers[provider] : t('Connect AI', 'Connecter une IA')
 
-  const picker = (i: number) => {
-    opt(i)
-    change(true)
-  }
+  const picker = (i: number) =>
+    change({ option: i, ...(cat === 4 && amount === undefined ? { amount: 30 } : {}) })
   const swatch = (v: string) => {
-    color(v.toUpperCase())
-    change(true)
+    if (/^#[0-9a-f]{6}$/i.test(v)) change({ hex: v.toUpperCase() })
   }
   return (
     <div
@@ -384,12 +415,19 @@ function App() {
         multiple
         accept="image/*"
         onChange={async (e) => {
+          const files = Array.from(e.target.files || []).slice(0, 3 - refs.length)
+          e.target.value = ''
+          if (!files.length || loading) return
+          setLoading(true)
           try {
-            const files = Array.from(e.target.files || []).slice(0, 3 - refs.length)
-            e.target.value = ''
-            attach([...refs, ...(await Promise.all(files.map((f) => readPhoto(f, 1024))))])
+            const added = await Promise.all(
+              files.map(async (f) => ({ image: await readPhoto(f, 1024), target: 0 })),
+            )
+            update({ parts: [...photos, ...added] })
           } catch {
             error()
+          } finally {
+            setLoading(false)
           }
         }}
       />
@@ -401,15 +439,19 @@ function App() {
         onChange={async (e) => {
           const f = e.target.files?.[0]
           e.target.value = ''
-          if (f)
+          if (f && !loading) {
+            setLoading(true)
             try {
               add(await composite(src, await readPhoto(f), lines), summary, prompt)
             } catch {
               error()
+            } finally {
+              setLoading(false)
             }
+          }
         }}
       />
-      <header>
+      <header inert={!ready || loading}>
         <div className="top">
           <button className="brand" onClick={() => open('help')}>
             <img src="/mark.svg" alt="" />
@@ -449,13 +491,13 @@ function App() {
               </button>
               <button
                 className="save"
+                aria-busy={saved !== null && saved !== p}
                 title={t('Save', 'Enregistrer')}
                 onClick={() => {
-                  if (preview) add(preview, summary, text)
-                  else keep(p).then(() => open('garage'))
+                  keep(p).then(() => open('garage'))
                 }}
               >
-                <Save />
+                {saved === null || saved === p ? <Save /> : <LoaderCircle className="saving" />}
                 <span>{t('Save', 'Enregistrer')}</span>
               </button>
               <button
@@ -470,7 +512,7 @@ function App() {
           </div>
         </div>
       </header>
-      <main aria-busy={!ready} inert={!ready}>
+      <main aria-busy={!ready || loading} inert={!ready || loading}>
         <div className="work">
           <aside>
             {all.map(({ name, icon: Icon }, i) => (
@@ -478,19 +520,10 @@ function App() {
                 key={i}
                 className={cat === i ? 'sel' : ''}
                 aria-pressed={cat === i}
-                onClick={() => {
-                  if (cat !== i) {
-                    setMore(false)
-                    tab(i)
-                    opt(0)
-                    setAmount(i === 4 ? 30 : 20)
-                    setPreview('')
-                    change(false)
-                    setNote('')
-                  }
-                }}
+                onClick={() => switchTool(i)}
               >
                 <Icon />
+                {changes.some((item) => item.index === i) && <i className="picked" />}
                 <span>{name}</span>
               </button>
             ))}
@@ -523,8 +556,8 @@ function App() {
                   <button
                     className="plain square"
                     title={t('Undo', 'Annuler')}
-                    disabled={!p.index && !preview}
-                    onClick={() => (preview ? clear() : choose(p.index - 1))}
+                    disabled={!p.index}
+                    onClick={() => choose(p.index - 1)}
                   >
                     <Undo2 />
                   </button>
@@ -539,23 +572,18 @@ function App() {
                 </div>
               }
               t={t}
-              src={preview || src}
-              base={preview ? src : base}
+              src={src}
+              base={base}
+              pending={count}
               demo={src.startsWith('/')}
               lines={lines}
-              setLines={(l) => {
-                setLines(l)
-                if (l.length) change(true)
-              }}
+              setLines={(lines) => update({ lines })}
               paint={paint}
               setPaint={setPaint}
               hide={async () => {
-                if (lines.length)
-                  add(await local(src, lines, '#000000', 0, true), t('Redacted', 'Masqué'))
+                if (hasSelection(lines)) add(await redact(src, lines), t('Redacted', 'Masqué'))
+                else notify(t('Brush an area first.', 'Peignez d’abord une zone.'))
               }}
-              preview={!!preview}
-              discard={clear}
-              commit={() => add(preview, summary, text)}
             />
             <div className="history">
               <div className="row historyHead">
@@ -604,6 +632,7 @@ function App() {
                 ))}
                 <button
                   className="add"
+                  disabled={!count || loading}
                   title={t('New version', 'Nouvelle version')}
                   onClick={() => review()}
                 >
@@ -618,7 +647,8 @@ function App() {
               <button
                 className="plain"
                 title={t('Reset settings', 'Réinitialiser')}
-                onClick={() => reset()}
+                disabled={!mods[cat] && !(cat === 7 && photos.length)}
+                onClick={() => remove(cat)}
               >
                 <RotateCcw />
                 {t('Reset', 'Réinitialiser')}
@@ -634,7 +664,12 @@ function App() {
               {cat !== 0 && tool.options.length > 0 && (
                 <div className="options">
                   {tool.options.map((o, i) => (
-                    <button key={i} onClick={() => picker(i)} className={i === option ? 'sel' : ''}>
+                    <button
+                      key={i}
+                      aria-pressed={i === option}
+                      onClick={() => picker(i)}
+                      className={i === option ? 'sel' : ''}
+                    >
                       <span className={'sample sample' + cat + ' v' + i}>
                         {cat === 2 ? <Wheel index={i} /> : <tool.icon />}
                       </span>
@@ -643,10 +678,15 @@ function App() {
                   ))}
                 </div>
               )}
-              {[0, 1, 2, 5, 6].includes(cat) && (
+              {([0, 1, 2].includes(cat) || ((cat === 5 || cat === 6) && option !== undefined)) && (
                 <div>
                   <div className="row field">
                     <b>{t('Color palette', 'Nuancier')}</b>
+                    {hex && (
+                      <button className="plain" onClick={() => change({ hex: undefined })}>
+                        {t('Original color', 'Couleur d’origine')}
+                      </button>
+                    )}
                   </div>
                   <div className="swatches">
                     {colors.map((c, i) => (
@@ -666,25 +706,29 @@ function App() {
                   <div className="colorInput row">
                     <label
                       title={t('Custom color', 'Couleur personnalisée')}
-                      style={{ backgroundColor: hex }}
+                      style={{
+                        backgroundColor: hex || 'transparent',
+                        border: hex ? undefined : '1px dashed #83868f',
+                      }}
                     >
                       <input
                         type="color"
                         aria-label="Color"
-                        value={hex}
+                        value={hex || '#ffffff'}
                         onChange={(e) => swatch(e.target.value)}
                       />
                     </label>
                     <span>{colorName}</span>
                     <input
-                      key={hex}
+                      key={hex || 'default'}
                       aria-label="HEX"
                       maxLength={7}
-                      defaultValue={hex}
+                      defaultValue={hex || ''}
+                      placeholder="#HEX"
                       onBlur={(e) => {
                         let v = e.target.value.replace('#', '')
                         if (/^[a-f0-9]{6}$/i.test(v)) swatch('#' + v)
-                        else e.target.value = hex
+                        else e.target.value = hex || ''
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') e.currentTarget.blur()
@@ -736,98 +780,149 @@ function App() {
               {[2, 4].includes(cat) && (
                 <label>
                   {cat === 2 ? t('Rim diameter', 'Diamètre') : t('Ride height change', 'Hauteur')} ·{' '}
-                  {amount}
+                  {amount ?? (cat === 2 ? 20 : 30)}
                   {cat === 2 ? '″' : ' mm'}
                   <input
                     type="range"
                     min={cat === 2 ? 14 : 0}
                     max={cat === 2 ? 24 : 130}
-                    value={amount}
-                    onChange={(e) => setAmount(+e.target.value)}
+                    value={amount ?? (cat === 2 ? 20 : 30)}
+                    onChange={(e) => change({ amount: +e.target.value })}
                   />
                 </label>
               )}
               {cat === 4 && (
                 <label>
-                  {t('Camber', 'Carrossage')} · {camber}°
+                  {t('Camber', 'Carrossage')} · {camber ?? 0}°
                   <input
                     type="range"
                     min="-15"
                     max="5"
-                    value={camber}
-                    onChange={(e) => setCamber(+e.target.value)}
+                    value={camber ?? 0}
+                    onChange={(e) => change({ camber: +e.target.value })}
                   />
                 </label>
               )}
               {cat === 7 && (
-                <p>
-                  {t(
-                    'Attach up to three photos of real parts. Describe where to install them below.',
-                    'Joignez jusqu’à trois photos de pièces réelles. Indiquez leur emplacement.',
-                  )}
-                </p>
-              )}
-              <div>
-                <div className="row field">
-                  <b>
-                    {cat === 8 ? t('Your prompt', 'Votre consigne') : t('Instructions', 'Instructions')}
-                  </b>
-                  {cat !== 8 && <span>{t('Optional', 'Facultatif')}</span>}
-                </div>
-                <div className="note">
-                  <textarea
-                    maxLength={1400}
-                    rows={cat === 8 ? 7 : 2}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder={
-                      cat === 0
-                        ? t(
-                            'e.g. Keep the roof and mirrors black…',
-                            'Ex. Garder le toit et les rétros noirs…',
-                          )
-                        : t('Describe the look you want…', 'Décrivez votre idée…')
-                    }
-                  />
-                  <div className="row gap-2">
-                    <button
-                      className="plain"
-                      disabled={refs.length >= 3}
-                      onClick={() => parts.current?.click()}
-                    >
-                      <ImagePlus />
-                      {t('Add reference', 'Référence')}
-                    </button>
-                    {refs.map((r, i) => (
-                      <button
-                        className="ref"
-                        key={i}
-                        onClick={() => attach(refs.filter((_, j) => i !== j))}
+                <div className="partsList">
+                  <p>
+                    {t(
+                      'Add up to three reference photos. Choose where each part goes, or let the model match it.',
+                      'Ajoutez jusqu’à trois photos de référence. Précisez l’emplacement ou laissez l’IA le reconnaître.',
+                    )}
+                  </p>
+                  {photos.map((part, i) => (
+                    <div key={i} className="row gap-2">
+                      <img src={part.image} alt="" />
+                      <select
+                        aria-label={t('Location', 'Emplacement') + ' ' + (i + 1)}
+                        value={part.target}
+                        onChange={(e) =>
+                          update({
+                            parts: photos.map((x, j) =>
+                              i === j ? { ...x, target: Number(e.target.value) } : x,
+                            ),
+                          })
+                        }
                       >
-                        <img src={r} />
+                        {targets(t).map((target, index) => (
+                          <option key={index} value={index}>
+                            {target}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        className="plain square"
+                        title={t('Remove photo', 'Retirer la photo')}
+                        onClick={() => update({ parts: photos.filter((_, j) => i !== j) })}
+                      >
                         <X />
                       </button>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
+                  <button
+                    className="wide"
+                    disabled={loading || refs.length >= 3}
+                    onClick={() => parts.current?.click()}
+                  >
+                    <ImagePlus />
+                    {t('Add photos', 'Ajouter des photos')}
+                  </button>
                 </div>
-              </div>
-              {cat === 0 && src !== '/gt3.webp' && !lines.length && (
-                <button className="wide" onClick={() => setPaint(true)}>
-                  <Brush />
-                  {t('Select area for free paint preview', 'Sélection pour un aperçu gratuit')}
-                </button>
               )}
             </motion.div>
+            <section className="build" aria-label={t('Selected changes', 'Modifications choisies')}>
+              <div className="row buildHead">
+                <ListChecks />
+                <b>{t('Your build', 'Modifications')}</b>
+                <span>{count}</span>
+                {count > 0 && (
+                  <button className="plain" onClick={() => update({ mods: {}, parts: [] })}>
+                    {t('Clear all', 'Tout effacer')}
+                  </button>
+                )}
+              </div>
+              <div aria-live="polite" aria-atomic="true" className="chips">
+                {!count && (
+                  <p>
+                    {t(
+                      'Select changes here, then generate one AI preview.',
+                      'Choisissez vos modifications, puis générez un seul rendu IA.',
+                    )}
+                  </p>
+                )}
+                {changes.map(({ index, hex, description }) => {
+                  const section = all[index]
+                  return (
+                    <div key={index} ref={index === cat ? selectedRow : undefined} className="chip">
+                      <button
+                        className="plain"
+                        onClick={() => switchTool(index)}
+                        title={section.heading + ' · ' + description}
+                      >
+                        {hex ? <i style={{ background: hex }} /> : <section.icon />}
+                        <span>{section.name}</span>
+                        <b>{description}</b>
+                      </button>
+                      <button
+                        className="plain square"
+                        title={t('Remove ', 'Retirer ') + section.name}
+                        onClick={() => remove(index)}
+                      >
+                        <X />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+              {count > 0 && (
+                <p className="statusLine" role="status">
+                  {connected
+                    ? t(
+                        'All changes will render together after confirmation.',
+                        'Un seul rendu après confirmation.',
+                      )
+                    : t(
+                        'Connect an AI to render these changes.',
+                        'Connectez une IA pour générer le rendu.',
+                      )}
+                </p>
+              )}
+            </section>
             <div className="generate">
-              <button className="primary wide" onClick={() => review()}>
+              <button
+                className="primary wide"
+                disabled={!count || !ready || loading}
+                onClick={() => review()}
+              >
                 <Aperture />
-                {t('Generate preview', 'Générer un aperçu')}
+                {t('Review changes', 'Vérifier les choix')}
               </button>
-              <button className="plain wide provider connect" title={AI} onClick={() => open('ai')}>
+              <button className="plain wide provider connect" title={AI} onClick={() => connect()}>
                 {keys[provider] ? (
                   <>
                     <i />
-                    {models[provider]}
+                    <span>{models[provider]}</span>
                   </>
                 ) : (
                   <>
@@ -845,7 +940,7 @@ function App() {
       <Dialog.Root
         open={!!dialog}
         onOpenChange={(v) => {
-          if (!v && !busy) open('')
+          if (!v && !busy && !loading) open(dialog === 'ai' && returnToReview ? 'review' : '')
         }}
       >
         <Dialog.Portal>
@@ -863,7 +958,8 @@ function App() {
                   t,
                   active: provider,
                   setActive: selectProvider,
-                  close: () => open(''),
+                  saving: saved !== null && saved !== p,
+                  close: () => open(returnToReview ? 'review' : ''),
                   notify,
                   list,
                   setList,
@@ -902,8 +998,8 @@ function App() {
                 </h2>
                 <p>
                   {t(
-                    'Upload a car, choose a modification and describe the look. For a free paint preview, brush the body with Mask and choose a color. Use the shield to cover a license plate before sending.',
-                    'Importez votre voiture et choisissez une modification. Pour un aperçu gratuit, peignez un masque puis choisissez une couleur. Le bouclier permet de cacher une plaque avant envoi.',
+                    'Select changes across categories. Your build updates immediately. Review and confirm once to generate the whole image. The shield in Mask hides a plate before sending.',
+                    'Choisissez des modifications dans plusieurs catégories. Le récapitulatif se met à jour immédiatement. Vérifiez et confirmez pour générer un seul rendu. Le bouclier dans Masque permet de cacher une plaque avant l’envoi.',
                   )}
                 </p>
                 <p>
@@ -1008,7 +1104,7 @@ function App() {
             )}
             {dialog === 'export' && (
               <>
-                <img className="banner" src={preview || src} />
+                <img className="banner" src={src} />
                 <div className="row gap-2">
                   {['png', 'jpeg', 'webp'].map((f) => (
                     <button key={f} className={format === f ? 'sel' : ''} onClick={() => setFormat(f)}>
@@ -1055,19 +1151,13 @@ function App() {
             {dialog === 'review' && (
               <>
                 {busy ? (
-                  <div className="waiting">
-                    <LoaderCircle className="spin" />
-                    <h2>
-                      {t('Working with', 'Traitement avec')} {providers[assistant ? 'claude' : provider]}
-                    </h2>
-                    <p>
-                      {t(
-                        'Cancelling may not stop provider billing.',
-                        'Une annulation peut rester facturée par le fournisseur.',
-                      )}
-                    </p>
-                    <button onClick={() => ctrl.current?.abort()}>{t('Cancel', 'Annuler')}</button>
-                  </div>
+                  <RenderProgress
+                    t={t}
+                    src={src}
+                    provider={providers[assistant ? 'claude' : provider]}
+                    assistant={assistant}
+                    cancel={() => ctrl.current?.abort()}
+                  />
                 ) : (
                   <>
                     <div className="reviewPics">
@@ -1075,43 +1165,68 @@ function App() {
                         <img key={i} src={s} />
                       ))}
                     </div>
-                    <textarea
-                      rows={5}
-                      value={prompt}
-                      maxLength={5000}
-                      onChange={(e) => setPrompt(e.target.value)}
-                    />
-                    <button onClick={() => open('ai')} className="wide">
-                      <PlugZap />
-                      {assistant ? 'Claude' : AI}
-                      <ChevronRight />
-                    </button>
-                    <small>
-                      {t(
-                        'Sends only the images above and this prompt to',
-                        'Envoi des images ci-dessus et de la consigne à',
-                      )}{' '}
-                      {providers[assistant ? 'claude' : provider]} ·{' '}
-                      {models[assistant ? 'claude' : provider]}{' '}
-                      {assistant || !['codex', 'openrouter'].includes(provider)
-                        ? t('via our stateless relay.', 'via notre relais sans stockage.')
-                        : '.'}{' '}
-                      {t(
-                        'Provider quotas or charges apply.',
-                        'Quotas et tarifs du fournisseur applicables.',
-                      )}{' '}
-                      {lines.length > 0 &&
-                        t(
-                          'Mask applied locally to the result.',
-                          'Masque appliqué au résultat localement.',
+                    <div className="reviewList">
+                      {changes.map(({ index, description }) => (
+                        <div key={index} className="row">
+                          <b>{all[index].name}</b>
+                          <span>
+                            {index === 7
+                              ? photos.map((p, i) => i + 1 + ' · ' + targets(t)[p.target]).join(', ')
+                              : description}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <details open={assistant === false && prompt !== brief(draft)}>
+                      <summary>
+                        {t('View generated instructions', 'Voir les instructions générées')}
+                      </summary>
+                      <p className="instructions">{prompt}</p>
+                    </details>
+                    {!connected && !assistant && (
+                      <p className="connectionNotice">
+                        {t(
+                          'No image provider connected. Connect your account or API key, or transfer manually to ChatGPT below.',
+                          'Aucune IA d’image connectée. Utilisez votre compte, une clé API ou le transfert manuel vers ChatGPT ci-dessous.',
                         )}
-                    </small>
+                      </p>
+                    )}
+                    {(connected || assistant) && (
+                      <button onClick={() => connect(true)} className="wide">
+                        <PlugZap />
+                        {assistant ? 'Claude' : AI}
+                        <ChevronRight />
+                      </button>
+                    )}
+                    {(connected || assistant) && (
+                      <small>
+                        {t(
+                          'Sends only the images above and this prompt to',
+                          'Envoi des images ci-dessus et de la consigne à',
+                        )}{' '}
+                        {providers[assistant ? 'claude' : provider]} ·{' '}
+                        {models[assistant ? 'claude' : provider]}{' '}
+                        {assistant || !['codex', 'openrouter'].includes(provider)
+                          ? t('via our stateless relay.', 'via notre relais sans stockage.')
+                          : '.'}{' '}
+                        {t(
+                          'Provider quotas or charges apply.',
+                          'Quotas et tarifs du fournisseur applicables.',
+                        )}{' '}
+                        {lines.length > 0 &&
+                          t(
+                            'The whole photo is sent. Only masked areas will change.',
+                            'La photo entière est envoyée. Seule la zone du masque sera modifiée.',
+                          )}
+                      </small>
+                    )}
                     {rate && (
                       <small>
                         OpenRouter · {t('Indicative output rate', 'Tarif indicatif en sortie')} {rate}
                       </small>
                     )}
-                    {choice &&
+                    {connected &&
+                      choice &&
                       provider === 'openrouter' &&
                       !assistant &&
                       choice.max < refs.length + 1 && (
@@ -1124,8 +1239,10 @@ function App() {
                       )}
                     <button
                       disabled={
+                        loading ||
                         !prompt.trim() ||
                         !!(
+                          connected &&
                           !assistant &&
                           provider === 'openrouter' &&
                           choice &&
@@ -1137,14 +1254,19 @@ function App() {
                     >
                       <ArrowRight />
                       {!keys[assistant ? 'claude' : provider]
-                        ? t('Set up AI', 'Configurer l’IA')
+                        ? t('Connect AI', 'Connecter une IA')
                         : assistant
                           ? t('Refine prompt', 'Améliorer la consigne')
                           : t('Send & generate', 'Envoyer et générer')}
                     </button>
-                    {!assistant && keys.claude && (
+                    {assistant && (
+                      <button onClick={() => assist(false)}>
+                        {t('Back to review', 'Retour au récapitulatif')}
+                      </button>
+                    )}
+                    {!assistant && keys.claude && prompt === brief(draft) && (
                       <button onClick={() => assist(true)}>
-                        {t('Review with Claude', 'Analyser avec Claude')}
+                        {t('Optional analysis with Claude', 'Analyse facultative avec Claude')}
                       </button>
                     )}
                     <details>
@@ -1188,6 +1310,14 @@ function App() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+      {(!ready || loading) && (
+        <div className="fileBusy" role="status">
+          <LoaderCircle />
+          {!ready
+            ? t('Opening studio…', 'Ouverture du studio…')
+            : t('Preparing images…', 'Préparation des images…')}
+        </div>
+      )}
       {msg && (
         <div role="status" className="toast">
           {msg}

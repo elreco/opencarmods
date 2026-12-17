@@ -5,6 +5,7 @@ import type { Translate } from './options'
 export function Connections({
   t,
   active,
+  saving,
   setActive,
   close,
   notify,
@@ -13,6 +14,7 @@ export function Connections({
 }: {
   t: Translate
   active: Provider
+  saving: boolean
   setActive: (v: Provider) => void
   close: () => void
   notify: (v: string) => void
@@ -101,7 +103,7 @@ export function Connections({
       </div>
       {id === 'openrouter' && (
         <>
-          <button className="wide primary" onClick={authorize}>
+          <button className="wide primary" disabled={saving || pending} onClick={authorize}>
             {t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
             <ExternalLink />
           </button>
@@ -198,7 +200,9 @@ export function Connections({
           onClick={connect}
         >
           <KeyRound />
-          {pending ? '…' : t('Use this connection', 'Utiliser cette connexion')}
+          {pending
+            ? t('Connecting…', 'Connexion…')
+            : t('Use this connection', 'Utiliser cette connexion')}
         </button>
       </div>
     </div>

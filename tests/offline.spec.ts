@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test'
-test('First visit caches the studio for offline painting', async ({ page, context, browserName }) => {
+test('First visit caches the studio for offline configuration', async ({
+  page,
+  context,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium', 'Playwright offline service worker coverage uses Chromium')
   await page.goto('/')
   await page.evaluate(async () => {
@@ -9,7 +13,8 @@ test('First visit caches the studio for offline painting', async ({ page, contex
   try {
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.getByTitle('Emerald Green').click({ timeout: 8000 })
-    await expect(page.getByText('Apply', { exact: true })).toBeVisible()
+    await expect(page.locator('.chip')).toContainText('Emerald Green')
+    await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/gt3.webp')
   } finally {
     await context.setOffline(false)
   }

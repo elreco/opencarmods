@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 test.use({ serviceWorkers: 'block' })
 test.beforeEach(async ({ page }) => {
@@ -7,30 +7,21 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.picture img').first()).toBeVisible()
   await expect(page.locator('.strip .chosen')).toHaveText('Lava Orange')
 })
-test('Paint, save, reopen, compare and export', async ({ page }) => {
-  await page.getByTitle('Emerald Green').click()
-  await page.getByText('Apply', { exact: true }).click()
-  // The orange key used to tint the sunlit wall and brake calipers.
-  const protectedPixels = await page.locator('.strip img').evaluateAll(async (elements) => {
-    return Promise.all(
-      [elements[2], elements[3]].map(async (el) => {
-        const img = el as HTMLImageElement
-        await img.decode()
-        const canvas = document.createElement('canvas')
-        canvas.width = img.naturalWidth
-        canvas.height = img.naturalHeight
-        const ctx = canvas.getContext('2d')!
-        ctx.drawImage(img, 0, 0)
-        return [
-          [300, 273],
-          [861, 589],
-          [1400, 800],
-        ].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data))
-      }),
-    )
-  })
-  expect(protectedPixels[0]).toEqual(protectedPixels[1])
+async function connect(page: Page, review = false) {
+  await page.route('https://openrouter.ai/**', (route) => route.fulfill({ json: { data: [] } }))
+  await page.locator(review ? '.modal .primary' : '.connect').click()
+  await page.getByText('OpenAI', { exact: true }).click()
+  await page.locator('input[type=password]').fill('test-only')
+  await page.getByText('Use this connection').click()
+}
+test('Generate, save, reopen, compare and export', async ({ page }) => {
+  await page.route('**/api/edit', (route) => route.fulfill({ json: { image: '/wheels.webp' } }))
+  await connect(page)
+  await page.getByTitle('Emerald Green', { exact: true }).click()
+  await page.locator('.generate .primary').click()
+  await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
+  await expect(page.locator('.generate .primary')).toBeDisabled()
   await page.getByTitle('Save', { exact: true }).click()
   await expect(page.locator('.car').first()).toBeVisible()
   await page.reload()
@@ -57,33 +48,131 @@ test('Paint, save, reopen, compare and export', async ({ page }) => {
     .setInputFiles({ name: 'p.opencarmods', mimeType: 'application/zip', buffer: await readFile(path) })
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
 })
-test('Mobile, all categories and consent before generation', async ({ page }) => {
+test('Mobile build combines independent settings in one confirmed render', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  let sent = 0
+  const requests: string[] = []
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
   await page.route('**/api/edit', async (route) => {
-    sent++
-    expect(route.request().postDataJSON().prompt).toContain('spoiler')
+    requests.push(route.request().postDataJSON().prompt)
+    await gate
     await route.fulfill({ json: { image: '/wheels.webp' } })
   })
-  await page.locator('.connect').click()
-  await page.getByText('OpenAI', { exact: true }).click()
-  await page.locator('input[type=password]').fill('test-only')
-  await page.getByText('Use this connection').click()
-  for (let i = 0; i < 9; i++) {
-    await page.locator('aside button').nth(i).click()
+  const review = page.locator('.generate .primary')
+  await expect(review).toBeDisabled()
+  const tools = page.locator('aside button[aria-pressed]')
+  await expect(tools).toHaveCount(8)
+  for (let i = 7; i >= 0; i--) {
+    await tools.nth(i).click()
     await expect(page.locator('.inspector h2')).toBeVisible()
+    await expect(page.locator('textarea')).toHaveCount(0)
+    await expect(review).toBeDisabled()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   }
-  await page.locator('.note textarea').fill('Add a spoiler')
-  await page.locator('.generate .primary').click()
-  expect(sent).toBe(0)
-  await expect(page.locator('svg[class*="sparkle"]')).toHaveCount(0)
-  await page.getByText('Send & generate').click()
-  await expect(page.locator('.strip .chosen')).toHaveText('AI prompt')
-  expect(sent).toBe(1)
+  await page.getByTitle('Emerald Green', { exact: true }).click()
+  await expect(page.locator('.statusLine')).toContainText('Connect')
+  await page.locator('.finishes button').nth(2).click()
+  await tools.nth(2).click()
+  await page.getByText('Multi-spoke', { exact: true }).click()
+  await page.getByTitle('GT Silver').click()
+  await page.locator('.form input[type=range]').fill('21')
+  await tools.nth(4).click()
+  await page.getByText('Lowered', { exact: true }).click()
+  await page.locator('.form input[type=range]').first().fill('45')
+  await tools.nth(3).click()
+  await page.getByText('Rear wing', { exact: true }).click()
+  await page.getByTitle('Remove Body kit', { exact: true }).click()
+  await tools.first().click()
+  await expect(page.getByTitle('Emerald Green', { exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.chip')).toHaveCount(3)
+  await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/gt3.webp')
+  await review.click()
+  await expect(page.locator('.connectionNotice')).toBeVisible()
+  await connect(page, true)
+  await expect(page.locator('.reviewList .row')).toHaveCount(3)
+  await expect(page.locator('textarea, svg[class*="sparkle"]')).toHaveCount(0)
+  expect(requests).toHaveLength(0)
+  await page.getByText('Send & generate').evaluate((el) => {
+    ;(el as HTMLElement).click()
+    ;(el as HTMLElement).click()
+  })
+  await expect(page.locator('.waiting')).toBeVisible()
+  await expect.poll(() => requests.length).toBe(1)
+  release()
+  await expect(page.locator('.strip .chosen')).toHaveText('3 changes')
+  expect(requests).toHaveLength(1)
+  for (const term of ['#19805D', 'Matte', 'Multi-spoke', '21 inch', '#ADB2B8', 'Lowered', '45 mm'])
+    expect(requests[0]).toContain(term)
+  expect(requests[0]).not.toContain('Rear wing')
+  await expect(page.locator('.chip')).toHaveCount(0)
   await page.locator('.lang').click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
-  await expect(page.locator('.generate .primary')).toHaveText('Générer un aperçu')
+  await expect(review).toHaveText('Vérifier les choix')
+})
+test('Part locations survive reload, errors without automatic retries', async ({ page }) => {
+  await page.locator('aside button').nth(7).click()
+  await page.locator('input[type=file]').nth(1).setInputFiles('apps/web/public/silver.webp')
+  await page.getByLabel('Location 1').selectOption({ label: 'Spoiler' })
+  await expect(page.locator('.chip')).toContainText('Spoiler')
+  await expect(page.locator('.save')).toHaveAttribute('aria-busy', 'false')
+  await page.reload()
+  await expect(page.locator('.chip')).toContainText('Spoiler')
+  await connect(page)
+  let calls = 0
+  await page.route('**/api/edit', async (route) => {
+    const body = route.request().postDataJSON()
+    expect(body.prompt).toContain('Image 2: Spoiler')
+    expect(body.images).toHaveLength(2)
+    if (++calls === 1) await route.fulfill({ status: 429 })
+    else await route.abort()
+  })
+  await page.locator('.generate .primary').click()
+  const send = page.getByText('Send & generate')
+  await send.click()
+  await expect(page.getByText('Rate limit reached')).toBeVisible()
+  await expect(send).toBeEnabled()
+  await page.keyboard.press('Escape')
+  expect(calls).toBe(1)
+  await expect(page.locator('.chip')).toHaveCount(1)
+  await page.getByText('Clear all', { exact: true }).click()
+  await expect(page.locator('.generate .primary')).toBeDisabled()
+})
+test('Cancel a render and preserve the selection without retrying', async ({ page }) => {
+  let calls = 0
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/edit', async (route) => {
+    calls++
+    await gate
+    await route.fulfill({ json: { image: '/wheels.webp' } }).catch(() => {})
+  })
+  await connect(page)
+  await page.getByTitle('GT Silver').click()
+  await page.locator('.generate .primary').click()
+  await page.getByText('Send & generate').click()
+  await expect.poll(() => calls).toBe(1)
+  await page.getByText('Cancel', { exact: true }).click()
+  await expect(page.getByText('Send & generate')).toBeEnabled()
+  release()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.chip')).toContainText('GT Silver')
+  await expect(page.locator('.strip .chosen')).toHaveText('Lava Orange')
+  expect(calls).toBe(1)
+})
+test('An empty mask blocks a useless render', async ({ page }) => {
+  await page.getByTitle('GT Silver').click()
+  await page.getByText('Mask', { exact: true }).click()
+  await page.getByTitle('Erase', { exact: true }).click()
+  await page.locator('.picture canvas').click()
+  await page.getByTitle('OK', { exact: true }).click()
+  await page.locator('.generate .primary').click()
+  await expect(page.getByText(/Empty mask/)).toBeVisible()
+  await expect(page.locator('.review')).toHaveCount(0)
+  await expect(page.locator('.chip')).toContainText('GT Silver')
 })
 test('Upload, brush, redact and preserve source', async ({ page }) => {
   await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
@@ -124,7 +213,8 @@ test('The photo stays visible as tools scroll and the whole dashboard fits the v
 })
 test('Browsing paint finishes leaves the selected finish unchanged', async ({ page }) => {
   const active = page.locator('.finishes [aria-pressed=true]')
-  await expect(active).toHaveText('Gloss')
+  await expect(active).toHaveCount(0)
+  await page.getByText('Gloss', { exact: true }).click()
   await page.locator('.more').click()
   await expect(page.locator('.finishes button')).toHaveCount(6)
   await expect(active).toHaveText('Gloss')

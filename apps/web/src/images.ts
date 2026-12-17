@@ -70,7 +70,14 @@ export function drawMask(c: HTMLCanvasElement, lines: Stroke[]) {
   }
   g.globalCompositeOperation = 'source-over'
 }
-export function maskFor(c: HTMLCanvasElement, lines: Stroke[]) {
+export function hasSelection(lines: Stroke[]) {
+  // Avoid a paid edit when an eraser has removed the entire selection.
+  const mask = maskFor(canvas(512, 512), lines)
+  const pixels = mask.getContext('2d')!.getImageData(0, 0, mask.width, mask.height).data
+  for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) return true
+  return false
+}
+function maskFor(c: HTMLCanvasElement, lines: Stroke[]) {
   const m = canvas(c.width, c.height)
   drawMask(m, lines)
   return m
@@ -89,51 +96,13 @@ export async function composite(src: string, edit: string, lines: Stroke[]) {
   g.drawImage(layer, 0, 0)
   return c.toDataURL('image/png')
 }
-// A coarse silhouette clips the color key to the car in the bundled demo.
-function demoBody(width: number, height: number) {
-  const g = canvas(width, height).getContext('2d')!
-  g.scale(width / 1586, height / 992)
-  const shape = new Path2D(
-    'M144 700 L145 583 L204 513 L261 445 L326 424 L548 405 L577 376 L621 379 Q731 284 803 278 Q1045 251 1210 326 L1456 315 L1454 383 L1382 367 L1378 402 L1427 440 L1454 501 L1460 628 L1425 639 L1288 670 L933 706 L722 725 L581 732 L144 709 Z',
-  )
-  shape.moveTo(931, 622)
-  shape.ellipse(829, 622, 102, 142, 0, 0, Math.PI * 2)
-  shape.moveTo(1430, 590)
-  shape.ellipse(1364, 590, 65, 112, 0, 0, Math.PI * 2)
-  g.fill(shape, 'evenodd')
-  return g.getImageData(0, 0, width, height).data
-}
-export async function local(src: string, lines: Stroke[], hex: string, finish: number, hide = false) {
-  const c = await resize(src),
-    g = c.getContext('2d')!,
-    pixels = g.getImageData(0, 0, c.width, c.height)
-  const m = lines.length
-    ? maskFor(c, lines).getContext('2d')!.getImageData(0, 0, c.width, c.height).data
-    : null
-  const silhouette = m ? null : demoBody(c.width, c.height)
-  const data = pixels.data
-  const target = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-  const clamp = (n: number) => Math.max(0, Math.min(1, n))
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i],
-      b = data[i + 2],
-      green = data[i + 1]
-    // Automatic color key only for the orange body in the bundled demo.
-    const alpha = m
-      ? m[i + 3] / 255
-      : clamp((r - b - 25) / 65) * clamp((r - green - 15) / 42) * (silhouette![i + 3] / 255)
-    if (!alpha) continue
-    let value = m ? (0.3 * r + 0.59 * green + 0.11 * b) / 145 : (r + green * 0.18) / 262
-    let shine = clamp((value - 0.83) * 1.6) * (1 - (finish === 2 ? 0.8 : finish === 3 ? 0.5 : 0))
-    if (finish === 2) value = 0.28 + value * 0.56
-    if (finish === 1) value = value ** 1.25
-    for (let k = 0; k < 3; k++) {
-      let paint = target[k] * value + (255 - target[k]) * shine
-      if (finish === 4) paint += (k === 2 ? 65 : 12) * value
-      if (finish === 5) paint = 255 * clamp((value - 0.42) * 2)
-      data[i + k] = data[i + k] * (1 - alpha) + alpha * (hide ? 19 : paint)
-    }
-  }
-  g.putImageData(pixels, 0, 0)
+export async function redact(src: string, lines: Stroke[]) {
+  const c = await resize(src)
+  const layer = maskFor(c, lines)
+  const ctx = layer.getContext('2d')!
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.fillStyle = '#131313'
+  ctx.fillRect(0, 0, c.width, c.height)
+  c.getContext('2d')!.drawImage(layer, 0, 0)
   return c.toDataURL('image/png')
 }

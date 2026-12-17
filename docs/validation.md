@@ -1,6 +1,8 @@
 # Release validation
 
-## Live image edits
+## Historical live image edits
+
+These runs predate the switch to grouped selections and read-only instructions.
 
 The Windows test computer ran Codex CLI 0.178.0-alpha.5 signed in with ChatGPT. We paired a Chromium session with a loopback connector, sent the displayed brief and verified the resulting image appeared in version history. These examples used the demo photos. Visitors' images are never used as test inputs.
 
@@ -22,9 +24,8 @@ The demo colors were also generated via the connector. See [asset notes](assets.
 
 ## Local checks
 
-- Twelve different exterior photographs covering front, side, rear three-quarter and portrait compositions were imported in Chromium. A local brush edit changed the center and left zero changed pixels outside the tested brush bounding box on each photo.
-- Playwright covers local paint, selected body and wall pixels, persistence, the comparison slider, side-by-side mode, export, reimport, mobile layout, language switching, masking, redaction and undo on Chromium, Firefox and WebKit. It intercepts the paid edit request in the consent test.
-- A separate Chromium test takes the first visit offline after service worker installation and checks that paint still works. AI services require connectivity.
+- Playwright covers grouped settings, double submission, cancellation, error recovery, part references, persistence, the comparison slider, side-by-side mode, export, reimport, mobile layout, language switching, masking, redaction and undo on Chromium, Firefox and WebKit. It intercepts paid edit requests.
+- A separate Chromium test takes the first visit offline after service worker installation and checks that changes can be queued without rendering. AI services require connectivity.
 - Node tests exercise provider request construction, output parsing, origin restrictions, error handling, health and relay response normalization with fixture data.
 - The live OpenRouter catalog loaded in a fresh browser session. OpenRouter OAuth and metered API calls for OpenRouter, OpenAI, Gemini and Claude have not been independently validated with personal keys. Provider models and quotas change over time.
 - The mobile checks use emulated viewport sizes. Physical iOS and Android camera, sharing and installation behavior still need device coverage.

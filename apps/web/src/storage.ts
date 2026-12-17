@@ -1,3 +1,5 @@
+import type { Build } from './options'
+import type { Stroke } from './images'
 import Dexie, { type Table } from 'dexie'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { z } from 'zod'
@@ -20,7 +22,12 @@ const schema = z
   })
   .refine((v) => v.index < v.versions.length)
 export type Version = z.infer<typeof version>
-export type Project = z.infer<typeof schema> & { id: string; favorite: boolean; updated: number }
+export type Project = z.infer<typeof schema> & {
+  id: string
+  favorite: boolean
+  updated: number
+  draft?: Build & { lines: Stroke[] }
+}
 export const demo = (): Project => ({
   format: 1,
   id: 'demo',

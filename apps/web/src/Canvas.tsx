@@ -14,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Shield,
-  X,
 } from 'lucide-react'
 import { drawMask, type Stroke } from './images'
 import type { Translate } from './options'
@@ -25,14 +24,12 @@ export function Canvas({
   historyControls,
   base,
   demo,
+  pending,
   lines,
   setLines,
   paint,
   setPaint,
   hide,
-  preview,
-  discard,
-  commit,
 }: {
   t: Translate
   titleButton: React.ReactNode
@@ -40,14 +37,12 @@ export function Canvas({
   src: string
   base: string
   demo: boolean
+  pending: number
   lines: Stroke[]
   setLines: (v: Stroke[]) => void
   paint: boolean
   setPaint: (p: boolean) => void
   hide: () => void
-  preview: boolean
-  discard: () => void
-  commit: () => void
 }) {
   const [before, setBefore] = useState(false),
     [side, setSide] = useState(false),
@@ -216,8 +211,12 @@ export function Canvas({
               <i />
               {paint
                 ? t('Mask', 'Masque')
-                : preview
-                  ? t('Preview', 'Aperçu')
+                : pending
+                  ? pending +
+                    t(
+                      pending === 1 ? ' change pending' : ' changes pending',
+                      pending === 1 ? ' modif. en attente' : ' modifs en attente',
+                    )
                   : demo
                     ? t('Demo project', 'Projet démo')
                     : t('My project', 'Mon projet')}
@@ -310,29 +309,17 @@ export function Canvas({
                   {lines.length ? ' •' : ''}
                 </button>
               </div>
-              {preview ? (
-                <div className="glass row tools">
-                  <button onClick={discard} title={t('Discard', 'Annuler')}>
-                    <X />
-                  </button>
-                  <button className="sel" onClick={commit}>
-                    <Check />
-                    {t('Apply', 'Appliquer')}
-                  </button>
-                </div>
-              ) : (
-                <div className="glass row tools zoom">
-                  <button title="−" onClick={() => adjust(zoom - 0.25)} disabled={zoom === 1}>
-                    <Minus />
-                  </button>
-                  <button title={t('Fit image', 'Ajuster')} onClick={() => adjust(1)}>
-                    {Math.round(zoom * 100)}%
-                  </button>
-                  <button title="+" onClick={() => adjust(zoom + 0.25)}>
-                    <Plus />
-                  </button>
-                </div>
-              )}
+              <div className="glass row tools zoom">
+                <button title="−" onClick={() => adjust(zoom - 0.25)} disabled={zoom === 1}>
+                  <Minus />
+                </button>
+                <button title={t('Fit image', 'Ajuster')} onClick={() => adjust(1)}>
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button title="+" onClick={() => adjust(zoom + 0.25)}>
+                  <Plus />
+                </button>
+              </div>
             </>
           )}
         </div>
