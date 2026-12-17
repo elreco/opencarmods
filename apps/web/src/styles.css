@@ -1,16 +1,18 @@
 @import 'tailwindcss';
 :root {
   color-scheme: dark;
-  --gold: #e4c59a;
-  --gold-light: #f7dfb9;
-  --gold-faint: #eac48b19;
-  --bg: #101113;
-  --panel: #161719;
+  --accent: #ff6b35;
+  --accent-text: #ff9064;
+  --accent-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 76%, transparent);
+  --bg: #0c0d0f;
+  --chrome: #101114;
+  --panel: #16171b;
   --edge: #ffffff13;
   --outline: #ffffff20;
-  --sub: #a4a4a8;
-  --quiet: #94959a;
-  --text: #f4f3ef;
+  --sub: #adb0b9;
+  --quiet: #999da7;
+  --text: #f5f6f9;
   --display: 'Manrope Variable', 'Inter Variable', sans-serif;
   --top: 58px;
   --rail: 76px;
@@ -87,7 +89,7 @@ button:disabled {
 button:focus-visible,
 a:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 svg {
@@ -133,27 +135,29 @@ small {
   padding: 0;
 }
 .primary {
-  color: #241d15;
+  --surface: var(--accent);
+  color: #140f0c;
   border-color: transparent;
-  background: linear-gradient(112deg, #f3dab3 0%, #e0bd8e 100%);
-  box-shadow: inset 0 1px 0 #fff4;
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 0 #fff3,
+    0 1px 3px #0002;
   font-weight: 630;
 }
 .primary:hover:not(:disabled) {
-  color: #100e0b;
-  filter: brightness(1.09);
-  box-shadow: 0 2px 18px #e6bf8c18;
+  color: #090a0d;
+  background-color: color-mix(in srgb, var(--surface), white 14%);
 }
 button.sel,
 button.sel:hover:not(:disabled) {
-  color: var(--gold-light);
-  background-color: var(--gold-faint);
-  border-color: #d6b28099;
+  color: var(--accent-text);
+  background-color: var(--accent-tint);
+  border-color: var(--accent-border);
 }
 header {
   height: var(--top);
   border-bottom: 1px solid var(--edge);
-  background: #121315;
+  background: var(--chrome);
 }
 .top {
   display: flex;
@@ -167,7 +171,7 @@ header {
   padding: 0;
   border: 0;
   background: none;
-  color: #f6f6f5;
+  color: var(--text);
   gap: 10px;
   font: 715 18px/1 var(--display);
   letter-spacing: -0.036em;
@@ -177,7 +181,7 @@ header {
 }
 .brand b {
   font-weight: 500;
-  color: var(--gold);
+  color: var(--sub);
 }
 nav {
   height: 100%;
@@ -196,14 +200,14 @@ nav button:hover:not(:disabled) {
 }
 nav button.active,
 nav button.active:hover:not(:disabled) {
-  color: var(--gold-light);
+  color: var(--text);
 }
 nav .active:after {
   content: '';
   position: absolute;
   inset: auto 0 -1px;
   height: 2px;
-  background: var(--gold);
+  background: var(--accent);
 }
 .controls {
   margin-left: auto;
@@ -248,6 +252,7 @@ nav .active:after {
   padding: 0 6px;
 }
 .bar .export {
+  --surface: #edf0f5;
   padding: 0 16px;
 }
 main,
@@ -261,7 +266,7 @@ main,
   grid-template-rows: minmax(0, 1fr);
 }
 aside {
-  background: #131416;
+  background: var(--chrome);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -293,8 +298,8 @@ aside button svg {
 }
 aside button.sel,
 aside button.sel:hover:not(:disabled) {
-  background: linear-gradient(90deg, #eac3901f, #eac39004);
-  color: var(--gold-light);
+  background: linear-gradient(90deg, var(--accent-tint), transparent);
+  color: var(--accent-text);
 }
 aside button.sel:before {
   content: '';
@@ -304,7 +309,7 @@ aside button.sel:before {
   height: 80%;
   width: 2px;
   border-radius: 0 4px 4px 0;
-  background: var(--gold);
+  background: var(--accent);
 }
 aside .helpButton {
   margin-top: auto;
@@ -320,7 +325,7 @@ aside .helpButton svg {
   grid-template-rows: minmax(0, 1fr) var(--tray);
   min-height: 0;
   min-width: 0;
-  background: #101113;
+  background: var(--bg);
 }
 .stage {
   isolation: isolate;
@@ -403,7 +408,7 @@ aside .helpButton svg {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #ffebcd;
+  color: white;
   font-size: 9.5px;
   font-weight: 580;
   letter-spacing: 0.17em;
@@ -414,7 +419,7 @@ aside .helpButton svg {
 .eyebrow i {
   width: 21px;
   height: 1px;
-  background: var(--gold);
+  background: var(--accent);
 }
 .title.plain {
   height: auto;
@@ -477,7 +482,7 @@ button.glass:hover:not(:disabled) {
   background: #fff3;
 }
 .tools button.sel {
-  color: var(--gold-light);
+  color: var(--accent-text);
   background: none;
 }
 .tools input {
@@ -540,7 +545,7 @@ button.glass:hover:not(:disabled) {
   min-width: 0;
   padding: 14px clamp(18px, 2vw, 36px) 17px;
   border-top: 1px solid var(--edge);
-  background: #131416;
+  background: var(--chrome);
 }
 .historyHead {
   gap: 8px;
@@ -616,8 +621,8 @@ button.glass:hover:not(:disabled) {
   top: 6px;
   border-radius: 50%;
   padding: 2px;
-  background: var(--gold-light);
-  color: #251d14;
+  background: var(--accent);
+  color: var(--bg);
 }
 .strip i svg {
   width: 10px;
@@ -625,7 +630,7 @@ button.glass:hover:not(:disabled) {
   stroke-width: 3;
 }
 .strip button.chosen {
-  outline: 1.5px solid var(--gold);
+  outline: 1.5px solid var(--accent);
   outline-offset: 2px;
 }
 .strip .add {
@@ -643,7 +648,7 @@ button.glass:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: #17181a;
+  background: var(--panel);
   border-left: 1px solid var(--edge);
   overflow: hidden;
 }
@@ -734,7 +739,7 @@ label {
   filter: brightness(1.16);
 }
 .swatches button.chosen {
-  outline: 1.5px solid var(--gold-light);
+  outline: 1.5px solid white;
   outline-offset: 3px;
 }
 .swatches svg {
@@ -744,7 +749,7 @@ label {
   width: 15px;
 }
 .swatches button:is(:first-child, :nth-child(2), :nth-child(7), :nth-child(16)) svg {
-  color: #181411;
+  color: var(--bg);
   filter: none;
 }
 input,
@@ -754,7 +759,7 @@ select,
 .note {
   min-width: 0;
   width: 100%;
-  background: #101113;
+  background: var(--bg);
   color: #f4f4f5;
   border: 1px solid var(--outline);
   padding: 10px 12px;
@@ -767,7 +772,7 @@ textarea:focus,
 select:focus,
 .note:focus-within,
 .colorInput:focus-within {
-  border-color: #d6b28091;
+  border-color: var(--accent-border);
 }
 .colorInput {
   margin-top: clamp(14px, 2vh, 21px);
@@ -792,7 +797,7 @@ select:focus,
 }
 .colorInput > input {
   width: 8ch;
-  color: #aaa9a8;
+  color: var(--sub);
   background: none;
   border: 0;
   padding: 0;
@@ -826,7 +831,7 @@ select:focus,
 .finishes:has(> :nth-child(5)) {
   grid-template-columns: repeat(3, 1fr);
 }
-.finishes button {
+:where(.finishes) button {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -838,10 +843,6 @@ select:focus,
   padding: 0;
   background: #ffffff03;
   border: 1px solid #ffffff12;
-}
-.finishes button.sel {
-  background: #e5bc7b0c;
-  border-color: #dec293bc;
 }
 .ball {
   position: relative;
@@ -968,7 +969,7 @@ select:focus,
 .generate {
   border-top: 1px solid var(--edge);
   padding: 15px var(--inset) 9px;
-  background: #151618;
+  background: var(--panel);
 }
 .generate .primary {
   height: 43px;
@@ -992,7 +993,7 @@ select:focus,
   height: 14px;
 }
 .provider i {
-  background: var(--gold);
+  background: var(--accent);
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -1084,7 +1085,7 @@ select:focus,
 }
 input[type='range'],
 input[type='checkbox'] {
-  accent-color: var(--gold);
+  accent-color: var(--accent);
   padding: 0;
 }
 input[type='checkbox'] {
@@ -1137,7 +1138,7 @@ label select {
 }
 .modal a,
 .modal summary {
-  color: var(--gold);
+  color: var(--accent-text);
   font-size: 13px;
   cursor: pointer;
 }
@@ -1200,7 +1201,7 @@ label select {
 .spin {
   width: 44px;
   height: 44px;
-  color: var(--gold);
+  color: var(--accent);
   animation: spin 1s linear infinite;
 }
 .waiting {
@@ -1532,7 +1533,7 @@ label select {
     grid-row: 3;
     flex-direction: row;
     border-right: 0;
-    background: #131416;
+    background: var(--chrome);
     border-bottom: 1px solid var(--edge);
     gap: 0;
     padding: 0 3px;
@@ -1551,7 +1552,7 @@ label select {
   }
   aside button.sel,
   aside button.sel:hover:not(:disabled) {
-    background: linear-gradient(0deg, #eac39017, transparent);
+    background: linear-gradient(0deg, var(--accent-tint), transparent);
   }
   aside button.sel:before {
     inset: auto 10% 0;

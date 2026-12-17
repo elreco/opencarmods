@@ -4,7 +4,7 @@ Use [Discussions](https://github.com/elreco/opencarmods/discussions) for design 
 
 1. Fork the repository, create a branch from main and install Node.js 22.16+.
 2. Run `npm ci` and `npm run dev`. Use the demo vehicle for reproducible UI changes.
-3. Keep the English and French interfaces equivalent. Verify keyboard interaction, reduced motion and a 390 px viewport. Add provider contracts with synthetic fixtures only.
+3. Keep the English and French interfaces equivalent. Choose icons that describe the action and avoid sparkle icons throughout the app. Verify keyboard interaction, reduced motion and a 390 px viewport. Add provider contracts with synthetic fixtures only.
 4. Run `npm run build`, `npm test`, `npx playwright install chromium firefox webkit` and `npm run e2e`.
 5. Describe visible changes, tests and limitations. Use only assets you have permission to publish. Never submit API keys, user images or unredacted project files.
 

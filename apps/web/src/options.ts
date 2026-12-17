@@ -1,5 +1,5 @@
 import { Rim, Aero, Spring, Lamp, Wrap } from './Automotive'
-import { PaintBucket, SlidersHorizontal, Box, Sparkles } from 'lucide-react'
+import { PaintBucket, SlidersHorizontal, Box, SquarePen } from 'lucide-react'
 export type Translate = (en: string, fr: string) => string
 export const colors = [
   '#F6F6F4',
@@ -132,7 +132,7 @@ export const categories = (t: Translate) => [
     ],
   },
   { name: t('Parts', 'Pièces'), heading: t('Custom parts', 'Pièces réelles'), icon: Box, options: [] },
-  { name: 'Prompt', heading: t('AI prompt', 'Consigne IA'), icon: Sparkles, options: [] },
+  { name: 'Prompt', heading: t('AI prompt', 'Consigne IA'), icon: SquarePen, options: [] },
 ]
 export const brief = (
   category: number,

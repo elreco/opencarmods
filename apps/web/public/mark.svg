@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="56" height="40" viewBox="0 0 56 40">
-<defs><linearGradient id="alloy" x2=".8" y2="1"><stop stop-color="#fff5d8"/><stop offset=".52" stop-color="#dfbf90"/><stop offset="1" stop-color="#af8554"/></linearGradient></defs>
+<defs><linearGradient id="alloy" x2=".8" y2="1"><stop stop-color="#ffffff"/><stop offset=".52" stop-color="#e0e4eb"/><stop offset="1" stop-color="#9aa1ae"/></linearGradient></defs>
 <g fill="url(#alloy)" transform="translate(11 0) skewX(-18) scale(.96 1)">
 <path d="M37 3H15C6 3 2 7 2 16v8c0 8 4 13 13 13h4l6-7H15c-4 0-5-2-5-6v-8c0-4 1-6 5-6h16Z"/>
 <path d="M12 37h22c9 0 13-4 13-13v-8c0-8-4-13-13-13h-4l-6 7h10c4 0 5 2 5 6v8c0 4-1 6-5 6H18Z"/>
-<path d="m13 26 10-13h12L25 26z"/>
+<path fill="#ff6b35" d="m13 26 10-13h12L25 26z"/>
 </g></svg>

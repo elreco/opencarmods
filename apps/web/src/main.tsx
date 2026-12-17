@@ -20,9 +20,10 @@ import {
   ImagePlus,
   Trash2,
   Copy,
-  Star,
+  Heart,
   CircleHelp,
-  Sparkles,
+  Aperture,
+  ArrowRight,
   Save,
   SlidersHorizontal,
   Warehouse,
@@ -819,7 +820,7 @@ function App() {
             </motion.div>
             <div className="generate">
               <button className="primary wide" onClick={() => review()}>
-                <Sparkles />
+                <Aperture />
                 {t('Generate preview', 'Générer un aperçu')}
               </button>
               <button className="plain wide provider connect" title={AI} onClick={() => open('ai')}>
@@ -950,7 +951,7 @@ function App() {
                             refresh()
                           }}
                         >
-                          <Star fill={v.favorite ? 'var(--gold)' : 'none'} />
+                          <Heart fill={v.favorite ? 'var(--accent)' : 'none'} />
                         </button>
                         <button
                           className="plain square"
@@ -1134,7 +1135,7 @@ function App() {
                       className="primary"
                       onClick={run}
                     >
-                      <Sparkles />
+                      <ArrowRight />
                       {!keys[assistant ? 'claude' : provider]
                         ? t('Set up AI', 'Configurer l’IA')
                         : assistant

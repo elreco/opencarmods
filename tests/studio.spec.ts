@@ -77,6 +77,7 @@ test('Mobile, all categories and consent before generation', async ({ page }) =>
   await page.locator('.note textarea').fill('Add a spoiler')
   await page.locator('.generate .primary').click()
   expect(sent).toBe(0)
+  await expect(page.locator('svg[class*="sparkle"]')).toHaveCount(0)
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('AI prompt')
   expect(sent).toBe(1)
