@@ -1,0 +1,32 @@
+# Architecture
+
+The browser owns the project. A stateless Fastify process serves the built Vite application and forwards selected API calls. A separately launched connector handles ChatGPT access on the visitor's computer. No server database, cloud photo storage or GPU worker is required.
+
+## Photo pipeline
+
+1. Inspect the file signature, decode through the browser and re-encode on a canvas, dropping metadata. Keep the working copy in IndexedDB. AVIF requires a compatible decoder. Limit each upload to 25 MB and 55 million decoded pixels.
+2. Collect normalized brush points and eraser strokes. For local paint, combine the target RGB with the original luminance. The orange demo also has a silhouette and color key. Other photos require a mask for local recoloring.
+3. Build the English edit brief from the controls, free text and reference count. Display the exact prompt for review. Claude can refine the prompt on a separate opt-in request. The request to an image provider always requires user action.
+4. Send JPEGs up to 1800 pixels for the source and 1024 for each reference. A provider receives the entire working frame. The mask stays on the client. The provider can change areas outside the mask in its intermediate output.
+5. Fit the returned image to the working canvas. Composite only the selected area when a mask exists. Export the version in PNG internally. For large changes in aspect ratio, inspect alignment before saving or sharing.
+6. Reopen or fork any saved version. Project format 1 is a ZIP with a stored project.json containing title, format, index and an array of image, name and optional prompt fields. At most 100 versions and 100 MB of uncompressed JSON. Built-in images are identified by their bundled paths.
+
+## Network contracts
+
+| Route | Request | Result |
+| --- | --- | --- |
+| GET /health | None | ok and version from REVISION |
+| GET /api/providers | None | Model defaults, plus custom only when configured |
+| POST /api/edit | JSON with provider, model, key, prompt and an array of 1–4 JPEG, WebP or PNG data URLs | image as a data URL or prompt for Claude |
+| POST /pair on loopback | One-time pairing code in pin | Ephemeral bearer token |
+| POST /edit on loopback | Paired bearer, prompt and images | Image data URL from the local CLI |
+
+The public relay has a 16 MiB request cap, per-IP limits, a concurrency cap of three provider calls and a 210-second upstream timeout. Cancellation does not guarantee a refund. Never pass a destination URL in request data. Only administrators set OCM_IMAGE_ENDPOINT.
+
+## Adding a provider
+
+Start with the validation, request builder and response normalizer in `packages/core/providers.mjs`. Supply a fixed endpoint and avoid redirects. Add the user-visible model ID, transport and credential help in the web client. Include a test fixture for rejection, empty results and multiple references. Keep credentials out of browser storage and projects. Do not retry a billable generation against a different provider automatically.
+
+## Operations
+
+Node.js 22, Docker, a single Fly Machine with 512 MB in cdg and automatic stop/start. The health endpoint reports the deployed code revision. The CI workflow tests pull requests with read-only permissions. On application changes to the main branch it deploys after verification with an app-scoped Fly token stored as FLY_API_TOKEN in GitHub Actions. Documentation-only commits skip deployment. Replace the token before expiry. For rollback, select the last tested image from Fly releases and redeploy that image. Check the revision and the studio with an empty browser profile.

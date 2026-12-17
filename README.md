@@ -1,0 +1,75 @@
+# OpenCarMods
+
+**Preview car mods on your own photo with AI.**
+
+[Open the studio](https://opencarmods.fly.dev) · [Français](docs/fr.md) · [Self-host](#self-host) · [Contribute](CONTRIBUTING.md) · [Discuss a build](https://github.com/elreco/opencarmods/discussions)
+
+![The OpenCarMods studio with paint samples, an orange 911 and three versions](docs/studio.jpg)
+
+Try a different finish, swap a wheel design, lower the ride height or bring in a photo of a real part. OpenCarMods is an English and French web app. It works without an OpenCarMods account. Local editing is free. AI requests use your own provider and may cost credits.
+
+## Try it in one minute
+
+1. Open the studio and choose a color on the orange demo car. Press **Apply** to keep a version. Use **Compare** to slide between versions.
+2. Upload a JPEG, PNG, WebP or AVIF. Choose **Mask**, brush the panels, erase any overspill and press the check mark. Pick a color and finish for a local preview.
+3. For an AI edit, select Paint, Wrap, Wheels, Body kit, Stance, Lights, Details, Parts or Prompt. Attach up to three references. Try “Fit the wheels from the second image, keeping the tire sidewall and brake calipers.”
+4. Choose **Generate preview** and review the images, destination and editable prompt before sending. You can also use **Manual transfer** with an external chat.
+5. The garage saves versions in this browser. Download a PNG, JPEG, WebP or split image. Back up the entire project with **Export → Save project file**. Reopen it with **Upload photo**.
+
+Preview size and stance are visual approximations. Check physical fitment independently. Models may change details or miss part geometry. Brush a mask to limit the result to selected pixels. The model still receives the full working photo.
+
+## Bring your own AI
+
+| Connection | How it works |
+| --- | --- |
+| [OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) | OAuth with PKCE or an API key in the tab. Browser requests go directly to OpenRouter. The model list comes from its image catalog. |
+| [OpenAI](https://developers.openai.com/api/reference/resources/images/methods/edit) | Personal API key and GPT Image edits via the server. API charges are separate from ChatGPT. |
+| [Gemini](https://ai.google.dev/gemini-api/docs/image-generation) | Google API key and an image-capable Gemini model via the server. |
+| [Claude](https://support.claude.com/en/articles/9002504-can-claude-produce-images) | Optional photo analysis and prompt refinement with an Anthropic key. Review the revised text and choose an image model for the render. |
+| ChatGPT | Pair the optional local Codex connector below. Availability depends on your CLI version, workspace and image quota. |
+| Custom | Self-hosters can set a fixed OpenAI-compatible image edit endpoint. |
+
+The browser keeps keys in memory. Refreshing, following an OAuth redirect or closing the tab clears them. The relay processes keys, prompts and photos in memory without saving them. Only use a server you trust. External providers have their own retention policies.
+
+## ChatGPT
+
+Use a computer with Node.js 22.16+ and the [Codex CLI](https://developers.openai.com/codex/cli) available on PATH. The connector uses the [Codex App Server](https://developers.openai.com/codex/app-server) over stdio. No local image model or dedicated GPU is needed.
+
+```sh
+git clone https://github.com/elreco/opencarmods.git
+cd opencarmods
+npm ci
+codex login
+npm run connector
+```
+
+If Codex is already signed in with ChatGPT, skip login. In the studio on the same computer, open **Connect AI → ChatGPT · Codex**. Enter the one-time pairing code printed in the terminal and allow local network access. The connector listens only on 127.0.0.1 port 49381. Stop it with Ctrl+C. Restart it to pair a new tab.
+
+For a self-hosted site, set `OCM_ORIGIN` to its exact origin before starting the connector. Set `CODEX_BIN` to override the executable. Set `OCM_RENDER_DIR` to redirect new Codex image directories to another drive. The optional Windows launcher `apps/connector/start.ps1` uses D: when present. Codex may keep generated images on disk. Use manual transfer if your browser blocks local connections.
+
+## Self-host
+
+Run these commands from a clone with Node.js 22.16+.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Visit [localhost:8080](http://localhost:8080). For development, run `npm run dev` and open [localhost:5173](http://localhost:5173). To use Docker instead, run the following commands.
+
+```sh
+docker build -t opencarmods .
+docker run --rm -p 127.0.0.1:8080:8080 opencarmods
+```
+
+Use HTTPS for a network deployment. Set `OCM_IMAGE_ENDPOINT` on your own server to a trusted full edits URL accepting multipart image arrays and returning base64. Set `OCM_IMAGE_MODEL` for its model ID. Never embed personal credentials in client builds.
+
+## Project notes
+
+- The image editor normalizes orientation, removes metadata and limits the working image to 2400 pixels on its longest side. AI inputs are resized to at most 1800 pixels. Maximum upload is 25 MB per image.
+- **Mask → Redact** blacks out a selection in a new version. Check the preview before sending. Earlier versions and full project archives still contain the original. Use a single exported image when sharing a redacted photo.
+- Browser storage can be cleared or evicted. Project files include saved versions and prompts. They omit API keys, uncommitted changes and temporary reference uploads.
+- [Architecture and API](docs/architecture.md) · [Validation and limitations](docs/validation.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md)
+- [Apache 2.0](LICENSE) for the application. The demo images are AI-generated illustrations. Vehicle names and marks belong to their owners. No affiliation or endorsement is implied. [Asset notes](docs/assets.md).
