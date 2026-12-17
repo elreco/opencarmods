@@ -94,3 +94,40 @@ test('Upload, brush, redact and preserve source', async ({ page }) => {
   await page.getByTitle('Undo', { exact: true }).click()
   await expect(page.locator('.strip .chosen')).toHaveText('Original')
 })
+test('The photo stays visible as tools scroll and the whole dashboard fits the viewport', async ({
+  page,
+}) => {
+  const stage = page.locator('.stage')
+  const generate = page.locator('.generate .primary')
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 720],
+    [1024, 768],
+    [390, 844],
+    [740, 375],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(generate).toBeInViewport({ ratio: 1 })
+    await expect(stage).toBeInViewport({ ratio: 1 })
+    expect(
+      await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        document.documentElement.scrollHeight,
+      ]),
+    ).toEqual([width, height])
+    const start = await stage.boundingBox()
+    await page.locator('.form').evaluate((node) => (node.scrollTop = node.scrollHeight))
+    expect(await stage.boundingBox()).toEqual(start)
+  }
+})
+test('Browsing paint finishes leaves the selected finish unchanged', async ({ page }) => {
+  const active = page.locator('.finishes [aria-pressed=true]')
+  await expect(active).toHaveText('Gloss')
+  await page.locator('.more').click()
+  await expect(page.locator('.finishes button')).toHaveCount(6)
+  await expect(active).toHaveText('Gloss')
+  await page.getByText('Pearl', { exact: true }).click()
+  await page.locator('.more').click()
+  await expect(active).toHaveText('Pearl')
+})

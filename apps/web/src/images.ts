@@ -60,7 +60,7 @@ export function drawMask(c: HTMLCanvasElement, lines: Stroke[]) {
     g.globalCompositeOperation = line.erase ? 'destination-out' : 'source-over'
     g.lineCap = 'round'
     g.lineJoin = 'round'
-    g.strokeStyle = '#edff48'
+    g.strokeStyle = '#dfbd8a'
     g.lineWidth = line.width * c.width
     g.beginPath()
     const [x, y] = line.points[0]

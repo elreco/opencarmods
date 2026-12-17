@@ -21,7 +21,7 @@ import {
   Trash2,
   Copy,
   Star,
-  History,
+  CircleHelp,
   Sparkles,
   Save,
   SlidersHorizontal,
@@ -30,13 +30,14 @@ import {
   LoaderCircle,
   X,
   Globe,
-  ShieldCheck,
-  ArrowLeftRight,
+  Columns2,
 } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
+import '@fontsource-variable/manrope/index.css'
 
 import './styles.css'
 import { projects, archive, restore, uid, demo, useLang, type Project } from './storage'
+import { Wheel } from './Automotive'
 import { Canvas } from './Canvas'
 import { Connections } from './Connections'
 import { brief, categories, colors, names } from './options'
@@ -60,6 +61,7 @@ function App() {
   const [p, setP] = useState<Project>(demo),
     [ready, loaded] = useState(false),
     [items, setItems] = useState<Project[]>([])
+  const [more, setMore] = useState(false)
   const [dialog, open] = useState(''),
     [msg, show] = useState(''),
     timer = useRef<number>(0)
@@ -136,6 +138,7 @@ function App() {
     }
   }
   function reset(i = cat) {
+    setMore(false)
     tab(i)
     opt(0)
     setAmount(i === 4 ? 30 : 20)
@@ -409,7 +412,9 @@ function App() {
         <div className="top">
           <button className="brand" onClick={() => open('help')}>
             <img src="/mark.svg" alt="" />
-            OpenCar<span>Mods</span>
+            <span>
+              OpenCar<b>Mods</b>
+            </span>
           </button>
           <nav className="row">
             <button className="active" onClick={() => open('')}>
@@ -431,71 +436,40 @@ function App() {
               <Globe />
               {fr ? 'FR' : 'EN'}
             </button>
-            <button className="connect" onClick={() => open('ai')} title={AI}>
-              <PlugZap />
-              <span>{AI}</span>
-            </button>
+            <i className="divider" />
+            <div className="bar row">
+              <button
+                className="upload"
+                title={t('Upload photo', 'Importer')}
+                onClick={() => file.current?.click()}
+              >
+                <ImagePlus />
+                <span>{t('Upload photo', 'Importer')}</span>
+              </button>
+              <button
+                className="save"
+                title={t('Save', 'Enregistrer')}
+                onClick={() => {
+                  if (preview) add(preview, summary, text)
+                  else keep(p).then(() => open('garage'))
+                }}
+              >
+                <Save />
+                <span>{t('Save', 'Enregistrer')}</span>
+              </button>
+              <button
+                className="primary export"
+                title={t('Export', 'Exporter')}
+                onClick={() => open('export')}
+              >
+                <Download />
+                <span>{t('Export', 'Exporter')}</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
       <main aria-busy={!ready} inert={!ready}>
-        <div className="bar row">
-          <button
-            className="title plain"
-            onClick={() => {
-              rename(p.title)
-              open('name')
-            }}
-          >
-            <span>{p.title}</span>
-            <ChevronDown />
-          </button>
-          <button
-            className="upload"
-            title={t('Upload photo', 'Importer')}
-            onClick={() => file.current?.click()}
-          >
-            <Upload />
-            <span>{t('Upload photo', 'Importer')}</span>
-          </button>
-          <div className="grow" />
-          <button
-            className="plain square"
-            title={t('Undo', 'Annuler')}
-            disabled={!p.index && !preview}
-            onClick={() => (preview ? clear() : choose(p.index - 1))}
-          >
-            <Undo2 />
-          </button>
-          <button
-            className="plain square"
-            title={t('Redo', 'Rétablir')}
-            disabled={p.index + 1 >= p.versions.length}
-            onClick={() => choose(p.index + 1)}
-          >
-            <Redo2 />
-          </button>
-          <i className="divider" />
-          <button
-            className="save"
-            title={t('Save', 'Enregistrer')}
-            onClick={() => {
-              if (preview) add(preview, summary, text)
-              else keep(p).then(() => open('garage'))
-            }}
-          >
-            <Save />
-            <span>{t('Save', 'Enregistrer')}</span>
-          </button>
-          <button
-            className="primary export"
-            title={t('Export', 'Exporter')}
-            onClick={() => open('export')}
-          >
-            <Download />
-            <span>{t('Export', 'Exporter')}</span>
-          </button>
-        </div>
         <div className="work">
           <aside>
             {all.map(({ name, icon: Icon }, i) => (
@@ -505,6 +479,7 @@ function App() {
                 aria-pressed={cat === i}
                 onClick={() => {
                   if (cat !== i) {
+                    setMore(false)
                     tab(i)
                     opt(0)
                     setAmount(i === 4 ? 30 : 20)
@@ -515,13 +490,53 @@ function App() {
                 }}
               >
                 <Icon />
-                {name}
+                <span>{name}</span>
               </button>
             ))}
+            <button
+              className="helpButton"
+              title={t('How it works', 'Guide')}
+              onClick={() => open('help')}
+            >
+              <CircleHelp />
+              <span>{t('Help', 'Aide')}</span>
+            </button>
           </aside>
           <section className="center">
             <Canvas
               key={p.id}
+              titleButton={
+                <button
+                  className="title plain"
+                  onClick={() => {
+                    rename(p.title)
+                    open('name')
+                  }}
+                >
+                  <span>{p.title}</span>
+                  <ChevronDown />
+                </button>
+              }
+              historyControls={
+                <div className="glass tools row undo">
+                  <button
+                    className="plain square"
+                    title={t('Undo', 'Annuler')}
+                    disabled={!p.index && !preview}
+                    onClick={() => (preview ? clear() : choose(p.index - 1))}
+                  >
+                    <Undo2 />
+                  </button>
+                  <button
+                    className="plain square"
+                    title={t('Redo', 'Rétablir')}
+                    disabled={p.index + 1 >= p.versions.length}
+                    onClick={() => choose(p.index + 1)}
+                  >
+                    <Redo2 />
+                  </button>
+                </div>
+              }
               t={t}
               src={preview || src}
               base={preview ? src : base}
@@ -541,18 +556,18 @@ function App() {
               discard={clear}
               commit={() => add(preview, summary, text)}
             />
-            <div className="history panel">
+            <div className="history">
               <div className="row historyHead">
-                <History />
-                {t('Version history', 'Historique')}
-                <span>{p.versions.length}</span>
+                <h3>Versions</h3>
+                <span>{String(p.versions.length).padStart(2, '0')}</span>
                 <div className="grow" />
                 <button
                   className="plain"
+                  aria-label={t('Compare versions', 'Comparer les versions')}
                   disabled={p.versions.length < 2}
                   onClick={() => open('compare')}
                 >
-                  <ArrowLeftRight />
+                  <Columns2 />
                   {t('Compare versions', 'Comparer les versions')}
                 </button>
               </div>
@@ -572,11 +587,12 @@ function App() {
                 {p.versions.map((v, i) => (
                   <button
                     key={i}
+                    aria-pressed={p.index === i}
                     title={v.prompt || v.name}
                     className={p.index === i ? 'chosen' : ''}
                     onClick={() => choose(i)}
                   >
-                    <img src={v.image} />
+                    <img src={v.image} alt="" />
                     {p.index === i && (
                       <i>
                         <Check />
@@ -595,7 +611,7 @@ function App() {
               </div>
             </div>
           </section>
-          <section className="inspector panel">
+          <section className="inspector">
             <div className="row heading">
               <h2>{tool.heading}</h2>
               <button
@@ -619,7 +635,7 @@ function App() {
                   {tool.options.map((o, i) => (
                     <button key={i} onClick={() => picker(i)} className={i === option ? 'sel' : ''}>
                       <span className={'sample sample' + cat + ' v' + i}>
-                        <tool.icon />
+                        {cat === 2 ? <Wheel index={i} /> : <tool.icon />}
                       </span>
                       {o}
                     </button>
@@ -629,8 +645,7 @@ function App() {
               {[0, 1, 2, 5, 6].includes(cat) && (
                 <div>
                   <div className="row field">
-                    <b>{t('Color', 'Couleur')}</b>
-                    <span>{colorName}</span>
+                    <b>{t('Color palette', 'Nuancier')}</b>
                   </div>
                   <div className="swatches">
                     {colors.map((c, i) => (
@@ -638,6 +653,7 @@ function App() {
                         key={c}
                         title={names[i]}
                         aria-label={names[i]}
+                        aria-pressed={hex === c}
                         onClick={() => swatch(c)}
                         style={{ backgroundColor: c }}
                         className={hex === c ? 'chosen' : ''}
@@ -658,6 +674,7 @@ function App() {
                         onChange={(e) => swatch(e.target.value)}
                       />
                     </label>
+                    <span>{colorName}</span>
                     <input
                       key={hex}
                       aria-label="HEX"
@@ -693,19 +710,17 @@ function App() {
                 <div>
                   <div className="row field">
                     <b>{t('Finish', 'Finition')}</b>
-                    <div className="row pages">
-                      <button className="plain" onClick={() => picker(option >= 4 ? 0 : 4)}>
-                        {option >= 4 ? t('Back', 'Retour') : t('More', 'Plus')}
-                        <ChevronRight />
-                      </button>
-                    </div>
+                    <button className="plain more" onClick={() => setMore(!more)} aria-expanded={more}>
+                      {more ? t('Less', 'Moins') : t('More', 'Plus')} <ChevronRight />
+                    </button>
                   </div>
                   <div className="finishes">
                     {tool.options.map(
                       (o, i) =>
-                        option < 4 === i < 4 && (
+                        (more || i < 4 || i === option) && (
                           <button
                             key={o}
+                            aria-pressed={i === option}
                             className={i === option ? 'sel' : ''}
                             onClick={() => picker(i)}
                           >
@@ -754,9 +769,7 @@ function App() {
               <div>
                 <div className="row field">
                   <b>
-                    {cat === 8
-                      ? t('Your prompt', 'Votre consigne')
-                      : t('Extra instructions', 'Instructions')}
+                    {cat === 8 ? t('Your prompt', 'Votre consigne') : t('Instructions', 'Instructions')}
                   </b>
                   {cat !== 8 && <span>{t('Optional', 'Facultatif')}</span>}
                 </div>
@@ -809,7 +822,7 @@ function App() {
                 <Sparkles />
                 {t('Generate preview', 'Générer un aperçu')}
               </button>
-              <button className="plain wide provider" onClick={() => open('ai')}>
+              <button className="plain wide provider connect" title={AI} onClick={() => open('ai')}>
                 {keys[provider] ? (
                   <>
                     <i />
@@ -818,7 +831,7 @@ function App() {
                 ) : (
                   <>
                     <Plug />
-                    {t('Choose AI provider', 'Choisir une IA')}
+                    {AI}
                   </>
                 )}
                 <ChevronDown />
@@ -826,15 +839,6 @@ function App() {
             </div>
           </section>
         </div>
-        <footer className="row">
-          <span>
-            <ShieldCheck />
-            {t('Projects stored on this device', 'Projets stockés sur cet appareil')}
-          </span>
-          <button className="plain" onClick={() => open('help')}>
-            {t('How it works', 'Guide')}
-          </button>
-        </footer>
       </main>
 
       <Dialog.Root
@@ -946,7 +950,7 @@ function App() {
                             refresh()
                           }}
                         >
-                          <Star fill={v.favorite ? '#edff48' : 'none'} />
+                          <Star fill={v.favorite ? 'var(--gold)' : 'none'} />
                         </button>
                         <button
                           className="plain square"

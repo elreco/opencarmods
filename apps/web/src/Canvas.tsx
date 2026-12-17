@@ -10,7 +10,7 @@ import {
   Trash2,
   Check,
   Columns2,
-  ArrowLeftRight,
+  SquareSplitHorizontal,
   ChevronLeft,
   ChevronRight,
   Shield,
@@ -21,6 +21,8 @@ import type { Translate } from './options'
 export function Canvas({
   t,
   src,
+  titleButton,
+  historyControls,
   base,
   demo,
   lines,
@@ -33,6 +35,8 @@ export function Canvas({
   commit,
 }: {
   t: Translate
+  titleButton: React.ReactNode
+  historyControls: React.ReactNode
   src: string
   base: string
   demo: boolean
@@ -59,7 +63,13 @@ export function Canvas({
   const [dims, setDims] = useState([1600, 1000]),
     [size, setSize] = useState([800, 500]),
     wrap = useRef<HTMLDivElement>(null)
-  const ratio = Math.min(size[0] / dims[0], size[1] / dims[1])
+  const widthRatio = size[0] / dims[0],
+    heightRatio = size[1] / dims[1]
+  // Keep the entire imported photo accessible. Only the demo has known safe margins.
+  const immersive = demo && !paint && !full && zoom === 1
+  const ratio = immersive
+    ? Math.min(Math.max(widthRatio, heightRatio), widthRatio * 1.09, heightRatio * 1.19)
+    : Math.min(widthRatio, heightRatio)
   useEffect(() => {
     const obs = new ResizeObserver(([e]) => setSize([e.contentRect.width, e.contentRect.height]))
     obs.observe(wrap.current!)
@@ -95,7 +105,18 @@ export function Canvas({
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
   }
   return (
-    <div className={'stage ' + (full ? 'full' : '')} ref={wrap}>
+    <div
+      className={
+        'stage ' +
+        (full ? 'full ' : '') +
+        (paint ? 'painting ' : '') +
+        (before ? 'comparing ' : '') +
+        (immersive ? 'immersive' : '')
+      }
+      ref={wrap}
+    >
+      {immersive && !before && <img className="backdrop" alt="" src={src} />}
+
       {before && side ? (
         <div className="pair">
           <img src={base} alt={t('Before', 'Avant')} />
@@ -190,16 +211,19 @@ export function Canvas({
             {side ? t('Slider', 'Curseur') : t('Side by side', 'Côte à côte')}
           </button>
         ) : (
-          <span className="badge glass">
-            <i />
-            {paint
-              ? t('Mask', 'Masque')
-              : preview
-                ? t('Preview', 'Aperçu')
-                : demo
-                  ? t('Demo car', 'Démo')
-                  : t('Your car', 'Votre voiture')}
-          </span>
+          <div className="identity">
+            <div className="eyebrow">
+              <i />
+              {paint
+                ? t('Mask', 'Masque')
+                : preview
+                  ? t('Preview', 'Aperçu')
+                  : demo
+                    ? t('Demo project', 'Projet démo')
+                    : t('My project', 'Mon projet')}
+            </div>
+            {titleButton}
+          </div>
         )}
         <div className="row gap-2">
           {!paint && src !== base && (
@@ -210,7 +234,7 @@ export function Canvas({
                 setBefore(!before)
               }}
             >
-              <ArrowLeftRight />
+              <SquareSplitHorizontal />
               {before ? t('Done', 'Terminer') : compare}
             </button>
           )}
@@ -275,11 +299,17 @@ export function Canvas({
             </div>
           ) : (
             <>
-              <button className={'glass ' + (lines.length ? 'sel' : '')} onClick={() => setPaint(true)}>
-                <Brush />
-                {t('Mask', 'Masque')}
-                {lines.length ? ' •' : ''}
-              </button>
+              <div className="row edits">
+                {historyControls}
+                <button
+                  className={'glass ' + (lines.length ? 'sel' : '')}
+                  onClick={() => setPaint(true)}
+                >
+                  <Brush />
+                  {t('Mask', 'Masque')}
+                  {lines.length ? ' •' : ''}
+                </button>
+              </div>
               {preview ? (
                 <div className="glass row tools">
                   <button onClick={discard} title={t('Discard', 'Annuler')}>

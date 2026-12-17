@@ -1,33 +1,24 @@
-import {
-  PaintBucket,
-  Layers3,
-  CircleDot,
-  CarFront,
-  ArrowDownUp,
-  Lightbulb,
-  SlidersHorizontal,
-  Box,
-  Sparkles,
-} from 'lucide-react'
+import { Rim, Aero, Spring, Lamp, Wrap } from './Automotive'
+import { PaintBucket, SlidersHorizontal, Box, Sparkles } from 'lucide-react'
 export type Translate = (en: string, fr: string) => string
 export const colors = [
   '#F6F6F4',
   '#ADB2B8',
   '#62666B',
-  '#1E2023',
-  '#C11827',
+  '#202226',
+  '#B02329',
   '#FF6118',
-  '#FFCC21',
-  '#B4E034',
+  '#E8B131',
+  '#8C9C6C',
   '#19805D',
-  '#00ABB5',
-  '#208AFF',
-  '#1640AA',
+  '#277980',
+  '#4284BC',
+  '#234997',
   '#282C53',
-  '#7845D8',
-  '#DB4A91',
-  '#DEAB77',
-  '#92673D',
+  '#6F538F',
+  '#983858',
+  '#D7B691',
+  '#996644',
   '#594438',
 ]
 export const names = [
@@ -38,7 +29,7 @@ export const names = [
   'Guards Red',
   'Lava Orange',
   'Racing Yellow',
-  'Acid Green',
+  'Olive Green',
   'Emerald Green',
   'Miami Teal',
   'Shark Blue',
@@ -67,7 +58,7 @@ export const categories = (t: Translate) => [
   {
     name: t('Wrap', 'Covering'),
     heading: t('Wrap & livery', 'Covering'),
-    icon: Layers3,
+    icon: Wrap,
     options: [
       t('Racing stripes', 'Bandes sport'),
       t('Carbon fiber', 'Carbone'),
@@ -80,7 +71,7 @@ export const categories = (t: Translate) => [
   {
     name: t('Wheels', 'Jantes'),
     heading: t('Wheels & tires', 'Roues et pneus'),
-    icon: CircleDot,
+    icon: Rim,
     options: [
       t('Five spoke', '5 branches'),
       t('Multi-spoke', 'Multibranches'),
@@ -93,7 +84,7 @@ export const categories = (t: Translate) => [
   {
     name: t('Body kit', 'Kit carros.'),
     heading: t('Body kit', 'Kit carrosserie'),
-    icon: CarFront,
+    icon: Aero,
     options: [
       t('Widebody', 'Kit large'),
       t('Rear wing', 'Aileron'),
@@ -106,7 +97,7 @@ export const categories = (t: Translate) => [
   {
     name: t('Stance', 'Hauteur'),
     heading: t('Suspension', 'Suspension'),
-    icon: ArrowDownUp,
+    icon: Spring,
     options: [
       t('Lowered', 'Abaissé'),
       t('Lifted', 'Rehaussé'),
@@ -117,7 +108,7 @@ export const categories = (t: Translate) => [
   {
     name: t('Lights', 'Feux'),
     heading: t('Lighting', 'Éclairage'),
-    icon: Lightbulb,
+    icon: Lamp,
     options: [
       t('LED signature', 'Signature LED'),
       t('Halo rings', 'Anneaux'),
