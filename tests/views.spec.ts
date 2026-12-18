@@ -199,12 +199,14 @@ test('Project and views accept multiple batches, clipboard images and drops with
     'src',
     (await thumbs.nth(1).locator('img').getAttribute('src'))!,
   )
-  await p.getByRole('button', { name: 'Mark as interior' }).click()
-  await expect(p.locator('.viewTypeRow')).toContainText('Photo 2 · Interior')
-  await expect(p.getByRole('button', { name: 'Mark as exterior' })).toBeVisible()
+  const type = p.locator('.viewTypeRow .choice')
+  await expect(type).toHaveText('Exterior')
+  await pick(type, 'interior')
+  await expect(p.locator('.viewTypeRow')).toContainText('Photo 2')
+  await expect(type).toHaveText('Interior')
   await expect(thumbs.first().locator('.insideTag')).toHaveCount(0)
   await expect(thumbs.nth(1).locator('.insideTag')).toHaveCount(1)
-  await expect(p.locator('.renderCount')).toContainText('1 exterior view')
+  await expect(p.locator('.renderCount')).toContainText('2 views')
   const picker = p.waitForEvent('filechooser')
   await p.locator('.addMore').click()
   await (await picker).setFiles(photos[1])
@@ -233,7 +235,7 @@ test('Project and views accept multiple batches, clipboard images and drops with
   await expect(p.locator('.title span')).toHaveText('Three angles')
 })
 
-test('Private garage automatically prepares only exterior photos and Compare stays put', async ({
+test('Private garage automatically prepares exteriors and interiors and Compare stays put', async ({
   page: p,
   browserName,
 }) => {
@@ -244,7 +246,6 @@ test('Private garage automatically prepares only exterior photos and Compare sta
     r.fulfill({
       contentType: 'text/javascript',
       body: `self.onmessage=({data})=>{
- if(Array.isArray(data))return self.postMessage([0,0.99,0])
  for(let i=0;i<data.width*data.height;i++)data.data[i*4+3]=i%data.width>80&&i%data.width<400&&i/data.width>90&&i/data.width<250?255:0
  self.postMessage(data)
  }`,
@@ -256,6 +257,10 @@ test('Private garage automatically prepares only exterior photos and Compare sta
   })
   await p.locator('.bar .upload').click()
   await p.locator('input[type=file]').first().setInputFiles(photos)
+  await expect(p.locator('.importSet .outsideTag')).toHaveCount(3)
+  await p.locator('.importSet button').nth(1).click()
+  await pick(p.locator('.viewTypeRow .choice'), 'interior')
+  await p.locator('.importSet button').first().click()
   await expect(p.locator('.importSet .insideTag')).toHaveCount(1)
   await p.locator('.importFlow .primary.grow').click()
   await p.locator('.providers').getByText('OpenAI', { exact: true }).click()
@@ -263,26 +268,60 @@ test('Private garage automatically prepares only exterior photos and Compare sta
   await p.getByText('Use this connection').click()
   await expect(p.locator('.importSet button')).toHaveCount(3)
   expect(requests).toHaveLength(0)
-  await p.getByText('Create & render · 2').click()
+  await p.getByText('Create & render · 3').click()
   await expect(p.locator('.modal')).toHaveCount(0, { timeout: 25000 })
-  expect(requests).toHaveLength(2)
+  await expect(p.locator('.previewProcess')).toHaveCount(0, { timeout: 25000 })
+  expect(requests).toHaveLength(3)
   expect(
-    requests.every((x) => x.includes('premium private garage') && x.includes('Relight')),
+    requests.every(
+      (x) =>
+        x.includes('premium private garage') &&
+        x.includes('no floor reflections') &&
+        (x.includes('Relight') || x.includes('interior photograph')),
+    ),
   ).toBeTruthy()
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
   const next = p.locator('.viewSwitch button').last()
   const before = await next.boundingBox()
   await expect(p.locator('.compareView')).toBeEnabled()
   await next.click()
-  await expect(p.locator('.strip .chosen')).toHaveText('Original')
-  await expect(p.locator('.compareView')).toBeDisabled()
+  expect(requests[1]).toContain('open doors')
+  await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
+  await expect(p.locator('.compareView')).toBeEnabled()
   expect(await next.boundingBox()).toEqual(before)
   await next.click()
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
   await p.locator('.save[aria-busy=false]').waitFor()
   await p.reload()
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
-  expect(requests).toHaveLength(2)
+  expect(requests).toHaveLength(3)
+})
+test('A cabin-only project can change its background without an exterior outline', async ({
+  page: p,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium')
+  const prompts: string[] = []
+  await p.route('**/api/edit', (r) => {
+    prompts.push(r.request().postDataJSON().prompt)
+    return r.fulfill({ json: { image: '/gt3.webp' } })
+  })
+  await p.locator('.bar .upload').click()
+  await p.locator('input[type=file]').first().setInputFiles(photos[0])
+  await pick(p.locator('.viewTypeRow .choice'), 'interior')
+  await expect(p.locator('.renderCount')).toContainText('1 view')
+  await createLocalProject(p)
+  await p.locator('.connect').click()
+  await p.locator('.providers').getByText('OpenAI', { exact: true }).click()
+  await p.locator('input[type=password]').fill('test-only')
+  await p.getByText('Use this connection').click()
+  await p.locator('.strip .chosen').click({ button: 'right' })
+  await p.getByText('Change background', { exact: true }).click()
+  await expect(p.locator('.scenePhoto canvas')).toHaveCount(0)
+  await p.getByText('Generate background', { exact: true }).click()
+  await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
+  expect(prompts).toHaveLength(1)
+  expect(prompts[0]).toContain('interior photograph')
 })
 test('A finished garage render opens directly even without a local car outline', async ({
   page: p,
@@ -294,8 +333,7 @@ test('A finished garage render opens directly even without a local car outline',
     r.fulfill({
       contentType: 'text/javascript',
       body: `self.onmessage=({data})=>{
-    if(Array.isArray(data))return self.postMessage([0])
-    self.postMessage(null)
+       self.postMessage(null)
   }`,
     }),
   )
@@ -311,11 +349,12 @@ test('A finished garage render opens directly even without a local car outline',
   await p.getByText('Use this connection').click()
   await p.getByText('Create & render · 1').click()
   await expect(p.locator('.modal')).toHaveCount(0, { timeout: 20000 })
+  await expect(p.locator('.previewProcess')).toHaveCount(0, { timeout: 25000 })
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
   await p.locator('.strip').getByText('Original').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Original')
-  await expect(p.locator('.modes [aria-pressed=true]')).toHaveText('Original')
-  await p.locator('.modes').getByText('AI render').click()
+  await expect(p.locator('.modes')).toHaveCount(0)
+  await p.locator('.strip').getByText('Private garage').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
   expect(calls).toBe(1)
 })
@@ -360,11 +399,14 @@ test('Saved product settings follow synchronized photos and stay out of pending 
   test.skip(browserName !== 'chromium')
   test.setTimeout(80000)
   let calls = 0
+  let release!: () => void
+  const gate = new Promise<void>((r) => {
+    release = r
+  })
   await p.route('**/assets/car.worker-*.js', (r) =>
     r.fulfill({
       contentType: 'text/javascript',
       body: `self.onmessage=({data})=>{
- if(Array.isArray(data))return self.postMessage([0,0,0])
  for(let i=0;i<data.width*data.height;i++)data.data[i*4+3]=i%data.width>80&&i%data.width<400&&i/data.width>90&&i/data.width<250?255:0
  self.postMessage(data)
  }`,
@@ -372,6 +414,7 @@ test('Saved product settings follow synchronized photos and stay out of pending 
   )
   await p.route('**/api/edit', async (r) => {
     calls++
+    if (calls === 2) await gate
     await r.fulfill({ json: { image: '/gt3.webp' } })
   })
   await load(p)
@@ -397,8 +440,13 @@ test('Saved product settings follow synchronized photos and stay out of pending 
   await expect(p.locator('.viewGrid button[aria-pressed=true]')).toHaveCount(1)
   expect(calls).toBe(1)
   await p.getByText('Generate views · 1').click()
-  await p.getByText('View results', { exact: true }).click({ timeout: 15000 })
-  await p.keyboard.press('Escape')
+  await expect.poll(() => calls, { timeout: 15000 }).toBe(2)
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await expect(p.locator('.stage .previewState')).toContainText('1/1')
+  await expect(p.locator('.stage .previewState button')).toBeEnabled()
+  release()
+  await expect(p.locator('.stage .previewProcess')).toHaveCount(0, { timeout: 15000 })
+  await expect(p.getByRole('dialog')).toHaveCount(0)
   await expect(p.locator('.openViews')).toContainText('2/3')
   await expect(p.locator('.installedParts')).toContainText('3M')
   await expect(p.locator('.chip')).toHaveCount(0)
@@ -480,12 +528,17 @@ test('Four views stay in sync during fullscreen navigation with separate drafts'
   page: p,
 }) => {
   test.skip(p.context().browser()?.browserType().name() !== 'chromium')
-  const renders = ['/demo/three-quarter-after.jpg', '/demo/rear-after.jpg', '/demo/front-after.jpg']
+  const renders = [
+    '/demo/three-quarter-after.jpg',
+    '/demo/rear-after.jpg',
+    '/demo/front-after.jpg',
+    '/gt3.webp',
+  ]
   let sent = 0
   await p.route('**/assets/car.worker-*.js', (r) =>
     r.fulfill({
       contentType: 'text/javascript',
-      body: 'self.onmessage=({data})=>self.postMessage(Array.isArray(data)?[0,0,0,0.99]:null)',
+      body: 'self.onmessage=()=>self.postMessage(null)',
     }),
   )
   await p.route('**/api/edit', (r) => r.fulfill({ json: { image: renders[sent++] } }))
@@ -499,13 +552,16 @@ test('Four views stay in sync during fullscreen navigation with separate drafts'
       'docs/demo/front-before.jpg',
       'docs/demo/front-after.jpg',
     ])
-  await p.locator('.importSet button').nth(3).waitFor()
+  await p.locator('.importSet button').nth(3).click()
+  await pick(p.locator('.viewTypeRow .choice'), 'interior')
+  await p.locator('.importSet button').first().click()
   await p.locator('.importFlow .primary.grow').click()
   await p.locator('.providers').getByText('OpenAI', { exact: true }).click()
   await p.locator('input[type=password]').fill('test-only')
   await p.getByText('Use this connection').click()
-  await p.getByText('Create & render · 3').click()
+  await p.getByText('Create & render · 4').click()
   await expect(p.locator('.modal')).toHaveCount(0, { timeout: 20000 })
+  await expect(p.locator('.previewProcess')).toHaveCount(0, { timeout: 25000 })
   await p.getByTitle('Emerald Green', { exact: true }).click()
   await p.getByTitle('Fullscreen', { exact: true }).click()
   const next = p.locator('.viewSwitch button').last()
@@ -513,8 +569,8 @@ test('Four views stay in sync during fullscreen navigation with separate drafts'
     await next.click()
     const cabin = i % 4 === 3
     await expect(p.locator('.stage.full .openViews')).toContainText((i % 4) + 1 + '/4')
-    await expect(p.locator('.strip .chosen')).toHaveText(cabin ? 'Original' : 'Private garage')
-    await expect(p.locator('.modes [aria-pressed=true]')).toHaveText(cabin ? 'Original' : 'AI render')
+    await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
+    await expect(p.locator('.modes')).toHaveCount(0)
     await expect(p.locator('.eyebrow .photoType [aria-pressed=true]')).toHaveText(
       cabin ? 'Interior' : 'Exterior',
     )
@@ -535,5 +591,5 @@ test('Four views stay in sync during fullscreen navigation with separate drafts'
   }
   await p.keyboard.press('Escape')
   await expect(p.locator('.chips')).toContainText('Emerald Green')
-  expect(sent).toBe(3)
+  expect(sent).toBe(4)
 })

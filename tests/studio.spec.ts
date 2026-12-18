@@ -148,10 +148,10 @@ test('Mobile build combines independent settings in one confirmed render', async
   expect(requests[0]).not.toContain('Rear wing')
   expect(requests[0]).toContain('Keep the roof black')
   expect(requests[0]).not.toContain('Keep mirrors black')
-  await expect(page.locator('.modes [aria-pressed=true]')).toHaveText('AI render')
-  await page.locator('.modes').getByText('Original').click()
+  await expect(page.locator('.modes')).toHaveCount(0)
+  await page.locator('.strip button').first().click()
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/silver.webp')
-  await page.locator('.modes').getByText('AI render').click()
+  await page.getByRole('button', { name: 'Version 4 · 3 changes' }).click()
   expect(requests).toHaveLength(1)
   await expect(page.locator('.chip')).toHaveCount(0)
   await page.locator('.lang').click()
@@ -238,8 +238,17 @@ test('Upload, brush, redact and preserve source', async ({ page }) => {
   await expect(page.locator('.title span')).toHaveText('silver')
   await page.getByText('Edit area', { exact: true }).click()
   await page.locator('.picture canvas').click()
-  await page.getByText('Black out', { exact: true }).click()
+  await page.getByText('Redact…', { exact: true }).click()
+  await page.getByText('Back to selection').click()
+  await expect(page.locator('.picture canvas')).toBeVisible()
+  await page.getByText('Redact…', { exact: true }).click()
+  await page.getByText('Create private copy').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Redacted')
+  await page.getByText('Edit before redaction').click()
+  await expect(page.locator('.stage.painting')).toBeVisible()
+  await expect(page.getByTitle('Erase', { exact: true })).toBeVisible()
+  await page.getByTitle('OK', { exact: true }).click()
+  await page.locator('.strip').getByText('Redacted').click()
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(page.locator('.strip .chosen')).toHaveText('Original')
 })
@@ -291,7 +300,7 @@ test('Full-quality render requires consent, reuses results and saves without ano
     return route.fulfill({ json: { image: '/wheels.webp' } })
   })
   await page.getByTitle('Emerald Green', { exact: true }).click()
-  const preview = page.locator('.modes').getByText('AI render')
+  const preview = page.locator('.strip .draftTile')
   await page.locator('.generate .primary').click()
   await expect(page.locator('.connectionNotice')).toBeVisible()
   await connect(page, true)
@@ -302,7 +311,7 @@ test('Full-quality render requires consent, reuses results and saves without ano
   expect(requests[0].quick).toBeUndefined()
   expect(requests[0]).toMatchObject({ progress: true, model: 'gpt-image-2.6-sunburst' })
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', /^data:image\/(png|jpeg)/)
-  await page.locator('.modes').getByText('Original').click()
+  await page.locator('.strip button').first().click()
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/silver.webp')
   await preview.click()
   await page.getByTitle('Guards Red', { exact: true }).click()
@@ -366,7 +375,7 @@ test('Auto preview groups changes, ignores stale results and stops on keep', asy
   })
   await connect(page)
   await page.getByTitle('Guards Red', { exact: true }).click()
-  await expect(page.locator('.modes').getByText('AI render')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.generate .primary')).toHaveText(/Preparing|Finding|Rendering/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect.poll(() => requests.length).toBe(1)
   await expect(page.locator('.generate .primary')).toBeDisabled()
@@ -401,7 +410,7 @@ test('Preview preference and navigation do not trigger duplicate renders', async
   await expect(auto).toHaveAttribute('aria-checked', 'true')
   await auto.click()
   await page.getByTitle('Guards Red', { exact: true }).click()
-  const preview = page.locator('.modes').getByText('AI render')
+  const preview = page.locator('.strip .draftTile')
   const box = page.getByRole('checkbox')
   await page.locator('.save[aria-busy=false]').waitFor()
   await page.reload()
@@ -432,7 +441,7 @@ test('Preview preference and navigation do not trigger duplicate renders', async
   await expect.poll(() => calls).toBe(2)
   await expect(keep).toBeVisible()
   await page.locator('aside button').first().click()
-  await page.locator('.modes').getByText('Original').click()
+  await page.locator('.strip button').first().click()
   await preview.click()
   await page.waitForTimeout(1400)
   expect(calls).toBe(2)
@@ -445,7 +454,7 @@ test('Auto preview stops on provider error without retries', async ({ page }) =>
   })
   await connect(page)
   await page.getByTitle('Guards Red', { exact: true }).click()
-  await expect(page.locator('.modes').getByText('AI render')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.generate .primary')).toHaveText(/Preparing|Finding|Rendering/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByText(/Render failed/)).toBeVisible()
   await page.waitForTimeout(1500)
@@ -486,7 +495,7 @@ test('Cancel an auto preview and ignore late results', async ({ page }) => {
   })
   await connect(page)
   await page.getByTitle('Guards Red', { exact: true }).click()
-  await expect(page.locator('.modes').getByText('AI render')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.generate .primary')).toHaveText(/Preparing|Finding|Rendering/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect.poll(() => calls).toBe(1)
   await page.locator('.previewState').getByText('Cancel').click()
@@ -753,7 +762,7 @@ test('Claude via OpenRouter only analyzes after confirmation and preserves the i
   expect(requests).toEqual([])
   await page.getByText('Refine prompt').click()
   await expect(page.getByText('Send & generate')).toBeVisible()
-  expect(requests).toEqual(['anthropic/claude-sonnet-4.6'])
+  expect(requests).toEqual(['anthropic/claude-sonnet-5.5'])
 })
 test('Automatic kit protection follows the selected part, requires no tracing and preserves the roof', async ({
   page,
@@ -981,17 +990,16 @@ test('Compare follows the source of the current render, including a manual refer
   expect(calls).toBe(1)
 })
 test('Interior and exterior views use separate controls and save cabin settings', async ({ page }) => {
-  await page.route('**/assets/car.worker-*.js', (r) =>
-    r.fulfill({
-      contentType: 'text/javascript',
-      body: 'self.onmessage=({data})=>self.postMessage(Array.isArray(data)?[0.99,0.1]:null)',
-    }),
-  )
+  const workers: string[] = []
+  page.on('worker', (worker) => workers.push(worker.url()))
   await page.locator('.bar .upload').click()
   await page
     .locator('input[type=file]')
     .first()
     .setInputFiles(['apps/web/public/gt3.webp', 'apps/web/public/silver.webp'])
+  await expect(page.locator('.importSet .outsideTag')).toHaveCount(2)
+  expect(workers.filter((url) => url.includes('car.worker'))).toHaveLength(0)
+  await pick(page.locator('.viewTypeRow .choice'), 'interior')
   await expect(page.locator('.importSet .insideTag')).toHaveCount(1)
   await createLocalProject(page)
   await expect(page.locator('.eyebrow .photoType [aria-pressed=true]')).toHaveText('Interior')
@@ -1181,4 +1189,58 @@ test('Changing protection offers to keep an unsaved render without another reque
   await expect(page.locator('.chips')).toContainText('Guards Red')
   await expect(page.locator('.generate .primary')).toHaveText('Render now')
   expect(calls).toBe(1)
+})
+test('Draft survives reload, saves once after idle, and the original stays pinned', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium')
+  await page.setViewportSize({ width: 360, height: 800 })
+  let calls = 0
+  await page.route('**/api/edit', (route) => {
+    calls++
+    return route.fulfill({ json: { image: '/wheels.webp' } })
+  })
+  await connect(page)
+  await page.getByTitle('Emerald Green', { exact: true }).click()
+  await expect(page.locator('.strip .draftTile.chosen')).toBeVisible({ timeout: 15000 })
+  await page.locator('.save[aria-busy=false]').waitFor({ state: 'attached' })
+  await page.reload()
+  await expect(page.locator('.strip .draftTile.chosen')).toBeVisible({ timeout: 10000 })
+  await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green', { timeout: 20000 })
+  await expect(page.locator('.strip .draftTile')).toHaveCount(0)
+  expect(calls).toBe(1)
+  const original = page.locator('.strip button').first()
+  const x = (await original.boundingBox())!.x
+  const moved = await page.locator('.versionRail').evaluate((el) => {
+    el.scrollLeft = 0
+    el.scrollLeft = el.scrollWidth
+    return el.scrollLeft
+  })
+  expect(moved).toBeGreaterThan(0)
+  expect((await original.boundingBox())!.x).toBe(x)
+  await original.click()
+  await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/silver.webp')
+})
+test('The brush remains available when the detector cannot find the car', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium')
+  await page.route('**/assets/car.worker-*.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "self.onmessage=()=>postMessage('unavailable')",
+    }),
+  )
+  await page.locator('.bar .upload').click()
+  await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
+  await createLocalProject(page)
+  await page.getByTitle('Emerald Green', { exact: true }).click()
+  await page.getByRole('button', { name: 'Check the area' }).click({ timeout: 8000 })
+  await page.getByRole('menuitem', { name: 'Edit area' }).click()
+  await page.locator('.picture canvas').click()
+  await page.getByTitle('OK', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Custom area' })).toBeVisible()
+  await expect(page.locator('.chip')).toContainText('Emerald Green')
 })

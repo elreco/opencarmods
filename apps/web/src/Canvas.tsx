@@ -42,6 +42,8 @@ export function Canvas({
   notify,
   photoType,
   stopAuto,
+  saving,
+  recover,
   locked,
   comparison,
   viewIndex,
@@ -51,13 +53,9 @@ export function Canvas({
   demo,
   pending,
   quick,
-  original,
-  rendered,
-  selectRender,
   lines,
   automaticZone,
   areaControl,
-  findingArea,
   setLines,
   paint,
   setPaint,
@@ -70,6 +68,8 @@ export function Canvas({
   viewIndex: number
   photoType?: React.ReactNode
   stopAuto: () => void
+  saving: boolean
+  recover?: () => void
   locked: boolean
   viewControl: React.ReactNode
   historyControls: React.ReactNode
@@ -78,13 +78,10 @@ export function Canvas({
   demo: boolean
   pending: number
   quick: Pick<ReturnType<typeof useQuickPreview>, 'loading' | 'auto' | 'image' | 'previous'> & {
+    label?: string
     partial?: { image: string; index: number }
   }
-  original: string
-  rendered: boolean
-  selectRender?: () => void
   areaControl: React.ReactNode
-  findingArea: boolean
   automaticZone: boolean
   lines: Stroke[]
   setLines: (v: Stroke[]) => void
@@ -92,12 +89,10 @@ export function Canvas({
   setPaint: (p: boolean) => void
   hide: () => void
 }) {
-  const [showSource, setSource] = useState(false)
   const visibleResult = quick.image || quick.previous
-  const live = !!visibleResult && !showSource && !paint
-  const previewSelected = !showSource && !!(rendered || visibleResult || quick.loading)
+  const live = !!visibleResult && !paint
   const [before, setBefore] = useState(false)
-  const display = live ? visibleResult! : showSource && !paint && !before ? original : src
+  const display = live ? visibleResult! : src
   const reference = live && !comparison ? src : base
   const [side, setSide] = useState(false),
     [split, setSplit] = useState(48),
@@ -114,7 +109,6 @@ export function Canvas({
     [size, setSize] = useState([800, 500]),
     wrap = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    setSource(false)
     setBefore(false)
   }, [src, quick.image, pending, viewIndex])
   // Keep the stage, fullscreen and keyboard focus while switching angles. A
@@ -126,7 +120,6 @@ export function Canvas({
   }, [viewIndex])
   useEffect(() => {
     if (!comparison) return
-    setSource(false)
     adjust(1)
     setBefore(true)
   }, [comparison])
@@ -169,14 +162,13 @@ export function Canvas({
   useEffect(() => {
     if (paint) {
       setBefore(false)
-      setSource(false)
     }
   }, [paint])
   useEffect(() => {
     if (mask.current) drawMask(mask.current, lines)
   }, [lines, dims, paint, before, side])
   useEffect(() => {
-    if (!live && !showSource && display === base) setBefore(false)
+    if (!live && display === base) setBefore(false)
   }, [display, base, live])
   function adjust(n: number) {
     setZoom(Math.min(4, Math.max(1, n)))
@@ -199,12 +191,12 @@ export function Canvas({
     const r = e.currentTarget.getBoundingClientRect()
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (quick.loading) {
       setBefore(false)
-      setSource(false)
+      if (locked) adjust(1)
     }
-  }, [quick.loading])
+  }, [quick.loading, locked])
   const modeSwitch = !paint && !before
   return (
     <div
@@ -259,7 +251,7 @@ export function Canvas({
             onLoad={(e) => setDims([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
             alt={t('Vehicle preview', 'Aperçu du véhicule')}
           />
-          {quick.partial && !showSource && !before && !paint && (
+          {quick.partial && !before && !paint && (
             <img
               className="partialFrame"
               draggable={false}
@@ -371,10 +363,7 @@ export function Canvas({
                 'Everything outside the blue area is locked.',
                 'Tout ce qui est hors du bleu est verrouillé.',
               )
-            : t(
-                'Only blue areas change. Use Black out to hide a plate before sending.',
-                'Seul le bleu changera. Pour cacher une plaque avant l’envoi, peignez-la puis choisissez Occulter.',
-              )}
+            : t('Brush over the area you want AI to edit.', 'Peignez la zone que l’IA pourra modifier.')}
         </div>
       )}
       {quick.loading && modeSwitch && (
@@ -436,14 +425,22 @@ export function Canvas({
           </button>
         </div>
       </div>
-      {modeSwitch && (quick.loading || quick.auto) && (
+      {modeSwitch && (quick.loading || quick.auto || saving || recover) && (
         <div className="previewState row" role="status">
+          {recover && (
+            <button onClick={recover}>
+              <Undo2 />
+              {t('Edit before redaction', 'Reprendre avant masquage')}
+            </button>
+          )}
+          {saving && <span>{t('Auto-save after 15 s', 'Enregistrement après 15 s')}</span>}
           {quick.loading ? (
             <>
               <LoaderCircle />
-              {quick.partial
-                ? t('Refining render…', 'Affinage du rendu…')
-                : t('Rendering…', 'Rendu en cours…')}{' '}
+              {quick.label ??
+                (quick.partial
+                  ? t('Refining render…', 'Affinage du rendu…')
+                  : t('Rendering…', 'Rendu en cours…'))}{' '}
               <Elapsed />
             </>
           ) : live && quick.previous ? (
@@ -514,10 +511,13 @@ export function Canvas({
               <button
                 disabled={!lines.length || automaticZone}
                 onClick={hide}
-                title={t('Black out selection before upload', 'Occulter la sélection avant envoi')}
+                title={t(
+                  'Privacy · Hide details under black paint in a copy',
+                  'Confidentialité · Cacher des détails en noir sur une copie',
+                )}
               >
                 <Shield />
-                {t('Black out', 'Occulter')}
+                {t('Redact…', 'Masquer…')}
               </button>
               <button
                 className="sel"
@@ -548,33 +548,6 @@ export function Canvas({
                   </button>
                 )}
               </div>
-              {modeSwitch && (
-                <div className="modes glass row" role="group" aria-label={t('View', 'Affichage')}>
-                  <button
-                    aria-pressed={!previewSelected}
-                    disabled={quick.loading}
-                    onClick={() => setSource(true)}
-                  >
-                    {t('Original', 'Original')}
-                  </button>
-                  <button
-                    aria-pressed={previewSelected}
-                    disabled={
-                      quick.loading ||
-                      findingArea ||
-                      (!rendered && !visibleResult && (pending > 0 || !selectRender))
-                    }
-                    onClick={() =>
-                      !pending && !visibleResult && !rendered && selectRender
-                        ? selectRender()
-                        : setSource(false)
-                    }
-                  >
-                    <i />
-                    {t('AI render', 'Rendu IA')}
-                  </button>
-                </div>
-              )}
               <div className="glass row tools zoom">
                 <button title="−" onClick={() => adjust(zoom - 0.25)} disabled={zoom === 1}>
                   <Minus />

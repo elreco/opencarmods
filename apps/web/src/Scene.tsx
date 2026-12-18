@@ -1,3 +1,4 @@
+import { useStageJob } from './stageJob'
 import { ProviderMark } from './ProviderMark'
 import { sceneOutline } from './Protection'
 import { useEffect, useRef, useState } from 'react'
@@ -13,11 +14,11 @@ export function scenes(t: Translate) {
     [t('Original background', 'Décor d’origine'), ''],
     [
       t('Private garage', 'Garage privé'),
-      'a premium private garage with warm linear ceiling lights, dark concrete walls and polished concrete flooring',
+      'a premium private garage with warm linear ceiling lights, dark concrete walls and a dry, rough, matte charcoal concrete floor. Use only soft neutral contact shadows on the floor, no floor reflections, mirror images, glossy patches or colored light spill from the paint',
     ],
     [
       t('Photo studio', 'Studio photo'),
-      'a minimalist photographic studio with a seamless light grey cyclorama and soft studio lights',
+      'a minimalist photographic studio with a seamless matte light grey cyclorama and a non-reflective floor and soft studio lights',
     ],
     [
       t('City at night', 'Ville de nuit'),
@@ -37,16 +38,22 @@ export async function renderScene(
   provider: Provider,
   model: Model | undefined,
   signal: AbortSignal,
+  interior = false,
 ) {
   const names = scenes(t)
-  const prompt = preserve
-    ? 'Replace ONLY the environment around the existing car with ' +
+  const prompt = interior
+    ? 'Edit this exact interior photograph. The vehicle is now in ' +
       names[id][1] +
-      '. Render the complete car and every visible tire with clean, realistic edges. Remove any listing banners outside the car. Keep every detail, framing, position, silhouette, scale, camera angle, perspective and light on the vehicle unchanged. Match the environment lighting to the original car. Realistic contact shadows below the same tires. No other cars, people, text or logos.'
-    : 'Rephotograph the exact car in this image in ' +
-      names[id][1] +
-      '. Change only the surroundings and their lighting effects. Lock the camera, crop, perspective, vehicle position, scale and silhouette to the source. Keep all visible tires complete and in the same positions. Preserve the actual paint color, body panels, trim, wheels, glass, cabin, lights, badges, plate lettering and modifications. Do not redesign any part. ' +
-      'Relight the existing surfaces as one photograph. Replace reflections of the previous location on the hood, roof, windows, mirrors and trim with reflections of the new light sources following the panel curvature. Match exposure and white balance. Ground each tire with tight contact shadows and a natural underbody shadow. Match floor reflections to the surface. Remove listing banners outside the car. No halos, double edges, extra vehicles, people or added text.'
+      '. Replace only the surroundings visible through windows, windshield, mirrors, open doors and gaps around the vehicle. Remove traces of the old location, including its ground outside the door sill. Match the new environment in glass reflections and ambient light. ' +
+      'Preserve the exact camera position, crop, perspective, focus and all vehicle details, including seats, stitching, harnesses, roll cage, dashboard, screens, wheel, pillars, glass edges, door frames, paint, badges and lettering. Do not recolor or redesign the cabin. Do not add a window, door or opening. If no outside area is visible, adjust only ambient light and reflections. Do not zoom out, show a different angle, add people or another vehicle.'
+    : preserve
+      ? 'Replace ONLY the environment around the existing car with ' +
+        names[id][1] +
+        '. Render the complete car and every visible tire with clean, realistic edges. Remove any listing banners outside the car. Keep every detail, framing, position, silhouette, scale, camera angle, perspective and light on the vehicle unchanged. Match the environment lighting to the original car. Realistic contact shadows below the same tires. No other cars, people, text or logos.'
+      : 'Rephotograph the exact car in this image in ' +
+        names[id][1] +
+        '. Change only the surroundings and their lighting effects. Lock the camera, crop, perspective, vehicle position, scale and silhouette to the source. Keep all visible tires complete and in the same positions. Preserve the actual paint color, body panels, trim, wheels, glass, cabin, lights, badges, plate lettering and modifications. Do not redesign any part. ' +
+        'Relight the existing surfaces as one photograph. Replace reflections of the previous location on the hood, roof, windows, mirrors and trim with reflections of the new light sources following the panel curvature. Match exposure and white balance. Ground each tire with tight contact shadows and a natural underbody shadow. Keep the ground dry and non-reflective. Remove listing banners outside the car. No halos, double edges, extra vehicles, people or added text.'
   const result = await generate(
     provider,
     [src],
@@ -80,6 +87,7 @@ export async function renderScene(
 export function Scene({
   t,
   src,
+  interior,
   parent,
   project,
   id,
@@ -93,6 +101,7 @@ export function Scene({
 }: {
   t: Translate
   src: string
+  interior: boolean
   parent?: string
   project: string
   id: number
@@ -110,10 +119,11 @@ export function Scene({
   wait: (v: boolean) => void
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const stage = useStageJob()
   const active = useRef<AbortController | null>(null)
   const stroke = useRef<Stroke | null>(null)
   const [base, setBase] = useState<HTMLCanvasElement>()
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!interior)
   const [attempt, retry] = useState(0)
   const [reason, fail] = useState('')
   const [lines, setLines] = useState<Stroke[]>(() => {
@@ -140,6 +150,7 @@ export function Scene({
   const [valid, validate] = useState(false)
   const names = scenes(t)
   useEffect(() => {
+    if (interior) return () => active.current?.abort()
     let stale = false
     setLoading(true)
     setBase(undefined)
@@ -159,7 +170,7 @@ export function Scene({
       stale = true
       active.current?.abort()
     }
-  }, [src, parent, attempt])
+  }, [src, parent, attempt, interior])
   function paint(all: Stroke[]) {
     const c = ref.current!
     drawMask(c, all, base)
@@ -181,13 +192,23 @@ export function Scene({
   }
   async function run() {
     if (!hasKey(provider)) return connect()
-    if (!valid || active.current || !ref.current || loading) return
+    if (active.current || loading || (!interior && (!valid || !ref.current))) return
     const ctrl = new AbortController()
     active.current = ctrl
+    stage({ src, label: scenes(t)[id][0], cancel: () => ctrl.abort() })
     wait(true)
     error('')
     try {
-      const result = await renderScene(src, ref.current, id, t, provider, model, ctrl.signal)
+      const result = await renderScene(
+        src,
+        interior ? null : ref.current,
+        id,
+        t,
+        provider,
+        model,
+        ctrl.signal,
+        interior,
+      )
       if (!ctrl.signal.aborted) save(result.image, result.name, result.prompt, result.timing)
     } catch {
       if (!ctrl.signal.aborted)
@@ -199,6 +220,7 @@ export function Scene({
         )
     } finally {
       active.current = null
+      stage()
       wait(false)
     }
   }
@@ -221,33 +243,36 @@ export function Scene({
           src={src}
           alt={t('Car to preserve', 'Voiture à conserver')}
           onLoad={(e) => {
+            if (interior) return
             const c = ref.current!
             c.width = e.currentTarget.naturalWidth
             c.height = e.currentTarget.naturalHeight
             decode(true)
           }}
         />
-        <canvas
-          ref={ref}
-          className={editing ? 'adjusting' : ''}
-          style={{ opacity: busy ? 0 : editing ? 0.46 : 0.26 }}
-          onPointerDown={(e) => {
-            if (!editing || loading || busy || !e.isPrimary) return
-            e.currentTarget.setPointerCapture(e.pointerId)
-            stroke.current = { points: [position(e)], width: width / 100, erase }
-            paint([...lines, stroke.current])
-          }}
-          onPointerMove={(e) => {
-            if (stroke.current && e.isPrimary) {
-              stroke.current.points.push(position(e))
+        {!interior && (
+          <canvas
+            ref={ref}
+            className={editing ? 'adjusting' : ''}
+            style={{ opacity: busy ? 0 : editing ? 0.46 : 0.26 }}
+            onPointerDown={(e) => {
+              if (!editing || loading || busy || !e.isPrimary) return
+              e.currentTarget.setPointerCapture(e.pointerId)
+              stroke.current = { points: [position(e)], width: width / 100, erase }
               paint([...lines, stroke.current])
-            }
-          }}
-          onLostPointerCapture={() => {
-            if (stroke.current) setLines([...lines, stroke.current])
-            stroke.current = null
-          }}
-        />
+            }}
+            onPointerMove={(e) => {
+              if (stroke.current && e.isPrimary) {
+                stroke.current.points.push(position(e))
+                paint([...lines, stroke.current])
+              }
+            }}
+            onLostPointerCapture={() => {
+              if (stroke.current) setLines([...lines, stroke.current])
+              stroke.current = null
+            }}
+          />
+        )}
         {(busy || loading) && (
           <div className="previewProcess">
             <div />
@@ -265,47 +290,56 @@ export function Scene({
         <button onClick={() => active.current?.abort()}>{t('Cancel', 'Annuler')}</button>
       ) : (
         <>
-          {!loading && (
-            <div className="sceneStatus">
-              <p role="status">
-                {!base
-                  ? reason === 'Detector unavailable' || reason === 'Detection timeout'
-                    ? t(
-                        'Detector unavailable. Retry without using credits.',
-                        'Détecteur indisponible. Réessayez sans frais.',
-                      )
-                    : t(
-                        'Could not isolate one car. Retry or use another photo.',
-                        'Impossible d’isoler une voiture. Réessayez ou changez de photo.',
-                      )
-                  : !valid
-                    ? t(
-                        'Reset the adjustments to restore the outline.',
-                        'Réinitialisez les retouches pour restaurer le contour.',
-                      )
-                    : editing
-                      ? t('The area in green stays unchanged.', 'La zone verte reste intacte.')
-                      : lines.length
-                        ? t(
-                            'Custom protection · The green area stays unchanged.',
-                            'Protection ajustée · La zone verte reste intacte.',
-                          )
-                        : t(
-                            'Auto protection · Green keeps the original. Edges blend into the scene.',
-                            'Protection auto · Le vert conserve l’original. Les contours se fondent dans le décor.',
-                          )}
-              </p>
-              {!base ? (
-                <button onClick={() => retry((n) => n + 1)}>
-                  <RefreshCw />
-                  {t('Retry', 'Réessayer')}
-                </button>
-              ) : (
-                <button aria-expanded={editing} onClick={() => adjust(!editing)}>
-                  {editing ? t('Done', 'Terminer') : t('Adjust', 'Ajuster')}
-                </button>
+          {interior ? (
+            <p>
+              {t(
+                'The AI will update the view through the windows and open doors, including reflections. Cabin details may vary.',
+                'L’IA adapte le décor visible par les vitres et les portes ouvertes, ainsi que les reflets. Certains détails de l’habitacle peuvent varier.',
               )}
-            </div>
+            </p>
+          ) : (
+            !loading && (
+              <div className="sceneStatus">
+                <p role="status">
+                  {!base
+                    ? reason === 'Detector unavailable' || reason === 'Detection timeout'
+                      ? t(
+                          'Detector unavailable. Retry without using credits.',
+                          'Détecteur indisponible. Réessayez sans frais.',
+                        )
+                      : t(
+                          'Could not isolate one car. Retry or use another photo.',
+                          'Impossible d’isoler une voiture. Réessayez ou changez de photo.',
+                        )
+                    : !valid
+                      ? t(
+                          'Reset the adjustments to restore the outline.',
+                          'Réinitialisez les retouches pour restaurer le contour.',
+                        )
+                      : editing
+                        ? t('The area in green stays unchanged.', 'La zone verte reste intacte.')
+                        : lines.length
+                          ? t(
+                              'Custom protection · The green area stays unchanged.',
+                              'Protection ajustée · La zone verte reste intacte.',
+                            )
+                          : t(
+                              'Auto protection · Green keeps the original. Edges blend into the scene.',
+                              'Protection auto · Le vert conserve l’original. Les contours se fondent dans le décor.',
+                            )}
+                </p>
+                {!base ? (
+                  <button onClick={() => retry((n) => n + 1)}>
+                    <RefreshCw />
+                    {t('Retry', 'Réessayer')}
+                  </button>
+                ) : (
+                  <button aria-expanded={editing} onClick={() => adjust(!editing)}>
+                    {editing ? t('Done', 'Terminer') : t('Adjust', 'Ajuster')}
+                  </button>
+                )}
+              </div>
+            )
           )}
           {base && editing && (
             <div className="sceneTools row gap-2">
@@ -365,7 +399,7 @@ export function Scene({
             )}
           </small>
           {message && <p role="alert">{message}</p>}
-          <button className="primary" disabled={!valid || loading} onClick={run}>
+          <button className="primary" disabled={(!interior && !valid) || loading} onClick={run}>
             {!hasKey(provider)
               ? t('Connect AI', 'Connecter une IA')
               : t('Generate background', 'Générer le décor')}

@@ -4,7 +4,7 @@ import { Choice } from './Choice'
 import { useState, useRef, useEffect } from 'react'
 import { ScanLine, LoaderCircle, Check, Plug } from 'lucide-react'
 import { vehicleSchema } from '../../../packages/core/parts.mjs'
-import { visionModels, detailedVision } from '../../../packages/core/identify.mjs'
+import { visionModels } from '../../../packages/core/identify.mjs'
 import type { Translate } from './options'
 import type { Vehicle } from './storage'
 import { hasKey, claudeRouter, claudeModelID, models, providers, type Provider } from './ai'
@@ -31,17 +31,17 @@ export function CarProfile({
   const [busy, wait] = useState(false)
   const available = (Object.keys(visionModels) as Vision[]).filter(hasKey)
   const [preferred, select] = useState<Vision>()
-  const [detailed, setDetailed] = useState(false)
+  const [vision, setVision] = useState<string>()
   const id =
     preferred && available.includes(preferred)
       ? preferred
       : (available.find((p) => p === provider) ?? available[0])
-  const useFull = id === 'openai' && detailed
+  const model = id === 'openai' ? (vision ?? visionModels.openai) : undefined
   const options = available.flatMap<{ value: string; provider: Vision; label: string }>((p) => {
     if (p === 'openai')
       return [
-        { value: p, provider: p, label: 'OpenAI · GPT-5.4 mini' },
-        { value: 'full', provider: p, label: 'OpenAI · ' + detailedVision.toUpperCase() },
+        { value: 'gpt-6.2-sol', provider: p, label: 'OpenAI · GPT-6.2 Sol' },
+        { value: 'gpt-6.3-astra', provider: p, label: 'OpenAI · GPT-6.3 Astra' },
       ]
     const via = p === 'claude' && claudeRouter
     return [
@@ -50,7 +50,9 @@ export function CarProfile({
         provider: p,
         label: via
           ? 'OpenRouter · ' + claudeModelID(models.claude)
-          : providers[p] + ' · ' + visionModels[p],
+          : providers[p] +
+            ' · ' +
+            (p === 'claude' ? models.claude : p === 'openrouter' ? 'Gemini 3.8 Flash' : '3.8 Flash'),
       },
     ]
   })
@@ -67,7 +69,7 @@ export function CarProfile({
         id,
         src,
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(65000)]),
-        useFull,
+        model,
       )
       if (!ctrl.signal.aborted) {
         setCar(data)
@@ -138,20 +140,20 @@ export function CarProfile({
               <Choice
                 aria-label={t('Vision provider', 'Fournisseur d’analyse')}
                 disabled={busy}
-                value={useFull ? 'full' : id}
+                value={model ?? id}
                 onValueChange={(key) => {
                   const picked = options.find((v) => v.value === key)
                   if (picked) {
                     select(picked.provider)
-                    setDetailed(key === 'full')
+                    setVision(picked.provider === 'openai' ? key : undefined)
                   }
                 }}
                 format={(key, label) => (
                   <span className="modelOption visionOption">
-                    <ProviderMark id={key === 'full' ? 'openai' : (key as Vision)} />
+                    <ProviderMark id={options.find((v) => v.value === key)!.provider} />
                     <span>{label}</span>
-                    {key === 'openai' && <em>{t('Economy', 'Éco')}</em>}
-                    {key === 'full' && <em>{t('Higher cost', 'Plus cher')}</em>}
+                    {key === 'gpt-6.2-sol' && <em>{t('Standard', 'Standard')}</em>}
+                    {key === 'gpt-6.3-astra' && <em>{t('Higher cost', 'Plus cher')}</em>}
                   </span>
                 )}
               >

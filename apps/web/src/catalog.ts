@@ -108,7 +108,11 @@ export function csv(items: Product[], car: Vehicle | undefined, t: Translate) {
 export type Listing = { item: Product; image?: string }
 export async function lookup(url: string, signal: AbortSignal): Promise<Listing> {
   const publicURL = new URL(url)
-  if (!['https://www.ozracing.com', 'https://maxtondesign.com'].includes(publicURL.origin))
+  if (
+    !['https://www.ozracing.com', 'https://maxtondesign.com', 'https://enkei.com'].includes(
+      publicURL.origin,
+    )
+  )
     throw Error('Unsupported')
   const res = await fetch('/api/product', {
     method: 'POST',
@@ -135,11 +139,11 @@ export async function recognize(
   provider: Vision,
   src: string,
   signal: AbortSignal,
-  detailed = false,
+  vision?: string,
 ): Promise<Vehicle> {
   const key = keys[provider]
-  const image = (await resize(src, 1024)).toDataURL('image/jpeg', 0.9)
-  const body = { provider, key, image, detailed }
+  const image = (await resize(src, 1440)).toDataURL('image/jpeg', 0.88)
+  const body = { provider, key, image, vision: provider === 'claude' ? models.claude : vision }
   if (provider === 'claude' && claudeRouter)
     return identify(
       fetch,

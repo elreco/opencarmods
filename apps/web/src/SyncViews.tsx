@@ -1,7 +1,8 @@
+import { useStageJob } from './stageJob'
 import { switchVersion } from './views'
 import { ProviderMark } from './ProviderMark'
 import { useEffect, useRef, useState } from 'react'
-import { Check, LoaderCircle, Layers } from 'lucide-react'
+import { Check, Layers } from 'lucide-react'
 import { models, generate, hasKey, providers } from './ai'
 import { batchAreas } from './Protection'
 import { hasSelection, composite } from './images'
@@ -21,8 +22,9 @@ export function SyncViews({
   provider,
   connect,
   done,
+  go,
   initialTarget,
-}: Shared & { done: () => void; initialTarget?: number }) {
+}: Shared & { go: (p: Shared['p']) => void; done: () => void; initialTarget?: number }) {
   const all = viewsOf(p),
     current = p.activeView ?? 0,
     source = p.versions[p.index]
@@ -32,9 +34,8 @@ export function SyncViews({
   const include = refs.length + 2 <= max,
     unsupported = refs.length + 1 > max
   const images = include ? [...refs, source.image] : refs
-  const [error, warn] = useState(''),
-    [progress, report] = useState(''),
-    [finished, finish] = useState(false)
+  const [error, warn] = useState('')
+  const stage = useStageJob()
   const ctrl = useRef<AbortController | null>(null)
   useEffect(() => () => ctrl.current?.abort(), [])
   // Reuse the prepared background on the selected branch, never previous paint or parts.
@@ -83,10 +84,16 @@ export function SyncViews({
     }
     let sent = false
     try {
-      for (const i of picked) {
+      for (const [step, i] of picked.entries()) {
         if (blocked[i] || i === current) continue
         const v = all[i],
           photo = v.versions[bases[i]].image
+        const report = (label: string) =>
+          stage({
+            src: photo,
+            label: label + ' · ' + (step + 1) + '/' + picked.length,
+            cancel: () => abort.abort(),
+          })
         sent = false
         if (!v.interior) report(viewLabel(v, i, t) + t(' · Detecting car…', ' · Repérage…'))
         const mask = v.interior
@@ -136,7 +143,7 @@ export function SyncViews({
         update(withViews(p, next))
         pick((old) => old.filter((k) => k !== i))
       }
-      finish(true)
+      go(withViews(p, next, picked[picked.length - 1]))
     } catch (e) {
       warn(
         abort.signal.aborted
@@ -162,7 +169,7 @@ export function SyncViews({
     } finally {
       ctrl.current = null
       wait(false)
-      report('')
+      stage()
     }
   }
   return (
@@ -217,7 +224,6 @@ export function SyncViews({
                   update(withViews(p, copy))
                   return
                 }
-                finish(false)
                 warn('')
                 pick(active ? picked.filter((k) => k !== i) : [...picked, i])
               }}
@@ -273,13 +279,7 @@ export function SyncViews({
         )
       )}
       {error && <p role="alert">{error}</p>}
-      {busy ? (
-        <div className="viewBar" role="status">
-          <LoaderCircle className="rotor" />
-          {progress}
-          <button onClick={() => ctrl.current?.abort()}>{t('Stop', 'Arrêter')}</button>
-        </div>
-      ) : finished || !eligible.length ? (
+      {busy ? null : !eligible.length ? (
         <button className="primary" onClick={done}>
           <Check />
           {t('View results', 'Voir les résultats')}

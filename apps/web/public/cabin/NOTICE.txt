@@ -1,7 +1,0 @@
-Car Interior vs Exterior Detection
-Source and author: shamsfathalla, https://huggingface.co/shamsfathalla/Car_Interior_vs_Exterior_Detection/tree/7d5e263954f77507c2385aa6bf13a6ee2ea474bb
-License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
-The terms above apply to the model weights, separately from the Apache-2.0 application code.
-OpenCarMods converted efficientnet_model.pth with tools/convert-cabin.py.
-Batch normalization was folded into the kernels, which were transposed and quantized to signed 8-bit values per output channel.
-Output SHA-256: 916a0f28dc500a2fd49e6d42333929f30f2289d0cbc5d38d2f9577051b4ef1e7

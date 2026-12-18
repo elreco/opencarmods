@@ -86,7 +86,7 @@ export function useQuickPreview({
   useEffect(() => {
     if (requested && !scheduled) queue(undefined)
   }, [requested, scheduled])
-  const cached = enabled ? scope.results.get(signature) : undefined
+  const cached = project.draft?.result ?? (enabled ? scope.results.get(signature) : undefined)
   const image = cached?.image
   useEffect(() => {
     if (image) scope.last = image
@@ -126,7 +126,7 @@ export function useQuickPreview({
     queue(undefined)
     sessions.set(version, scope)
     authorize(automatic ? scope : undefined)
-    if (scope.results.has(signature)) return
+    if (cached || scope.results.has(signature)) return
     const ctrl = new AbortController()
     active.current = ctrl
     setFrame(undefined)

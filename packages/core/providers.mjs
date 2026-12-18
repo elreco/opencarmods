@@ -22,7 +22,7 @@ export const relay = job.extend({
 export const defaults = {
   openai: 'gpt-image-2.6-sunburst',
   gemini: 'gemini-nano-banana-3',
-  claude: 'claude-sonnet-4-6',
+  claude: 'claude-sonnet-5-5',
   openrouter: 'google/gemini-nano-banana-3',
   codex: 'ChatGPT',
 }

@@ -52,12 +52,12 @@ test('Catalog tabs fill both rows and filter values stay visible including on sm
   await pick(drawer.getByLabel('Catégorie', { exact: true }), '13')
   await pick(drawer.getByLabel('Marque', { exact: true }), '3M')
   await expect(drawer.getByLabel('Marque', { exact: true })).toHaveText('3M')
-  await expect(drawer.locator('.productCard')).toHaveCount(8)
+  await expect(drawer.locator('.productCard')).toHaveCount(18)
 })
 test('Catalog filters, favorites, totals, CSV, shopping list and photo render', async ({ page }) => {
   const drawer = page.locator('.partsStudio')
   await page.locator('.listLink').click()
-  await expect(page.locator('.productCard')).toHaveCount(14)
+  await expect(page.locator('.productCard')).toHaveCount(65)
   await pick(drawer.getByLabel('Filter diameter'), '18')
   await pick(drawer.getByLabel('Filter finish'), 'Matt Bronze')
   await expect(page.locator('.productCard')).toHaveCount(1)
@@ -116,6 +116,19 @@ test('Vehicle suggestion requires confirmation before catalog matching', async (
   await expect(page.locator('[data-fit=listed]')).toHaveCount(1)
   await expect(page.locator('[data-fit=outside]')).toHaveCount(1)
   expect(calls).toBe(1)
+  const searches: string[] = []
+  await page.route('**/api/catalog', (r) => {
+    searches.push(r.request().postDataJSON().q)
+    return r.fulfill({ json: { results: [], more: false } })
+  })
+  await page.getByText('Online stores').click()
+  await expect(page.locator('.storeScope')).toContainText('All vehicles')
+  await expect.poll(() => searches).toEqual([''])
+  await page.getByRole('button', { name: 'Search for Volkswagen Golf' }).click()
+  await expect.poll(() => searches).toEqual(['', 'Volkswagen Golf'])
+  await expect(page.locator('.storeScope')).toContainText('Fitment is unverified')
+  await page.getByRole('button', { name: 'All products' }).click()
+  await expect.poll(() => searches).toEqual(['', 'Volkswagen Golf', ''])
 })
 test('Mobile URL import and manual fallback keep photos, prices and links independent of AI', async ({
   page,
@@ -245,4 +258,26 @@ test('Online stores search and apply the actual product image without a key', as
   await expect(drawer.locator('.productEditor .productArt img')).toHaveAttribute('src', /^data:image/)
   await drawer.getByText('Try on my car').click()
   await expect(page.locator('.chip')).toContainText('Sprint')
+})
+test('Paste and drop part photos into the active import panel', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium')
+  await page.locator('.listLink').click()
+  const drawer = page.locator('.partsStudio')
+  await drawer.locator('.partsTabs').getByText('Import', { exact: true }).click()
+  for (const paste of [true, false]) {
+    await drawer.evaluate(async (el, paste) => {
+      const dt = new DataTransfer()
+      dt.items.add(
+        new File([await (await fetch('/silver.webp')).blob()], 'rim.webp', { type: 'image/webp' }),
+      )
+      const opts = { bubbles: true, cancelable: true }
+      el.dispatchEvent(
+        paste
+          ? new ClipboardEvent('paste', { ...opts, clipboardData: dt })
+          : new DragEvent('drop', { ...opts, dataTransfer: dt }),
+      )
+    }, paste)
+    await expect(drawer.locator('.productEditor .productArt img')).toHaveAttribute('src', /^data:image/)
+    await drawer.locator('.prev').click()
+  }
 })

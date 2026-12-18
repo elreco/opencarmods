@@ -278,8 +278,7 @@ export function PhotoImport({
   const browse = () => source.file.current?.click()
   const count = picked?.photos.length ?? 0
   const photo = picked?.photos[picked.active]
-  const exteriors = picked?.photos.filter((v) => !v.interior).length ?? 0
-  const renders = picked?.scene ? exteriors : 0
+  const renders = picked?.scene ? count : 0
   const [dimensions, size] = useState([0, 0])
   const activeThumb = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -385,28 +384,34 @@ export function PhotoImport({
               <div className="viewTypeRow">
                 <div aria-live="polite">
                   <b>
-                    {photo.interior ? <CarSeat /> : <Car />}
                     {t('Photo ', 'Photo ')}
-                    {picked.active + 1} ·{' '}
-                    {photo.interior ? t('Interior', 'Intérieur') : t('Exterior', 'Extérieur')}
+                    {picked.active + 1}
                   </b>
                   <small>
-                    {photo.interior
-                      ? t('Keeps its original background', 'Décor d’origine conservé')
-                      : picked.scene
-                        ? t('Background', 'Décor') + ' · ' + scenes(t)[picked.scene][0]
-                        : t('Original background', 'Décor d’origine')}
+                    {!picked.scene
+                      ? t('Original background', 'Décor d’origine')
+                      : photo.interior
+                        ? t('Through windows and open doors', 'À travers les vitres et portes ouvertes')
+                        : t('Background', 'Décor') + ' · ' + scenes(t)[picked.scene][0]}
                   </small>
                 </div>
-                <button
-                  type="button"
+                <Choice
+                  aria-label={t('Photo type', 'Type de photo') + ' · ' + (picked.active + 1)}
                   disabled={!!working}
-                  onClick={() => updatePhoto({ interior: !photo.interior, areas: undefined })}
+                  value={photo.interior ? 'interior' : 'exterior'}
+                  onValueChange={(type) =>
+                    updatePhoto({ interior: type === 'interior', areas: undefined })
+                  }
+                  format={(type, label) => (
+                    <span className="importTypeLabel">
+                      {type === 'interior' ? <CarSeat /> : <Car />}
+                      {label}
+                    </span>
+                  )}
                 >
-                  {photo.interior
-                    ? t('Mark as exterior', 'Classer en extérieur')
-                    : t('Mark as interior', 'Classer en intérieur')}
-                </button>
+                  <option value="exterior">{t('Exterior', 'Extérieur')}</option>
+                  <option value="interior">{t('Interior', 'Intérieur')}</option>
+                </Choice>
               </div>
               <div className="importViewActions">
                 <b>
@@ -515,26 +520,20 @@ export function PhotoImport({
                   onChange={(e) => select({ ...picked, name: e.target.value })}
                 />
               </label>
-              {exteriors > 0 && (
-                <label>
-                  <span>
-                    {t('Background', 'Décor')}{' '}
-                    <small aria-hidden="true">
-                      ·{' '}
-                      {t(exteriors === 1 ? 'Photo ' : 'Photos ', exteriors === 1 ? 'Photo ' : 'Photos ')}
-                      {picked.photos.flatMap((v, i) => (v.interior ? [] : [i + 1])).join(', ')}
-                    </small>
-                  </span>
-                  <Choice value={picked.scene} onValueChange={(v) => select({ ...picked, scene: +v })}>
-                    {scenes(t).map(([name], i) => (
-                      <option key={i} value={i}>
-                        {name}
-                        {i ? ' · ' + t('AI', 'IA') : ' · ' + t('No AI', 'Sans IA')}
-                      </option>
-                    ))}
-                  </Choice>
-                </label>
-              )}
+              <label>
+                <span>
+                  {t('Background', 'Décor')}{' '}
+                  {count > 1 && <small aria-hidden="true">· {t('All views', 'Toutes les vues')}</small>}
+                </span>
+                <Choice value={picked.scene} onValueChange={(v) => select({ ...picked, scene: +v })}>
+                  {scenes(t).map(([name], i) => (
+                    <option key={i} value={i}>
+                      {name}
+                      {i ? ' · ' + t('AI', 'IA') : ' · ' + t('No AI', 'Sans IA')}
+                    </option>
+                  ))}
+                </Choice>
+              </label>
               {!photo.interior && (
                 <button
                   type="button"
@@ -555,12 +554,7 @@ export function PhotoImport({
               {renders > 0 && (
                 <small className="renderCount">
                   {connected ? provider + ' · ' : ''}
-                  {renders}{' '}
-                  {t(
-                    renders === 1 ? 'exterior view' : 'exterior views',
-                    renders === 1 ? 'vue extérieure' : 'vues extérieures',
-                  )}{' '}
-                  ·{' '}
+                  {renders} {t(renders === 1 ? 'view' : 'views', renders === 1 ? 'vue' : 'vues')} ·{' '}
                   {t(
                     'One AI request each. Credits may apply. Originals are saved.',
                     'Un rendu IA par vue. Des crédits peuvent être facturés. Originaux conservés.',

@@ -10,7 +10,9 @@ To extend the list, add a fixed store and optional category to [stores.mjs](../a
 
 ## Pilot sources
 
-The catalog is independent. Product names and images belong to the respective brands. No endorsement is implied. The repository includes metadata and approximate swatches. Opening the catalog can load the six manufacturer photos through the host's relay. The browser keeps these results in memory for the session. Photos added to the draft or shopping list are saved locally. Check usage rights before publishing third-party content.
+The catalog is independent. Product names and images belong to the respective brands. No endorsement is implied. The repository includes metadata and approximate swatches. The catalog loads manufacturer photos through the relay as products approach the viewport. The browser keeps these results in memory for the session. Photos added to the draft or shopping list are saved locally. Check usage rights before publishing third-party content.
+
+The 65 entries include 13 OZ Racing wheels, 8 [Enkei wheels](https://enkei.com/shop/wheels/racing/rpf1/), 24 [ORACAL 970RA films](https://www.orafol.com/en/australia/products/oracal-970ra-premium-wrapping-cast), 18 3M films and 2 Maxton splitters. Use the vehicle search shortcut to query a store by make and model. Results still require a fitment check.
 
 - The OZ Racing pages for [Ultraleggera](https://www.ozracing.com/alloy-wheels/oz-racing/sport/ultraleggera), [Superturismo WRC](https://www.ozracing.com/alloy-wheels/oz-racing/sport/superturismo-wrc), [Superturismo GT](https://www.ozracing.com/alloy-wheels/oz-racing/sport/superturismo-gt) and [Superturismo LM](https://www.ozracing.com/alloy-wheels/oz-racing/sport/superturismo-lm) list model-level diameters. Availability varies by finish. The default quantity is four wheels. Enter a price per wheel.
 - The [3M 2080 color chart](https://multimedia.3m.com/mws/media/1724492O/3m-wrap-film-series-2080-colour-swatch-poster.pdf) supplies finish names and references. RGB values are illustrative. Obtain a physical sample and enter a quote for the required material.

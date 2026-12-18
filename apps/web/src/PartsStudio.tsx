@@ -1,4 +1,5 @@
 import { OnlineParts } from './OnlineParts'
+import { useMediaInput, pasteKey } from './useMediaInput'
 import { Choice } from './Choice'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -16,6 +17,7 @@ import {
   Trash2,
   Upload,
   Link2,
+  ClipboardPaste,
   Box,
 } from 'lucide-react'
 import { fitment, productSchema, webLink } from '../../../packages/core/parts.mjs'
@@ -111,6 +113,7 @@ export function PartsStudio({
       return []
     }
   })
+  const photoInput = useRef<HTMLInputElement>(null)
   const [url, setUrl] = useState('')
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
@@ -143,24 +146,54 @@ export function PartsStudio({
       [x.brand, x.name, x.finish, x.sku].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
   )
   useEffect(() => () => active.current?.abort(), [])
-  // Only the six built-in manufacturer pages are fetched for card photos.
+  // Load only visible, built-in products. Never fetch community URLs automatically.
+  const visibleItems = matches.map((item) => item.id).join(' ')
   useEffect(() => {
     if (section !== 'catalog' || online) return
     let current = true
-    for (const item of pilot.filter((x) => !x.color && (!group || group === x.target))) {
-      catalogPhoto(item)
-        .then((result) => {
-          if (current && result.image) setImages((old) => ({ ...old, [item.id]: result.image! }))
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (current) done((old) => new Set(old).add(item.id))
-        })
+    const queue: Product[] = []
+    let running = 0
+    function pump() {
+      while (current && running < 3 && queue.length) {
+        const item = queue.shift()!
+        running++
+        catalogPhoto(item)
+          .then((result) => {
+            if (current && result.image) setImages((old) => ({ ...old, [item.id]: result.image! }))
+          })
+          .catch(() => {})
+          .finally(() => {
+            running--
+            if (current) done((old) => new Set(old).add(item.id))
+            pump()
+          })
+      }
     }
+    function enqueue(id?: string) {
+      const item = pilot.find((x) => x.id === id)
+      if (item && !item.color && !loaded.has(item.id)) queue.push(item)
+    }
+    if (selected) {
+      enqueue(selected.id)
+      pump()
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries)
+          if (e.isIntersecting) {
+            observer.unobserve(e.target)
+            enqueue(e.target.getAttribute('data-product') ?? '')
+          }
+        pump()
+      },
+      { rootMargin: '140px' },
+    )
+    pane.current?.querySelectorAll('[data-product]').forEach((el) => observer.observe(el))
     return () => {
       current = false
+      observer.disconnect()
     }
-  }, [section, group, online])
+  }, [section, visibleItems, online, selected?.id])
   function move(to: Section) {
     active.current?.abort()
     active.current = null
@@ -272,7 +305,11 @@ export function PartsStudio({
       const image = await readPhoto(file, 1024)
       if (!ctrl.signal.aborted) {
         edit({
-          item: selected ?? { ...blank(), name: file.name.replace(/\.[^.]*$/, '').slice(0, 120) },
+          item: selected ?? {
+            ...blank(),
+            url: url.trim(),
+            name: file.name.replace(/\.[^.]*$/, '').slice(0, 120),
+          },
           image,
         })
         warn('')
@@ -325,13 +362,28 @@ export function PartsStudio({
     !item.color &&
     !loaded.has(item.id) &&
     !images[item.id]
+  const { dragging, paste } = useMediaInput(
+    section === 'import' && !busy,
+    photoInput,
+    (files) => {
+      if (files.length !== 1)
+        return warn(t('Add one part photo at a time.', 'Ajoutez une seule photo à la fois.'))
+      if (!entry && files[0].name.toLowerCase().endsWith('.json')) return void addPack(files[0])
+      void photo(files[0])
+    },
+    warn,
+    t,
+  )
   function photoButton() {
     return (
       <label className="fileButton">
         <ImagePlus />
-        {t('Upload a part photo', 'Importer une photo de pièce')}
+        {entry
+          ? t('Upload a part photo', 'Importer une photo de pièce')
+          : t('Choose photo', 'Choisir une photo')}
         <input
           type="file"
+          ref={photoInput}
           accept="image/*"
           disabled={busy}
           onChange={(e) => {
@@ -354,6 +406,8 @@ export function PartsStudio({
       {t('Product URL', 'Lien du produit')}
       <input
         type="url"
+        inputMode="url"
+        autoComplete="url"
         maxLength={1024}
         placeholder="https://…"
         value={selected?.url ?? url}
@@ -409,6 +463,7 @@ export function PartsStudio({
         <div className="storeBrowse" hidden={!!entry}>
           <OnlineParts
             category={category}
+            vehicle={car}
             t={t}
             select={(value, failed) => {
               edit(value)
@@ -596,25 +651,57 @@ export function PartsStudio({
         />
       ) : section === 'import' ? (
         <>
-          <div className="importPanel">
-            <b>
-              <Link2 />
-              {t('Import from a product page', 'Importer depuis une fiche produit')}
-            </b>
-            <small>
-              {t(
-                'OZ Racing and Maxton Design pages load through our relay. For other stores, keep the link and add the details yourself. Check the default variant and price.',
-                'Le relais lit les fiches OZ Racing et Maxton Design. Pour les autres sites, conservez le lien et complétez la fiche. Vérifiez la variante par défaut et le prix.',
-              )}
-            </small>
-            {linkField}
-            <button className="primary" onClick={importUrl} disabled={busy || !url.trim()}>
-              {busy ? <LoaderCircle className="rotor" /> : <Plus />}
-              {t('Import link', 'Importer le lien')}
-            </button>
+          <div className={'partImport' + (dragging ? ' isDragging' : '')}>
+            <form
+              className="importPanel"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void importUrl()
+              }}
+            >
+              <b>
+                <Link2 />
+                {t('Product link', 'Lien produit')}
+              </b>
+              <small>
+                {t(
+                  'Auto-fill from Enkei, OZ Racing or Maxton Design. Other links open an editable card.',
+                  'Enkei, OZ Racing et Maxton Design préremplissent la fiche. Pour les autres sites, complétez-la vous-même.',
+                )}
+              </small>
+              <div className="partLink">
+                {linkField}
+                <button type="submit" className="primary" disabled={busy || !url.trim()}>
+                  {busy ? <LoaderCircle className="rotor" /> : <Plus />}
+                  {t('Import link', 'Importer le lien')}
+                </button>
+              </div>
+            </form>
+            <div className="partDrop">
+              <ImagePlus />
+              <b>
+                {dragging
+                  ? t('Drop to import', 'Déposer pour importer')
+                  : t('Drop a part photo here', 'Déposez une photo de pièce ici')}
+              </b>
+              <small>
+                {t('Up to 25 MB · Paste with ', '25 Mo max · Coller avec ')}
+                {pasteKey} + V
+              </small>
+              <div>
+                {photoButton()}
+                <button type="button" disabled={busy} onClick={paste}>
+                  <ClipboardPaste />
+                  {t('Paste', 'Coller')}
+                </button>
+              </div>
+            </div>
           </div>
-          {photoButton()}
-          <button disabled={busy} onClick={() => edit({ item: { ...blank(), name: '' } })}>
+          <button
+            className="manualPart"
+            disabled={busy}
+            onClick={() => edit({ item: { ...blank(), name: '', url: url.trim() } })}
+          >
             <Plus />
             {t('Enter manually', 'Saisie manuelle')}
           </button>
@@ -855,7 +942,7 @@ export function PartsStudio({
           <div className="productGrid">
             {matches.map((item) => (
               <article key={item.id}>
-                <button className="productCard" onClick={() => show(item)}>
+                <button className="productCard" data-product={item.id} onClick={() => show(item)}>
                   <Preview item={item} image={images[item.id]} />
                   {artPending(item) && <LoaderCircle className="rotor" />}
                   <small>

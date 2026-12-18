@@ -1,7 +1,6 @@
 import { extractViews, isMovie } from './viewVideo'
 import type { Project, View } from './storage'
 import type { Translate } from './options'
-import { cabinScores } from './detect'
 import { readPhoto } from './images'
 
 export const positions = (t: Translate) => [
@@ -75,12 +74,7 @@ export async function collect(files: File[], room: number, signal: AbortSignal) 
     views.push(newView(await readPhoto(file)))
   }
   signal.throwIfAborted()
-  const scores = await cabinScores(
-    views.map((v) => v.versions[0].image),
-    signal,
-  )
-  signal.throwIfAborted()
-  return views.map((v, i) => ({ ...v, interior: scores[i] >= 0.86 }))
+  return views
 }
 export function switchVersion<P extends View>(p: P, index: number): P {
   if (index === p.index || !p.versions[index]) return p

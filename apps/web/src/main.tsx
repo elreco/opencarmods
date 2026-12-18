@@ -6,7 +6,9 @@ import { CabinForm } from './CabinForm'
 import { cabinBuild } from './interior'
 import { example } from './examples'
 import { switchVersion } from './views'
-import { useMemo } from 'react'
+import { useCallback, useLayoutEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
+import { StageJobs, type StageJob } from './stageJob'
 import { ProviderMark } from './ProviderMark'
 import { VersionInfo } from './VersionInfo'
 import { priceNote } from './editors'
@@ -20,7 +22,7 @@ import { type Build } from './options'
 import { typicalTime } from './ai'
 import { type Version } from './storage'
 import { Protection, useProtection } from './Protection'
-import { SceneBatch, useSceneBatch } from './SceneBatch'
+import { useSceneBatch } from './SceneBatch'
 import { Scene } from './Scene'
 import { VersionMenu } from './VersionMenu'
 import { Choice as ChoiceField } from './Choice'
@@ -154,7 +156,11 @@ function App() {
     [list, setList] = useState<Choice[]>([])
   type AreaAction = 'edit' | 'auto' | 'full' | 'flip'
   const [pendingArea, setPendingArea] = useState<AreaAction>('edit')
+  const [redaction, previewRedaction] = useState('')
   const [paint, setPaint] = useState(false)
+  useEffect(() => {
+    if (dialog !== 'redact') previewRedaction('')
+  }, [dialog])
   const [loading, setLoading] = useState(false)
   const [returnDialog, resume] = useState('')
   const [automatic, setAutomatic] = useState(() => localStorage.getItem('autoPreview') !== 'off')
@@ -184,6 +190,14 @@ function App() {
     edited = useRef<HTMLInputElement>(null)
   const current = p.versions[p.index],
     src = current.image
+  const redacted =
+    p.index > 0 &&
+    (current.redacted ||
+      (!current.recipe && !current.prompt && ['Redacted', 'Masqué'].includes(current.name)))
+  const redactionBase =
+    current.sourceIndex !== undefined && current.sourceIndex < p.index
+      ? current.sourceIndex
+      : p.index - 1
   const interior = !!p.interior
   const cat = interior ? (selectedTool >= 19 ? selectedTool : 19) : selectedTool < 19 ? selectedTool : 0
   const savedBuild = useMemo(() => replay(p, p.index), [p.versions, p.index, p.interior])
@@ -262,7 +276,7 @@ function App() {
     draft.style || (count === 1 ? changes[0].description : count + t(' changes', ' modifications'))
   const choice = list.find((m) => m.id === models.openrouter)
   const connected = hasKey(provider)
-  const quick = useQuickPreview({
+  const preview = useQuickPreview({
     project: p,
     provider,
     draft: working,
@@ -279,11 +293,29 @@ function App() {
     t,
     notify,
   })
+  // A completed draft survives refresh and view changes before it becomes a version.
+  const [inspected, inspectBase] = useState<Project['draft']>()
+  const shot = preview.image || preview.previous
+  const viewingBase = !!shot && !!p.draft && inspected === p.draft
+  const quick = viewingBase
+    ? { ...preview, image: undefined, previous: undefined, auto: false }
+    : preview
+  useLayoutEffect(() => {
+    const image = preview.image
+    if (!image || !p.draft || p.draft.result?.image === image) return
+    setP((prev) =>
+      prev.draft && prev.draft === p.draft
+        ? { ...prev, draft: { ...prev.draft, result: { image, timing: preview.timing } } }
+        : prev,
+    )
+  }, [p.draft, preview.image, preview.timing])
   const directRender =
     connected &&
     !area.failed &&
     p.versions.length < 100 &&
     !(provider === 'openrouter' && choice && choice.max < refs.length + 1)
+  const preparing =
+    quick.auto && !quick.image && !quick.loading && !paint && !details && !picking && !dialog
   const liveResult = !!quick.image
   const explicit = comparison?.version === current && comparison.live === liveResult
   const parent = current.sourceIndex
@@ -321,7 +353,7 @@ function App() {
     if (row) row.scrollIntoView({ block: 'nearest' })
   }, [cat, mods, photos])
   function update(patch: Partial<typeof draft>) {
-    const next = { ...draft, ...patch }
+    const next = { ...draft, ...patch, result: undefined }
     if (!next.inspiration && !next.parts.length && !Object.keys(next.mods).length) {
       delete next.style
       delete next.unrestricted
@@ -538,19 +570,17 @@ function App() {
           ? () => startVersion(true, i)
           : undefined,
       sheet: () => sheet(p, i, t).catch(() => notify(t('Export failed', 'Export impossible'))),
-      scene: interior
-        ? undefined
-        : () => {
-            if (p.versions.length >= 100) {
-              notify(t('Project full', 'Projet plein'))
-              return
-            }
-            quick.stop()
-            choose(i)
-            setPaint(false)
-            setScene(1)
-            open('scene')
-          },
+      scene: () => {
+        if (p.versions.length >= 100) {
+          notify(t('Project full', 'Projet plein'))
+          return
+        }
+        quick.stop()
+        choose(i)
+        setPaint(false)
+        setScene(p.defaultScene || 1)
+        open('scene')
+      },
       download: async () => {
         try {
           save(
@@ -569,7 +599,22 @@ function App() {
       },
     }
   }
-  const batch = useSceneBatch(t, provider, choice, setP, wait, open)
+  const [job, stage] = useState<StageJob>()
+  // Keep the configuration and cancellation handlers alive while Radix releases
+  // its focus trap and unmounts the dialog during a render.
+  const [panel] = useState(() => {
+    const el = document.createElement('div')
+    el.style.display = 'contents'
+    return el
+  })
+  const mountPanel = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node) node.appendChild(panel)
+      else panel.remove()
+    },
+    [panel],
+  )
+  const batch = useSceneBatch(t, provider, choice, setP, wait, open, stage, notify)
   async function tryDemo(id: 'm4' | '911') {
     setLoading(true)
     try {
@@ -584,6 +629,7 @@ function App() {
   }
   function go(project: Project, scene = 0) {
     setDetails(false)
+    inspectBase(undefined)
     if (project.id !== p.id || !!project.interior !== interior) switchTool(0)
     setPaint(false)
     quick.stop()
@@ -594,6 +640,7 @@ function App() {
   }
   function choose(index: number) {
     if (index === p.index) return
+    inspectBase(undefined)
     setPaint(false)
     quick.stop()
     setDetails(false)
@@ -627,6 +674,63 @@ function App() {
       updated: Date.now(),
     }
   }
+  const rail = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = rail.current
+    const target = el?.querySelector<HTMLElement>('.chosen')
+    if (!el || !target) return
+    if (target.offsetLeft < el.scrollLeft + 3) el.scrollLeft = target.offsetLeft - 3
+    else if (target.offsetLeft + target.offsetWidth + 3 > el.scrollLeft + el.clientWidth)
+      el.scrollLeft = target.offsetLeft + target.offsetWidth + 3 - el.clientWidth
+  }, [p.index, current, shot, viewingBase])
+  function versionTile(v: Version, i: number) {
+    const chosen = p.index === i && (!shot || viewingBase)
+    return (
+      <VersionMenu key={i} {...versionActions(i)}>
+        <button
+          aria-pressed={chosen}
+          data-tip={
+            (chosen
+              ? t('Current version', 'Version active')
+              : t('Use this version', 'Utiliser cette version')) +
+            ' · ' +
+            v.name
+          }
+          aria-label={t('Version ', 'Version ') + (i + 1) + ' · ' + v.name}
+          className={chosen ? 'chosen' : ''}
+          onClick={() => {
+            choose(i)
+            inspectBase(i === p.index ? (shot ? p.draft : undefined) : p.drafts?.[i])
+          }}
+        >
+          <img src={v.image} alt="" />
+          {chosen && (
+            <i>
+              <Check />
+            </i>
+          )}
+          <span>{!i ? t('Original', 'Original') : v.name}</span>
+        </button>
+      </VersionMenu>
+    )
+  }
+  const autosaving =
+    !!quick.image &&
+    !quick.loading &&
+    !paint &&
+    !busy &&
+    !loading &&
+    !dialog &&
+    !details &&
+    !picking &&
+    p.versions.length < 100
+  useEffect(() => {
+    if (!autosaving) return
+    const id = window.setTimeout(() => {
+      keepPreview()
+    }, 15000)
+    return () => window.clearTimeout(id)
+  }, [p, quick.image, autosaving])
   function keepPreview() {
     quick.stop()
     if (quick.image) add(quick.image, summary, brief(working), quick.timing)
@@ -669,7 +773,6 @@ function App() {
           try {
             const lastScene = JSON.parse(sessionStorage.getItem('sceneEdit') || 'null')
             if (
-              !v.interior &&
               lastScene?.project === v.id + ':' + (v.activeView ?? 0) + ':' + v.index &&
               [1, 2, 3, 4].includes(lastScene.id)
             ) {
@@ -708,6 +811,7 @@ function App() {
     // Slider and keyboard updates should not rewrite a large project on each event.
     if (
       !p.draft ||
+      p.draft.result ||
       (!p.draft.lines.length && !Object.keys(p.draft.mods).length && !p.draft.parts.length)
     ) {
       void keep(p)
@@ -809,7 +913,8 @@ function App() {
     quick.stop()
     const inReview = dialog === 'review'
     if (action === 'edit') {
-      if (area.pending) setP({ ...project, draft: { ...draft, unrestricted: true } })
+      if (area.pending || area.failed)
+        setP({ ...project, draft: { ...draft, result: undefined, unrestricted: true } })
       else if (saved) setP(project)
       setPaint(true)
     } else {
@@ -817,7 +922,7 @@ function App() {
         action === 'flip'
           ? { ...draft, flipSide: !draft.flipSide }
           : { ...draft, lines: [], unrestricted: action === 'full', flipSide: false }
-      setP({ ...project, draft: next })
+      setP({ ...project, draft: { ...next, result: undefined } })
       if (inReview && action !== 'auto') {
         setPrompt(brief(action === 'flip' ? { ...working, lines: area.flipped() } : next))
         return
@@ -847,6 +952,7 @@ function App() {
   }, [area.automatic])
   const autoEligible = connected && !assistant && !manual && prompt === brief(working)
   function renderSelection() {
+    if (viewingBase) return inspectBase(undefined)
     // Pointer capture commits each stroke to the draft. Leave the overlay before
     // starting the request so progress and intermediate frames are visible.
     if (quick.image || !directRender || (lines.length && !hasSelection(lines))) return review()
@@ -960,12 +1066,12 @@ function App() {
       wait(false)
     }
   }
-  const rendering = busy && !dialog && !!ctrl.current
+  const rendering = !!job || (busy && !dialog && !!ctrl.current)
   const headings: Record<string, string> = {
     views: t('My views', 'Mes vues'),
     styling: t('Style studio', 'Studio de styles'),
-    prepareViews: t('Preparing exterior views', 'Préparation des vues extérieures'),
     scene: t('Change background', 'Changer le décor'),
+    redact: t('Hide private details?', 'Masquer les détails privés ?'),
     changeArea: quick.image
       ? t('Keep this render?', 'Garder ce rendu ?')
       : t('Clear the painted area?', 'Effacer la zone peinte ?'),
@@ -1222,6 +1328,7 @@ function App() {
             <Canvas
               notify={notify}
               photoType={
+                !job &&
                 !src.startsWith('/') && (
                   <PhotoType
                     navigation
@@ -1232,26 +1339,36 @@ function App() {
                   />
                 )
               }
-              stopAuto={() => (rendering ? ctrl.current?.abort() : autoMode(false))}
-              comparison={explicit ? comparison : undefined}
+              saving={autosaving}
+              stopAuto={() => (job ? job.cancel() : rendering ? ctrl.current?.abort() : autoMode(false))}
+              comparison={!job && explicit ? comparison : undefined}
               key={p.id}
               viewIndex={p.activeView ?? 0}
               viewControl={
-                <ViewControl
-                  p={p}
-                  t={t}
-                  disabled={quick.loading}
-                  open={() => openViews()}
-                  move={(idx) => go(withViews(p, viewsOf(p), idx))}
-                />
+                !job && (
+                  <ViewControl
+                    p={p}
+                    t={t}
+                    disabled={quick.loading}
+                    open={() => openViews()}
+                    move={(idx) => go(withViews(p, viewsOf(p), idx))}
+                  />
+                )
               }
               locked={rendering}
-              quick={rendering ? { ...quick, loading: true, partial } : quick}
-              rendered={p.index > 0}
-              selectRender={
-                p.index === 0 && p.versions.length > 1 ? () => choose(p.versions.length - 1) : undefined
+              quick={
+                job
+                  ? {
+                      auto: false,
+                      loading: true,
+                      label: job.label,
+                      image: undefined,
+                      previous: undefined,
+                    }
+                  : rendering
+                    ? { ...quick, loading: true, partial }
+                    : quick
               }
-              original={p.versions[0].image}
               titleButton={
                 <button
                   className="title plain"
@@ -1287,20 +1404,41 @@ function App() {
                 </div>
               }
               t={t}
-              src={src}
+              src={job?.src ?? src}
               base={base}
-              pending={count}
-              demo={src.startsWith('/')}
+              pending={job ? 0 : count}
+              demo={!job && src.startsWith('/')}
               areaControl={area.available || area.manual ? protection(false) : null}
-              findingArea={area.pending}
+              recover={
+                redacted && !quick.loading && !quick.image && !busy
+                  ? () => {
+                      quick.stop()
+                      const parent = switchVersion(p, redactionBase)
+                      setP({
+                        ...parent,
+                        draft: parent.draft ?? { ...snapshot(draft), lines: [], unrestricted: true },
+                      })
+                      setPaint(true)
+                    }
+                  : undefined
+              }
               automaticZone={area.automatic}
               lines={lines}
               setLines={(lines) => update({ lines, unrestricted: !lines.length })}
-              paint={paint}
+              paint={!job && paint}
               setPaint={(v) => (v ? changeArea('edit') : setPaint(false))}
               hide={async () => {
-                if (hasSelection(lines)) add(await redact(src, lines), t('Redacted', 'Masqué'))
-                else notify(t('Brush an area first.', 'Peignez d’abord une zone.'))
+                if (hasSelection(lines)) {
+                  try {
+                    setLoading(true)
+                    previewRedaction(await redact(src, lines))
+                    open('redact')
+                  } catch {
+                    notify(t('Could not preview the copy.', 'Aperçu de la copie indisponible.'))
+                  } finally {
+                    setLoading(false)
+                  }
+                } else notify(t('Brush an area first.', 'Peignez d’abord une zone.'))
               }}
             />
             <div className="history" inert={rendering}>
@@ -1354,51 +1492,47 @@ function App() {
                   </button>
                 )}
               </div>
-              <div
-                className="strip"
-                ref={(element) => {
-                  if (element) {
-                    const target = element.children[p.index] as HTMLElement
-                    if (target)
-                      element.scrollLeft = Math.max(
-                        0,
-                        target.offsetLeft - element.offsetLeft - target.offsetWidth,
-                      )
-                  }
-                }}
-              >
-                {p.versions.map((v, i) => (
-                  <VersionMenu key={i} {...versionActions(i)}>
-                    <button
-                      aria-pressed={p.index === i}
-                      data-tip={
-                        (p.index === i
-                          ? t('Current version', 'Version active')
-                          : t('Use this version', 'Utiliser cette version')) +
-                        ' · ' +
-                        v.name
-                      }
-                      aria-label={t('Version ', 'Version ') + (i + 1) + ' · ' + v.name}
-                      className={p.index === i ? 'chosen' : ''}
-                      onClick={() => choose(i)}
-                    >
-                      <img src={v.image} alt="" />
-                      {p.index === i && (
-                        <i>
-                          <Check />
-                        </i>
-                      )}
-                      <span>{!i ? t('Original', 'Original') : v.name}</span>
-                    </button>
-                  </VersionMenu>
-                ))}
-                <NewVersion
-                  t={t}
-                  locked={loading || quick.loading || p.versions.length >= 100}
-                  original={!p.index}
-                  start={startVersion}
-                  rebuild={versionActions(p.index).rebuild}
-                />
+              <div className="strip">
+                {versionTile(p.versions[0], 0)}
+                <div className="versionRail" ref={rail}>
+                  {p.versions.slice(1).map((v, i) => versionTile(v, i + 1))}
+                  {p.versions.map((_, i) => {
+                    const image = i === p.index ? shot : p.drafts?.[i]?.result?.image
+                    if (!image) return null
+                    const active = i === p.index && !viewingBase
+                    return (
+                      <button
+                        key={i}
+                        className={'draftTile' + (active ? ' chosen' : '')}
+                        aria-pressed={active}
+                        disabled={quick.loading}
+                        data-tip={t(
+                          'Draft saved on this device',
+                          'Brouillon enregistré sur cet appareil',
+                        )}
+                        onClick={() => {
+                          choose(i)
+                          inspectBase(undefined)
+                        }}
+                      >
+                        <img src={image} alt="" />
+                        {active && (
+                          <i>
+                            <Check />
+                          </i>
+                        )}
+                        <span>{t('Draft', 'Brouillon')}</span>
+                      </button>
+                    )
+                  })}
+                  <NewVersion
+                    t={t}
+                    locked={loading || quick.loading || p.versions.length >= 100}
+                    original={!p.index}
+                    start={startVersion}
+                    rebuild={versionActions(p.index).rebuild}
+                  />
+                </div>
               </div>
             </div>
           </section>
@@ -1894,19 +2028,31 @@ function App() {
               ) : (
                 <button
                   className="primary wide"
-                  disabled={!count || !ready || loading || quick.loading || rendering || area.pending}
+                  disabled={
+                    !count ||
+                    !ready ||
+                    loading ||
+                    quick.loading ||
+                    rendering ||
+                    area.pending ||
+                    preparing
+                  }
                   onClick={renderSelection}
                 >
                   <Aperture />
-                  {area.pending
-                    ? t('Finding the car…', 'Repérage de la voiture…')
-                    : quick.image
-                      ? t('Save version', 'Enregistrer la version')
-                      : quick.loading || rendering
-                        ? t('Rendering…', 'Rendu en cours…')
-                        : directRender
-                          ? t('Render now', 'Générer maintenant')
-                          : t('Review changes', 'Vérifier les choix')}
+                  {viewingBase
+                    ? t('Back to render', 'Retour au rendu')
+                    : area.pending
+                      ? t('Finding the car…', 'Repérage de la voiture…')
+                      : quick.image
+                        ? t('Save version', 'Enregistrer la version')
+                        : quick.loading || rendering
+                          ? t('Rendering…', 'Rendu en cours…')
+                          : preparing
+                            ? t('Preparing…', 'Préparation…')
+                            : directRender
+                              ? t('Render now', 'Générer maintenant')
+                              : t('Review changes', 'Vérifier les choix')}
                 </button>
               )}
             </div>
@@ -1914,36 +2060,10 @@ function App() {
         </div>
       </main>
 
-      <Dialog.Root
-        open={!!dialog}
-        onOpenChange={(v) => {
-          if (!v && !busy && !loading) {
-            if (dialog === 'importPhoto' && source.profile) source.back()
-            else open(dialog === 'ai' ? returnDialog : '')
-          }
-        }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="shade" />
-          <Dialog.Content
-            onEscapeKeyDown={(e) => {
-              if (document.querySelector('[role=listbox],[role=menu]')) e.preventDefault()
-            }}
-            aria-describedby={undefined}
-            className={
-              'modal ' + dialog + (dialog === 'importPhoto' && source.profile ? ' profileStep' : '')
-            }
-          >
-            <div className="heading row">
-              <Dialog.Title>
-                {dialog === 'importPhoto' && source.profile
-                  ? t('Vehicle details', 'Fiche du véhicule')
-                  : headings[dialog]}
-              </Dialog.Title>
-              <Dialog.Close className="plain square" title={t('Close', 'Fermer')} disabled={busy}>
-                <X />
-              </Dialog.Close>
-            </div>
+      <StageJobs.Provider value={stage}>
+        {createPortal(
+          <>
+            {' '}
             {(dialog === 'views' || (dialog === 'ai' && returnDialog === 'views')) && (
               <div hidden={dialog !== 'views'}>
                 <ViewStudio
@@ -1991,6 +2111,119 @@ function App() {
                   }}
                 />
               </div>
+            )}
+            {(dialog === 'scene' || (dialog === 'ai' && returnDialog === 'scene')) && (
+              <div hidden={dialog !== 'scene'}>
+                <Scene
+                  interior={interior}
+                  parent={sourceVersion?.image}
+                  t={t}
+                  src={src}
+                  project={p.id + ':' + (p.activeView ?? 0) + ':' + p.index}
+                  id={sceneId}
+                  setId={setScene}
+                  provider={provider}
+                  model={choice}
+                  connect={() => {
+                    resume('scene')
+                    open('ai')
+                  }}
+                  busy={busy}
+                  wait={wait}
+                  save={(image, name, prompt, timing) => {
+                    quick.stop()
+                    setP(
+                      switchVersion(
+                        {
+                          ...p,
+                          versions: [
+                            ...p.versions,
+                            { image, name, prompt, timing, sourceIndex: p.index, sceneId },
+                          ],
+                          updated: Date.now(),
+                        },
+                        p.versions.length,
+                      ),
+                    )
+                    setComparison(undefined)
+                    open('')
+                  }}
+                />
+              </div>
+            )}
+          </>,
+          panel,
+        )}
+      </StageJobs.Provider>
+      <Dialog.Root
+        open={!!dialog && !job}
+        onOpenChange={(v) => {
+          if (!v && !busy && !loading) {
+            if (dialog === 'importPhoto' && source.profile) source.back()
+            else open(dialog === 'ai' ? returnDialog : '')
+          }
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="shade" />
+          <Dialog.Content
+            onEscapeKeyDown={(e) => {
+              if (document.querySelector('[role=listbox],[role=menu]')) e.preventDefault()
+            }}
+            aria-describedby={undefined}
+            className={
+              'modal ' + dialog + (dialog === 'importPhoto' && source.profile ? ' profileStep' : '')
+            }
+          >
+            <div className="heading row">
+              <Dialog.Title>
+                {dialog === 'importPhoto' && source.profile
+                  ? t('Vehicle details', 'Fiche du véhicule')
+                  : headings[dialog]}
+              </Dialog.Title>
+              <Dialog.Close className="plain square" title={t('Close', 'Fermer')} disabled={busy}>
+                <X />
+              </Dialog.Close>
+            </div>
+            <div style={{ display: 'contents' }} ref={mountPanel} />
+            {dialog === 'redact' && (
+              <>
+                <img src={redaction} className="banner" alt={t('Redacted copy', 'Copie masquée')} />
+                <p>
+                  {t(
+                    'The black area will cover these details in a new copy. To edit this area with AI, go back and choose Done.',
+                    'La zone noire cachera ces détails sur une copie. Pour modifier cette zone avec l’IA, revenez à la sélection puis choisissez Terminer.',
+                  )}
+                </p>
+                <div className="row gap-2">
+                  <button onClick={() => open('')}>
+                    {t('Back to selection', 'Retour à la sélection')}
+                  </button>
+                  <button
+                    className="primary grow"
+                    disabled={p.versions.length >= 100}
+                    onClick={() => {
+                      quick.stop()
+                      const copy = {
+                        image: redaction,
+                        name: t('Redacted', 'Masqué'),
+                        redacted: true,
+                        sourceIndex: p.index,
+                      }
+                      const next = switchVersion(
+                        { ...p, versions: [...p.versions, copy] },
+                        p.versions.length,
+                      )
+                      setP({ ...next, draft: { ...snapshot(draft), lines: [] }, updated: Date.now() })
+                      setPaint(false)
+                      open('')
+                      previewRedaction('')
+                    }}
+                  >
+                    {t('Create private copy', 'Créer une copie masquée')}
+                  </button>
+                </div>
+              </>
             )}
             {dialog === 'changeArea' && (
               <>
@@ -2043,45 +2276,6 @@ function App() {
                 </div>
               </>
             )}
-            {(dialog === 'scene' || (dialog === 'ai' && returnDialog === 'scene')) && (
-              <div hidden={dialog !== 'scene'}>
-                <Scene
-                  parent={sourceVersion?.image}
-                  t={t}
-                  src={src}
-                  project={p.id + ':' + (p.activeView ?? 0) + ':' + p.index}
-                  id={sceneId}
-                  setId={setScene}
-                  provider={provider}
-                  model={choice}
-                  connect={() => {
-                    resume('scene')
-                    open('ai')
-                  }}
-                  busy={busy}
-                  wait={wait}
-                  save={(image, name, prompt, timing) => {
-                    quick.stop()
-                    setP(
-                      switchVersion(
-                        {
-                          ...p,
-                          versions: [
-                            ...p.versions,
-                            { image, name, prompt, timing, sourceIndex: p.index, sceneId },
-                          ],
-                          updated: Date.now(),
-                        },
-                        p.versions.length,
-                      ),
-                    )
-                    setComparison(undefined)
-                    open('')
-                  }}
-                />
-              </div>
-            )}
-            {dialog === 'prepareViews' && <SceneBatch t={t} batch={batch} close={() => open('')} />}
             {(dialog === 'importPhoto' || (dialog === 'ai' && returnDialog === 'importPhoto')) && (
               <div hidden={dialog !== 'importPhoto'}>
                 <PhotoImport

@@ -48,7 +48,10 @@ export async function restoreAccess() {
       if (!saved) return
       if (id === 'claude' && saved.token === 'openrouter') claudeRouter = true
       else keys[id] = saved.token
-      models[id] = saved.model
+      models[id] =
+        id === 'claude' && !/^claude-(haiku|sonnet|opus)-5-5$/.test(saved.model)
+          ? defaults.claude
+          : saved.model
     }),
   )
   const last = localStorage.getItem('imageProvider') as Provider | null

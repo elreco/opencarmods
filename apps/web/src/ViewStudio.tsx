@@ -494,8 +494,8 @@ export function ViewStudio(
               <small>
                 {props.saveRender
                   ? t(
-                      'This AI render is only on this view. Save it before changing views or applying it to other angles.',
-                      'Ce rendu ne concerne que cette vue. Enregistrez-le avant de changer de vue ou de l’appliquer aux autres angles.',
+                      'This draft stays with its photo. Save a version to apply it to other views.',
+                      'Ce brouillon reste lié à sa photo. Enregistrez une version pour l’appliquer aux autres vues.',
                     )
                   : t(
                       'Edits affect one view. Showroom compares each saved view with its original.',
@@ -559,8 +559,8 @@ export function ViewStudio(
             <div className="viewScope">
               <small>
                 {t(
-                  'Prepare remaining exterior originals. One AI request each. Credits may apply.',
-                  'Préparer les vues extérieures restantes. Un rendu IA par photo, potentiellement payant.',
+                  'Apply the background to untouched views, including interiors. One AI request per photo. Credits may apply.',
+                  'Appliquer le décor aux vues intactes, habitacles compris. Un rendu IA par photo, potentiellement payant.',
                 )}
               </small>
               <button onClick={props.prepare ?? props.connect}>

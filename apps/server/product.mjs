@@ -4,6 +4,7 @@ import { productSchema, products, webLink } from '../../packages/core/parts.mjs'
 // Construct a new request only for a public product route on a fixed origin.
 // Do not forward cookies, user queries, redirects or arbitrary image hosts.
 const oz = 'https://www.ozracing.com'
+const enkei = 'https://enkei.com'
 const mx = 'https://maxtondesign.com'
 export function productURL(input) {
   const u = new URL(webLink.parse(input))
@@ -12,6 +13,8 @@ export function productURL(input) {
     /^\/(?:[a-z]{2}\/)?alloy-wheels\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/?$/i.test(u.pathname)
   )
     return oz + u.pathname.replace(/\/$/, '')
+  if (u.origin === enkei && /^\/shop\/wheels\/[a-z0-9-]+\/[a-z0-9-]+\/?$/.test(u.pathname))
+    return enkei + u.pathname.replace(/\/?$/, '/')
   if (u.origin === mx) {
     const path = u.pathname.match(
       /^\/(?:([a-z]{2})\/)?(?:collections\/[a-z0-9-]+\/)?products\/([a-z0-9-]+)\/?$/i,
@@ -49,7 +52,8 @@ export async function fetchProduct(transport, url, signal) {
   const { data } = await read(transport, url, signal, 1800000, ['text/html'])
   const html = data.toString('utf8')
   const meta = tags(html)
-  const wheel = url.startsWith(oz + '/')
+  const japanese = url.startsWith(enkei + '/')
+  const wheel = japanese || url.startsWith(oz + '/')
   const name = meta
     .get('og:title')
     ?.replace(/^Alloy Wheels - | - OZ Racing$/g, '')
@@ -77,7 +81,7 @@ export async function fetchProduct(transport, url, signal) {
   ].map((m) => Number(m[1]))
   const item = productSchema.parse({
     id: randomUUID(),
-    brand: wheel ? 'OZ Racing' : 'Maxton Design',
+    brand: japanese ? 'Enkei' : wheel ? 'OZ Racing' : 'Maxton Design',
     url,
     name,
     target,
@@ -90,8 +94,8 @@ export async function fetchProduct(transport, url, signal) {
   let image
   try {
     const img = new URL(meta.get('og:image'))
-    const origin = wheel ? oz : mx
-    const prefix = wheel ? '/images/products/wheels/' : '/cdn/shop/'
+    const origin = japanese ? enkei : wheel ? oz : mx
+    const prefix = japanese ? '/wp-content/uploads/' : wheel ? '/images/products/wheels/' : '/cdn/shop/'
     if (
       img.origin === origin &&
       img.pathname.startsWith(prefix) &&

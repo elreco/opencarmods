@@ -16,6 +16,7 @@ const version = z.object({
     .regex(/^(?:data:image\/(?:jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*|\/(?:gt3|wheels|silver)\.webp)$/),
   name: z.string().max(120),
   favorite: z.boolean().optional(),
+  redacted: z.boolean().optional(),
   recipe: recipe.optional(),
   sceneId: z.number().int().min(1).max(4).optional(),
   lookId: z.string().uuid().optional(),
@@ -66,7 +67,12 @@ const schema = view
   })
   .refine((v) => v.index < v.versions.length && (v.activeView ?? 0) <= (v.others?.length ?? 0))
 export type Version = z.infer<typeof version>
-type Draft = Build & { lines: Stroke[]; unrestricted?: boolean; flipSide?: boolean }
+type Draft = Build & {
+  result?: { image: string; timing?: Version['timing'] }
+  lines: Stroke[]
+  unrestricted?: boolean
+  flipSide?: boolean
+}
 export type View = z.infer<typeof otherView> & { draft?: Draft; drafts?: Record<number, Draft> }
 export type Project = Omit<z.infer<typeof schema>, 'others'> & {
   others?: View[]

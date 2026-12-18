@@ -485,12 +485,10 @@ export function Protection({
               {t('Flip side', 'Inverser')}
             </Menu.Item>
           )}
-          {!failed && (
-            <Menu.Item onSelect={edit}>
-              <Brush />
-              {t('Edit area', 'Zone à modifier')}
-            </Menu.Item>
-          )}
+          <Menu.Item onSelect={edit}>
+            <Brush />
+            {t('Edit area', 'Zone à modifier')}
+          </Menu.Item>
           {(failed || pending || automatic || manual) && (
             <Menu.Item onSelect={disable}>
               <PanelTop />

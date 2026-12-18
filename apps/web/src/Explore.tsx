@@ -1,3 +1,4 @@
+import { useStageJob } from './stageJob'
 import { cabinStyles } from './interior'
 import { ProviderMark } from './ProviderMark'
 import { useEffect, useRef, useState } from 'react'
@@ -61,6 +62,7 @@ export function Explore({
   const [jobs, show] = useState<Job[]>([])
   const [error, warn] = useState('')
   const source = p.versions[p.index].image
+  const stage = useStageJob()
   const active = useRef<AbortController | null>(null)
   useEffect(() => () => active.current?.abort(), [])
   const useDraft = !!draft && canVary && vary
@@ -78,7 +80,15 @@ export function Explore({
     wait(true)
     warn('')
     const queue: Job[] = ids.map((id) => ({ id, state: 'queued' }))
-    const update = () => show(queue.map((j) => ({ ...j })))
+    const update = () => {
+      show(queue.map((j) => ({ ...j })))
+      const done = queue.filter((j) => j.result)
+      stage({
+        src: done.at(-1)?.result?.image ?? source,
+        label: t('Variants', 'Variantes') + ' · ' + done.length + '/' + n,
+        cancel: () => ctrl.abort(),
+      })
+    }
     update()
     let stop = false
     async function worker(masks: Awaited<ReturnType<typeof batchAreas>>) {
@@ -163,6 +173,7 @@ export function Explore({
       for (const job of queue) if (job.state === 'queued') job.state = 'stopped'
       update()
       active.current = null
+      stage()
       wait(false)
     }
   }

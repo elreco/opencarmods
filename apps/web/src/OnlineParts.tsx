@@ -5,15 +5,18 @@ import { money, type Listing } from './catalog'
 import { readPhoto } from './images'
 import { productSchema } from '../../../packages/core/parts.mjs'
 import type { Translate } from './options'
+import type { Vehicle } from './storage'
 type Row = Listing & { thumbnail?: string; from: boolean; soldOut: boolean }
 type Result = { results: Row[]; more: boolean }
 export function OnlineParts({
   t,
   category,
+  vehicle,
   select,
 }: {
   t: Translate
   category: number
+  vehicle?: Vehicle
   select: (entry: Listing, failed: boolean) => void
 }) {
   const wheels = t('Wheels', 'Jantes')
@@ -77,6 +80,8 @@ export function OnlineParts({
     }
   }
   const busy = !data && !error
+  const car = [vehicle?.make, vehicle?.model].filter(Boolean).join(' ').trim().slice(0, 72)
+  const searchedCar = !!car && query.q === car
   const example = { dk: 'OZ Racing', sdm: '0.66', rota: 'Sprint', wrap: '3M', xuk: 'BMW G82' }[store]
   return (
     <>
@@ -121,12 +126,34 @@ export function OnlineParts({
           <Search />
         </button>
       </form>
-      <small>
-        {t(
-          'WooCommerce · Only the search goes to this store. Verify price, variant and fitment before buying.',
-          'WooCommerce · Seule la recherche est envoyée à la boutique. Vérifiez le prix, la variante et la compatibilité.',
+      <div className="storeScope">
+        {car && (
+          <button
+            type="button"
+            disabled={!!opening}
+            onClick={() => {
+              const q = searchedCar ? '' : car
+              change(q)
+              search({ q, page: 1 })
+            }}
+          >
+            <Search />
+            {searchedCar
+              ? t('All products', 'Tous les produits')
+              : t('Search for ', 'Rechercher ') + car}
+          </button>
         )}
-      </small>
+        <small>
+          {query.q
+            ? t('Search results', 'Résultats de recherche') + ' · ' + query.q
+            : t('All vehicles', 'Tous véhicules')}
+          {' · '}
+          {t(
+            'Only search terms go to the store. Fitment is unverified.',
+            'Seuls les termes recherchés sont transmis à la boutique. Compatibilité à vérifier.',
+          )}
+        </small>
+      </div>
       {busy ? (
         <div className="storeStatus" role="status">
           <LoaderCircle className="rotor" />

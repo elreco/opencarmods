@@ -129,7 +129,7 @@ test('Vehicle analysis is opt-in and protects suggested areas on the analyzed ph
   await connect(p)
   let analysis = 0
   await p.route('**/api/identify', (r) => {
-    expect(r.request().postDataJSON()).toMatchObject({ provider: 'openai', detailed: true })
+    expect(r.request().postDataJSON()).toMatchObject({ provider: 'openai', vision: 'gpt-6.3-astra' })
     analysis++
     return r.fulfill({
       json: {
@@ -151,6 +151,7 @@ test('Vehicle analysis is opt-in and protects suggested areas on the analyzed ph
   const vision = p.getByRole('combobox', { name: 'Vision provider' })
   await expect(vision.locator('.providerMark')).toHaveAttribute('src', '/providers/openai.svg')
   await vision.click()
+  await expect(p.getByRole('option', { name: /GPT-6.2 Sol/ })).toBeVisible()
   await p.getByRole('option', { name: /Higher cost/ }).click()
   expect(analysis).toBe(0)
   await p.getByText('Send & identify').click()

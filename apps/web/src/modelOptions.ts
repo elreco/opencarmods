@@ -1,5 +1,4 @@
 import { editors } from './editors'
-import { defaults } from '../../../packages/core/providers.mjs'
 import { models, type Choice, type Provider } from './ai'
 
 type Option = Pick<Choice, 'id' | 'name'>
@@ -10,7 +9,6 @@ const builtIn: Record<Exclude<Provider, 'custom' | 'codex'>, Option[]> = {
     { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
     { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
     { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
-    { id: defaults.claude, name: 'Claude Sonnet 4.6' },
   ],
 }
 export function modelOptions(provider: Provider, catalog: Choice[]): Option[] {

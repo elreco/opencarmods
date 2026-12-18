@@ -104,11 +104,42 @@ test('Identification accepts only structured vehicle fields and uses fixed visio
     assert.deepEqual(result, car)
   }
 })
-test('Detailed identification uses an allowlisted model and no web tools', async () => {
+test('Sol and Astra accept a single photo via Responses, with no tools or storage', async () => {
+  const seen = []
+  const payload = { provider: 'openai', image: 'data:image/png;base64,AAAA', key: 'test-only-key' }
+  const app = await server(async (url, init) => {
+    const body = JSON.parse(init.body)
+    seen.push(body.model)
+    assert.equal(url, 'https://api.openai.com/v1/responses')
+    assert.equal(body.tools, undefined)
+    assert.equal(body.store, false)
+    assert.equal(body.input[0].content[1].image_url, payload.image)
+    const text = JSON.stringify({ make: 'Porsche', model: '911', generation: '', year: '', trim: '' })
+    return Response.json({
+      output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text }] }],
+    })
+  })
+  try {
+    const models = ['gpt-6.2-sol', 'gpt-6.3-astra']
+    for (const vision of [...models, 'other']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/identify',
+        payload: { ...payload, vision },
+      })
+      if (vision === 'other') assert.equal(res.statusCode, 400)
+      else assert.equal(res.json().model, '911')
+    }
+    assert.deepEqual(seen, models)
+  } finally {
+    await app.close()
+  }
+})
+test('Identification ignores arbitrary model IDs and uses current provider defaults', async () => {
   let model
   const app = await server(async (url, init) => {
     const data = JSON.parse(init.body)
-    model = data.model
+    model = data.model ?? new URL(url).pathname.split('/').pop().split(':')[0]
     assert.equal(data.tools, undefined)
     return Response.json({
       choices: [
@@ -121,20 +152,22 @@ test('Detailed identification uses an allowlisted model and no web tools', async
     })
   })
   try {
-    for (const detailed of [false, true]) {
+    for (const provider of ['openai', 'claude', 'gemini']) {
       const res = await app.inject({
         method: 'POST',
         url: '/api/identify',
         payload: {
-          provider: 'openai',
+          provider,
           image: 'data:image/png;base64,AAAA',
           key: 'test-only-key',
-          detailed,
           model: 'other',
         },
       })
       assert.equal(res.statusCode, 200)
-      assert.equal(model, detailed ? 'gpt-5.4' : 'gpt-5.4-mini')
+      assert.equal(
+        model,
+        { openai: 'gpt-6.2-sol', claude: 'claude-sonnet-5-5', gemini: 'gemini-3.8-flash' }[provider],
+      )
     }
   } finally {
     await app.close()

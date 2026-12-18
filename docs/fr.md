@@ -16,9 +16,9 @@ Enregistrez les préparations avant d’exporter le projet. L’archive inclut l
 
 ## Habitacle
 
-À l’import, le studio estime localement le type de chaque photo. Vérifiez le type de la photo sélectionnée avant de créer le projet. Dans le studio, **Extérieur** et **Intérieur** changent de vue. Si aucune photo ne correspond, ajoutez une photo du type demandé ou corrigez le classement dans **Vues → Organiser**. Les photos ajoutées depuis cet écran prennent le type demandé. Les deux types de vues peuvent cohabiter dans le même projet. Les styles, l’inspiration et les rendus groupés tiennent compte de ce choix.
+Les nouvelles photos sont classées **Extérieur** par défaut. Pour une photo de l’habitacle, sélectionnez sa vignette, puis choisissez **Intérieur** dans le menu sous la photo. Seule cette vue change de type. Dans le studio, **Extérieur** et **Intérieur** changent de vue. Si aucune photo ne correspond, ajoutez une photo du type demandé ou corrigez le classement dans **Vues → Organiser**. Les photos ajoutées depuis cet écran prennent le type demandé. Les deux types de vues peuvent cohabiter dans le même projet. Les styles, l’inspiration et les rendus groupés tiennent compte de ce choix.
 
-Essayez une sellerie, des surpiqûres, un autre volant, des inserts ou un éclairage d’ambiance. Les réglages couvrent également la planche de bord, les portières, le pavillon, les tapis, les pédales et la console. Le modèle reçoit la consigne de préserver la vue par les vitres. Le studio ne détoure pas les vitres et ne synchronise pas le décor extérieur. Pour limiter précisément la retouche, utilisez **Zone à modifier**.
+Essayez une sellerie, des surpiqûres, un autre volant, des inserts ou un éclairage d’ambiance. Les réglages couvrent également la planche de bord, les portières, le pavillon, les tapis, les pédales et la console. Le modèle reçoit la consigne de préserver la vue par les vitres. Lors de la création du décor, l’IA reçoit la consigne de l’intégrer à travers les vitres et les portes ouvertes. Pour limiter précisément la retouche, utilisez **Zone à modifier**.
 
 ## Styles et inspiration
 
@@ -34,7 +34,7 @@ Dans **Studio de styles**, un clic applique une des neuf préparations au brouil
 
 Sur mobile, choisissez la caméra arrière ou la galerie. Sur ordinateur, glissez la photo dans le studio, collez-la avec Ctrl/⌘ + V ou ouvrez le sélecteur. Vérifiez l’orientation et le nom du projet.
 
-**Garage privé** est présélectionné. Vérifiez le type de chaque photo. **Créer et générer** lance une requête potentiellement payante par vue extérieure. Le fournisseur reçoit les photos entières, une par une. Les intérieurs sont exclus. L’IA adapte les reflets et l’éclairage sur une seule image. Chaque rendu terminé est sélectionné automatiquement. L’original reste dans **Versions**. Le cadrage et certains détails peuvent changer. Pour créer le projet sans envoi à l’IA, sélectionnez **Décor d’origine · Sans IA**, puis **Créer le projet**. Pour les angles ajoutés ensuite, utilisez le bouton du décor dans **Vues**.
+**Garage privé** est présélectionné. Vérifiez le type de chaque photo. **Créer et générer** lance une requête potentiellement payante par photo, habitacle compris. Le fournisseur reçoit les photos entières, une par une. Le garage demande un sol mat et des ombres sous la voiture. L’IA adapte les reflets et l’éclairage sur une seule image. Chaque rendu terminé est sélectionné automatiquement. L’original reste dans **Versions**. Le cadrage et certains détails peuvent changer. Pour créer le projet sans envoi à l’IA, sélectionnez **Décor d’origine · Sans IA**, puis **Créer le projet**. Pour les angles ajoutés ensuite, utilisez le bouton du décor dans **Vues**.
 
 Lors d’un changement de zone, **Enregistrer la version et continuer** conserve le rendu dans la frise. Vous continuez sur la même photo de départ avec vos réglages. Le changement de mode seul ne lance aucun rendu.
 
@@ -50,10 +50,10 @@ Dans **Pièces**, ajoutez jusqu’à trois photos de référence et sélectionne
 
 ## Pièces et budget
 
-Ouvrez **Achats** dans la barre des outils extérieurs ou choisissez **Catalogue** dans les outils Jantes, Covering, Kit carrosserie ou Pièces. Le catalogue indépendant contient quatre jantes OZ Racing, huit teintes 3M et deux lames Maxton Design. Les teintes à l’écran sont indicatives.
+Ouvrez **Achats** dans la barre supérieure ou choisissez **Catalogue** dans les outils Jantes, Covering, Kit carrosserie ou Pièces. Le catalogue indépendant contient 65 références, dont 21 jantes OZ Racing et Enkei, 42 films 3M et ORACAL et deux lames Maxton Design. Les teintes à l’écran sont indicatives.
 
-- **Catalogue → Boutiques en ligne** interroge cinq boutiques via l’API publique de WooCommerce. Choisissez une boutique et recherchez une pièce par son nom. La boutique reçoit la recherche, sans la photo de la voiture. La fiche récupère la photo, la référence et le prix disponibles. Vérifiez la variante, le tarif et la compatibilité auprès du vendeur.
-- **Importer** récupère les informations disponibles sur les fiches compatibles OZ Racing et Maxton Design via le relais. Les variantes et les tarifs doivent être vérifiés. Pour les autres sites, conservez le lien HTTPS, ajoutez une photo et complétez la fiche. Vous pouvez aussi charger un [catalogue JSON](catalog.md).
+- **Catalogue → Boutiques en ligne** interroge cinq boutiques via l’API publique de WooCommerce. Recherchez une pièce par son nom ou utilisez le raccourci marque et modèle. Ce dernier ne garantit pas la compatibilité. La boutique reçoit la recherche, sans la photo de la voiture. La fiche récupère la photo, la référence et le prix disponibles. Vérifiez la variante, le tarif et la compatibilité auprès du vendeur.
+- **Importer** récupère les informations disponibles sur les fiches compatibles OZ Racing, Enkei et Maxton Design via le relais. Vous pouvez aussi coller ou déposer une photo. Les variantes et les tarifs doivent être vérifiés. Pour les autres sites, conservez le lien HTTPS, ajoutez une photo et complétez la fiche. Vous pouvez aussi charger un [catalogue JSON](catalog.md).
 - **Véhicule** permet une saisie manuelle ou une reconnaissance facultative. L’analyse transmet la photo entière au modèle affiché après confirmation et peut coûter des crédits. Corrigez la génération, la phase, l’année et la finition avant de valider. Seules les deux lames pour Golf 8 ont des règles de correspondance. Vérifiez le montage avec un professionnel.
 - **Essayer sur ma voiture** ajoute le produit au brouillon sans lancer de génération. Le contrôle générique correspondant peut remplacer cette sélection.
 - **Liste d’achat** permet de reprendre les pièces du brouillon ou du rendu courant. Renseignez les prix et les quantités, puis exportez le CSV. Chaque devise a son propre total, hors pose, livraison et prix manquants.
@@ -74,9 +74,11 @@ Pour essayer un kit sur un covering, enregistrez le covering comme version avant
 
 La zone bleue est une estimation. Une peinture ou une modification de hauteur nécessite une zone plus large qu’une lame avant. Une sélection manuelle reste prioritaire. Si le repérage échoue, le rendu reste en attente. Relancez la détection ou choisissez explicitement **Image entière** pour désactiver la protection.
 
-**Rendu IA** et **Auto** sont actifs par défaut. Avec un modèle connecté, une modification peut envoyer la photo complète et ses références après une pause de 1,2 seconde. Chaque rendu peut coûter des crédits. Le mode Auto concerne également les styles et l’inspiration. Désactivez-le avant de faire vos choix pour vérifier chaque envoi. Le studio mémorise ce réglage. Changer de version ou rouvrir le projet ne lance aucun envoi.
+La vignette **Original** reste à gauche de la frise. Faites défiler les autres versions et utilisez **Comparer** pour afficher les deux images côte à côte ou avec le curseur.
 
-Le studio conserve le dernier résultat visible pendant la génération suivante. OpenAI peut fournir jusqu’à deux images intermédiaires dans la même requête. Le chronomètre affiche le temps écoulé. **Enregistrer la version** conserve le résultat sans nouvel envoi. Le panneau d’export permet de vérifier le montage avant/après avant le téléchargement.
+**Auto** est actif par défaut. Avec un modèle connecté, une modification peut envoyer la photo complète et ses références après une pause de 1,2 seconde. Chaque rendu peut coûter des crédits. Le mode Auto concerne également les styles et l’inspiration. Désactivez-le avant de faire vos choix pour vérifier chaque envoi. Le studio mémorise ce réglage. Changer de version ou rouvrir le projet ne lance aucun envoi.
+
+Le studio conserve le dernier résultat visible pendant la génération suivante. OpenAI peut fournir jusqu’à deux images intermédiaires dans la même requête. Le chronomètre affiche le temps écoulé. Le rendu terminé est conservé comme brouillon local. Il devient une version après 15 secondes d’inactivité dans le studio. **Enregistrer la version** le fait immédiatement, sans nouvel envoi. Le panneau d’export permet de vérifier le montage avant/après avant le téléchargement.
 
 Le modèle choisi est le même en mode auto et pour un rendu unique. Chez OpenAI, Sunburst privilégie les détails et Flare la rapidité. Avec Gemini, le prix indicatif correspond à une sortie 1K hors entrées. Les prix peuvent changer. Si un ancien modèle a quitté la sélection, choisissez son remplaçant dans **Connexions IA**. Votre clé reste enregistrée.
 
@@ -93,7 +95,7 @@ Dans la barre du haut, choisissez le fournisseur et le modèle d’image pour le
 - **Claude**, avec une clé Anthropic ou via OpenRouter, aide à préciser les instructions. Le rendu nécessite un fournisseur d’images.
 - **ChatGPT** fonctionne par transfert manuel sur le site et via Codex dans la version Windows facultative.
 
-Les clés et les modèles sont enregistrés automatiquement dans ce navigateur. Les clés chiffrées dans IndexedDB sont exclues des exports. Toute personne utilisant ce profil peut se servir des connexions. Sur un appareil partagé, utilisez **Oublier** puis fermez les autres onglets du studio. Les fournisseurs peuvent facturer les requêtes. La sélection ne cache pas la photo envoyée. Pour masquer une plaque avant envoi, utilisez **Zone à modifier → Occulter** puis vérifiez la nouvelle version.
+Les clés et les modèles sont enregistrés automatiquement dans ce navigateur. Les clés chiffrées dans IndexedDB sont exclues des exports. Toute personne utilisant ce profil peut se servir des connexions. Sur un appareil partagé, utilisez **Oublier** puis fermez les autres onglets du studio. Les fournisseurs peuvent facturer les requêtes. La sélection ne cache pas la photo envoyée. Pour masquer une plaque avant envoi, utilisez **Zone à modifier → Masquer…**. Vérifiez l’aperçu noir avant de créer la copie. **Reprendre avant masquage** revient à la sélection sur la photo précédente.
 
 ## Connecter ChatGPT
 

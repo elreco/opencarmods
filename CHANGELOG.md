@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Save completed Auto drafts locally and create a version after 15 idle seconds. Pin the original beside the scrolling history.
+- Show progress and cancellation on the studio photo for backgrounds, variants and multi-view edits. Include cabin backgrounds at project creation.
+- Preview privacy redactions on a copy, return to the source selection, and allow manual editing when local detection fails.
+- Expand the catalog to 65 references. Add Enkei imports, paste and drop, vehicle search and updated identification models.
+
+- New photos default to **Exterior**. Choose **Interior** per photo when importing cabin shots. Existing projects keep their photo types.
+- Keep the selected version, unsaved render and fullscreen layout when switching views.
+
 ## 1.2.0 – 2026-12-18
 
 [Open the studio](https://opencarmods.fly.dev) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)
