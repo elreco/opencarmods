@@ -13,6 +13,8 @@
 
 ### Studio and garage
 
+- Auto preview is preselected and remembers your preference. Confirm once for the current inputs. Changing tools, opening panels and recalculating automatic protection keep your preview session. The header now separates the studio title from the three dialog buttons.
+
 - Try nine editable styles, selective inspiration transfer, Explore variants, saved builds, community presets and build sheets.
 - Search five online stores, import parts and plan a shopping list. Verify fitment with the manufacturer before buying.
 - Protect unchanged areas automatically, change backgrounds, save provider connections and preview changes with compatible models. Improved mobile controls, comparison alignment and catalog filters.

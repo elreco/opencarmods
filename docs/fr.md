@@ -62,7 +62,7 @@ Le balayage et le chronomètre indiquent que la génération est en cours. Les a
 
 Cliquez sur **Aperçu IA** sous la photo. Vérifiez le modèle et les photos avant l’envoi. Avec OpenAI, le studio demande une image JPEG de qualité réduite à GPT Image. Avec Gemini ou OpenRouter, il demande un aperçu de 512 px à Gemini 3.1 Flash Image. Codex et les API personnalisées conservent le parcours de rendu classique.
 
-**Aperçu auto** est désactivé par défaut. Si vous l’activez pour cette photo, chaque pause de 1,2 seconde dans vos réglages peut déclencher une nouvelle requête payante. Le studio attend que vous fermiez les précisions avec **Terminer**. Il garde en mémoire les quatre derniers aperçus. Changer de photo, de référence, de masque ou de connexion désactive le mode auto. Arrêter une génération ne garantit pas son remboursement.
+**Aperçu auto** est coché par défaut. Décochez-le pour un seul aperçu. Votre choix est mémorisé sur cet appareil. Le premier envoi nécessite votre confirmation. Ensuite, une pause de 1,2 seconde après une modification peut déclencher une nouvelle requête payante. Ouvrir un panneau ou changer de catégorie conserve l’aperçu. Les envois sont suspendus si l’onglet est masqué. Une autre photo, référence, zone manuelle ou connexion demande confirmation. Arrêtez le mode auto sur la photo ou figez le rendu. Un envoi en cours peut rester facturé.
 
 Choisissez **Figer comme base** pour l’enregistrer comme version sans nouvel envoi. Pour un rendu en qualité normale, utilisez **Rendu final**. Le modèle sélectionné repart de la photo de travail et le résultat peut varier.
 

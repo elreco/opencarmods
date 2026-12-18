@@ -280,7 +280,8 @@ test('Quick preview requires consent, reuses results and preserves the final sou
   await preview.click()
   await expect(page.locator('.connectionNotice')).toBeVisible()
   await connect(page, true)
-  await expect(page.getByRole('checkbox')).not.toBeChecked()
+  await expect(page.getByRole('checkbox')).toBeChecked()
+  await page.getByRole('checkbox').uncheck()
   expect(requests).toHaveLength(0)
   await page.getByText('Generate preview', { exact: true }).click()
   await expect(page.getByText('Keep preview')).toBeVisible()
@@ -318,7 +319,7 @@ test('Auto preview groups changes, ignores stale results and stops on keep', asy
   await connect(page)
   await page.getByTitle('Guards Red', { exact: true }).click()
   await page.locator('.modes').getByText('AI preview').click()
-  await page.getByRole('checkbox').check()
+  await expect(page.getByRole('checkbox')).toBeChecked()
   await page.getByText('Start auto preview').click()
   await expect.poll(() => requests.length).toBe(1)
   await expect(page.locator('.generate .primary')).toBeDisabled()
@@ -340,6 +341,52 @@ test('Auto preview groups changes, ignores stale results and stops on keep', asy
   await page.getByTitle('Guards Red', { exact: true }).click()
   await page.waitForTimeout(1450)
   expect(requests).toHaveLength(2)
+})
+test('Preview preference and navigation do not trigger duplicate renders', async ({ page }) => {
+  let calls = 0
+  await page.route('**/api/edit', (route) => {
+    calls++
+    return route.fulfill({ json: { image: '/wheels.webp' } })
+  })
+  await connect(page)
+  await page.getByTitle('Guards Red', { exact: true }).click()
+  const preview = page.locator('.modes').getByText('AI preview')
+  await preview.click()
+  const box = page.getByRole('checkbox')
+  await expect(box).toBeChecked()
+  await box.uncheck()
+  await page.keyboard.press('Escape')
+  await page.locator('.save[aria-busy=false]').waitFor()
+  await page.reload()
+  await preview.click()
+  await expect(box).not.toBeChecked()
+  expect(calls).toBe(0)
+  await box.check()
+  await page.getByText('Start auto preview').click()
+  const keep = page.getByText('Keep preview')
+  await expect(keep).toBeVisible()
+  for (const opener of [
+    '.openStyles',
+    '.openViews',
+    '.inspoDirect',
+    '.studioActions button:last-child',
+  ]) {
+    await page.locator(opener).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.previewState')).toContainText('Auto on')
+    await expect(preview).toHaveAttribute('aria-pressed', 'true')
+  }
+  await page.locator('aside button').nth(3).click()
+  await page.getByText('Rear wing', { exact: true }).click()
+  await expect(preview).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => calls).toBe(2)
+  await expect(keep).toBeVisible()
+  await page.locator('aside button').first().click()
+  await page.locator('.modes').getByText('Original').click()
+  await preview.click()
+  await page.waitForTimeout(1400)
+  expect(calls).toBe(2)
 })
 test('Auto preview stops on provider error without retries', async ({ page }) => {
   let calls = 0

@@ -2,7 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { generate, keys, models, previewModel, type Choice, type Provider } from './ai'
 import { composite, hasSelection } from './images'
 import { brief, references, type Translate } from './options'
-import type { Project } from './storage'
+import type { Project, Version } from './storage'
+
+type Preview = { image: string; timing?: { model: string; seconds: number } }
+type Scope = {
+  uploads: string[]
+  protection: string
+  results: Map<string, Preview>
+}
 
 export function useQuickPreview({
   project,
@@ -27,21 +34,38 @@ export function useQuickPreview({
   const { parts, lines } = draft
   const model = previewModel(provider)
   const prompt = brief(draft)
-  // Consent and cache are deliberately scoped to one set of uploads and one connection.
-  const scope = useMemo(
-    () => new Map<string, { image: string; timing?: { model: string; seconds: number } }>(),
-    [
-      project.id,
-      project.index,
-      src,
-      parts,
-      draft.inspiration,
-      lines,
-      provider,
-      models[provider],
-      keys[provider],
-    ],
+  const version = project.versions[project.index]
+  // An automatic cutout follows the selected parts. Only the user's own
+  // protection changes require consent again. Cache the exact mask per result.
+  const signature = JSON.stringify([prompt, lines])
+  const protection = JSON.stringify([
+    project.draft?.lines ?? [],
+    draft.unrestricted,
+    draft.flipSide,
+    project.vehicle?.protectedAreas,
+  ])
+  const sessions = useMemo(
+    () => new WeakMap<Version, Scope>(),
+    [project.id, provider, models[provider], keys[provider]],
   )
+  const scope = useMemo(() => {
+    const uploads = references(draft)
+    const previous = sessions.get(version)
+    if (
+      previous &&
+      previous.protection === protection &&
+      previous.uploads.length === uploads.length &&
+      uploads.every((x, i) => x === previous.uploads[i])
+    )
+      return previous
+    return { uploads, protection, results: new Map<string, Preview>() }
+  }, [sessions, version, parts, draft.inspiration, protection])
+  const [visible, setVisible] = useState(!document.hidden)
+  useEffect(() => {
+    const onVisibility = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
   const [permission, authorize] = useState<typeof scope>()
   const [loading, setLoading] = useState(false)
   const [frame, setFrame] = useState<{
@@ -50,10 +74,10 @@ export function useQuickPreview({
     image: string
     index: number
   }>()
-  const partial = frame?.scope === scope && frame.prompt === prompt && loading ? frame : undefined
+  const partial = frame?.scope === scope && frame.prompt === signature && loading ? frame : undefined
   const active = useRef<AbortController | null>(null)
   const auto = enabled && permission === scope
-  const cached = enabled ? scope.get(prompt) : undefined
+  const cached = enabled ? scope.results.get(signature) : undefined
   const image = cached?.image
 
   function stop() {
@@ -64,18 +88,25 @@ export function useQuickPreview({
     setLoading(false)
   }
   useEffect(() => {
-    stop()
+    authorize(undefined)
+  }, [sessions])
+  useEffect(() => {
+    setFrame(undefined)
+    setLoading(false)
     return () => {
       active.current?.abort()
+      active.current = null
     }
-  }, [scope, enabled])
+  }, [scope])
 
   async function start(automatic: boolean) {
-    if (!enabled || !model || active.current || scope.has(prompt)) return
+    if (!enabled || !model || active.current || document.hidden) return
     if (lines.length && !hasSelection(lines)) return stop()
+    sessions.set(version, scope)
+    authorize(automatic ? scope : undefined)
+    if (scope.results.has(signature)) return
     const ctrl = new AbortController()
     active.current = ctrl
-    authorize(automatic ? scope : undefined)
     setFrame(undefined)
     setLoading(true)
     try {
@@ -91,7 +122,12 @@ export function useQuickPreview({
           try {
             const preview = await composite(src, image, lines, true)
             if (!ctrl.signal.aborted)
-              setFrame((old) => ({ scope, prompt, image: preview, index: (old?.index ?? 0) + 1 }))
+              setFrame((old) => ({
+                scope,
+                prompt: signature,
+                image: preview,
+                index: (old?.index ?? 0) + 1,
+              }))
           } catch {
             /* Ignore incomplete intermediate images. The final result is still required. */
           }
@@ -100,8 +136,8 @@ export function useQuickPreview({
       ctrl.signal.throwIfAborted()
       const picture = await composite(src, result.image, lines, true)
       ctrl.signal.throwIfAborted()
-      if (scope.size >= 4) scope.delete(scope.keys().next().value!)
-      scope.set(prompt, { image: picture, timing: result.timing })
+      if (scope.results.size >= 4) scope.results.delete(scope.results.keys().next().value!)
+      scope.results.set(signature, { image: picture, timing: result.timing })
     } catch (error) {
       if (!ctrl.signal.aborted) {
         authorize(undefined)
@@ -128,19 +164,18 @@ export function useQuickPreview({
   const due = useRef(0)
   useEffect(() => {
     due.current = performance.now() + 1200
-  }, [scope, prompt, auto, paused])
+  }, [scope, signature, auto, visible, paused])
 
   // Never overlap paid edits. While one runs, only the newest brief can be queued.
   useEffect(() => {
-    if (!auto || paused || loading || image) return
+    if (!visible || !auto || paused || loading || image) return
     const id = window.setTimeout(
       () => {
         if (!document.hidden) void start(true)
-        else stop()
       },
       Math.max(0, due.current - performance.now()),
     )
     return () => window.clearTimeout(id)
-  }, [scope, prompt, auto, paused, loading, image])
+  }, [scope, signature, auto, visible, paused, loading, image])
   return { image, timing: cached?.timing, partial, loading, auto, model, start, stop }
 }

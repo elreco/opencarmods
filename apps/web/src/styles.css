@@ -182,31 +182,66 @@ header {
   font-weight: 500;
   color: var(--sub);
 }
-nav {
-  height: 100%;
-  gap: 26px;
-}
-nav button,
-nav button:hover:not(:disabled) {
-  height: 100%;
-  border: 0;
-  border-radius: 0;
+.studioLabel {
   color: var(--sub);
-  position: relative;
-  background: none;
-  padding: 0 2px;
-  font-weight: 510;
+  font-size: 12px;
+  font-weight: 540;
+  line-height: 18px;
+  border-left: 1px solid var(--outline);
+  padding-left: 16px;
+  margin-left: calc(16px - clamp(28px, 4.2vw, 80px));
 }
-nav button.active,
-nav button.active:hover:not(:disabled) {
-  color: var(--text);
+.top .studioActions {
+  gap: 3px;
+  align-items: center;
 }
-nav .active:after {
-  content: '';
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: var(--accent);
+.top .studioActions button {
+  height: 32px;
+  line-height: 16px;
+  padding-inline: 10px;
+  gap: 7px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #c8c9cd;
+  font-weight: 530;
+  border-radius: 8px;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    color 0.14s;
+}
+.top .studioActions button svg {
+  width: 15px;
+  height: 15px;
+}
+.top .studioActions button:is(:hover, :focus-visible):not(:disabled) {
+  background-color: #ffffff10;
+  border-color: #ffffff1a;
+  color: white;
+}
+.top .studioActions button:is(:hover, :focus-visible):not(:disabled) svg {
+  color: var(--accent-text);
+}
+.top .studioActions button:active:not(:disabled) {
+  background-color: var(--accent-tint);
+}
+@media (max-width: 1170px) {
+  .studioLabel {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .top .studioActions button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 600px) {
+  .top .studioActions button {
+    padding-inline: 3px;
+  }
+  .top .studioActions {
+    gap: 1px;
+  }
 }
 .controls {
   margin-left: auto;
@@ -1518,9 +1553,6 @@ label .choice {
   .controls {
     gap: 14px;
   }
-  nav {
-    gap: 18px;
-  }
   .bar .save span {
     display: none;
   }
@@ -1571,9 +1603,6 @@ label .choice {
   .eyebrow {
     font-size: 8px;
   }
-  nav button {
-    gap: 6px;
-  }
   .history {
     padding-inline: 15px;
   }
@@ -1600,7 +1629,6 @@ label .choice {
   .brand img {
     width: 30px;
   }
-  nav button.active,
   .controls .lang svg,
   .divider {
     display: none;

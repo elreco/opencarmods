@@ -84,6 +84,7 @@ export function Canvas({
 }) {
   const [showSource, setSource] = useState(false)
   const live = !!quick.image && !showSource && !paint
+  const previewSelected = !showSource && (live || quick.auto || quick.loading)
   const display = live ? quick.image! : showSource && !pending && rendered && !paint ? original : src
   const reference = live ? src : base
   const [before, setBefore] = useState(false),
@@ -511,15 +512,15 @@ export function Canvas({
               {modeSwitch && (
                 <div className="modes glass row" role="group" aria-label={t('View', 'Affichage')}>
                   <button
-                    aria-pressed={!live && (showSource || !!pending || !rendered)}
+                    aria-pressed={!previewSelected && (showSource || !!pending || !rendered)}
                     onClick={() => setSource(true)}
                   >
                     {t('Original', 'Original')}
                   </button>
                   <button
-                    aria-pressed={live}
+                    aria-pressed={previewSelected}
                     disabled={!pending || quick.loading || findingArea}
-                    onClick={() => (quick.image ? setSource(false) : openQuick())}
+                    onClick={() => (quick.image || quick.auto ? setSource(false) : openQuick())}
                   >
                     <i />
                     {t('AI preview', 'Aperçu IA')}

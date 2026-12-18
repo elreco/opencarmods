@@ -40,7 +40,6 @@ import {
   Aperture,
   ArrowRight,
   Save,
-  SlidersHorizontal,
   Warehouse,
   ShoppingBag,
   BookOpen,
@@ -125,7 +124,6 @@ function App() {
   const [viewMode, showViewMode] = useState<ViewMode>('grid')
   function openViews(mode: ViewMode = 'grid') {
     if (quick.loading || busy) return
-    quick.stop()
     showViewMode(mode)
     open('views')
   }
@@ -143,7 +141,7 @@ function App() {
   const [paint, setPaint] = useState(false)
   const [loading, setLoading] = useState(false)
   const [returnDialog, resume] = useState('')
-  const [automatic, setAutomatic] = useState(false)
+  const [automatic, setAutomatic] = useState(() => localStorage.getItem('autoPreview') !== 'off')
   const [provider, selectProvider] = useState<Provider>('openrouter'),
     [busy, wait] = useState(false),
     [prompt, setPrompt] = useState(''),
@@ -188,7 +186,6 @@ function App() {
   const inspTool = { name: 'Inspiration', heading: 'Inspiration', icon: Images }
   function styles(next: Mode) {
     if (quick.loading || busy) return
-    quick.stop()
     tabMode(next)
     open('styling')
   }
@@ -430,7 +427,6 @@ function App() {
     }
   }
   function go(project: Project, scene = 0, identify = false) {
-    quick.stop()
     setDetails(false)
     switchTool(0)
     setPaint(false)
@@ -447,6 +443,7 @@ function App() {
     if (index === baseIndex) baseSelect(0)
   }
   function keepPreview() {
+    quick.stop()
     if (quick.image)
       add(quick.image, t('Preview · ', 'Aperçu · ') + summary, brief(working), quick.timing)
   }
@@ -670,9 +667,7 @@ function App() {
       )
       return
     }
-    quick.stop()
     if (preview) {
-      setAutomatic(false)
       open('quick')
       return
     }
@@ -682,6 +677,7 @@ function App() {
   }
   async function run() {
     if (!count || ctrl.current || loading) return
+    quick.stop()
     const id = assistant ? 'claude' : provider
     if (!hasKey(id)) {
       connect(true)
@@ -832,24 +828,29 @@ function App() {
               OpenCar<b>Mods</b>
             </span>
           </button>
-          <nav className="row">
-            <button className="active" onClick={() => open('')}>
-              <SlidersHorizontal />
-              Studio
-            </button>
-            <button className="openStyles" disabled={quick.loading} onClick={() => styles('looks')}>
+          <span className="studioLabel" aria-current="page">
+            Studio
+          </span>
+          <nav className="row studioActions" aria-label={t('Studio tools', 'Outils du studio')}>
+            <button
+              className="openStyles"
+              aria-haspopup="dialog"
+              disabled={quick.loading}
+              onClick={() => styles('looks')}
+            >
               <PanelsTopLeft />
               Styles
             </button>
             <button
               className="inspoDirect"
+              aria-haspopup="dialog"
               disabled={quick.loading}
               onClick={() => styles('inspiration')}
             >
               <Images />
               Inspiration
             </button>
-            <button onClick={() => open('garage')}>
+            <button aria-haspopup="dialog" onClick={() => open('garage')}>
               <Warehouse />
               Garage
             </button>
@@ -1989,7 +1990,10 @@ function App() {
                       <input
                         type="checkbox"
                         checked={automatic}
-                        onChange={(e) => setAutomatic(e.target.checked)}
+                        onChange={(e) => {
+                          setAutomatic(e.target.checked)
+                          localStorage.setItem('autoPreview', e.target.checked ? 'on' : 'off')
+                        }}
                       />
                       {t('Auto preview for this photo', 'Aperçu auto pour cette photo')}
                     </label>
