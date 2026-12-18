@@ -1,6 +1,6 @@
 # OpenCarMods en français
 
-[Ouvrir le studio](https://opencarmods.fly.dev) · [Installation](../README.md#self-host) · [GitHub](https://github.com/elreco/opencarmods)
+[Ouvrir le studio](https://opencarmods.fly.dev) · [Démo vidéo · 52 s](https://github.com/user-attachments/assets/5d2aa00b-6886-4ffb-9ca5-ca58558f6ed0) · [Installation](#auto-hébergement) · [GitHub](https://github.com/elreco/opencarmods)
 
 Cliquez sur **EN** pour passer en français. Aucune inscription à OpenCarMods n’est nécessaire.
 
