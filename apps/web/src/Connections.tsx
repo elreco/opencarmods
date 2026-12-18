@@ -1,3 +1,4 @@
+import { purpose, priceNote } from './editors'
 import { Choice as ChoiceField } from './Choice'
 import { useEffect, useState } from 'react'
 import { Check, KeyRound, ExternalLink } from 'lucide-react'
@@ -10,7 +11,6 @@ import {
   claudeRouter,
   models,
   providers,
-  previewModel,
   authorize,
   catalog,
   type Choice,
@@ -48,7 +48,7 @@ export function Connections({
     [fetching, setFetching] = useState(false)
   const options = modelOptions(id, list)
   const listed = options.some((option) => option.id === model)
-  const unavailable = id === 'openrouter' && list.length > 0 && !listed
+  const unavailable = !listed
   useEffect(() => {
     fetch('/api/providers')
       .then((r) => r.json())
@@ -79,8 +79,8 @@ export function Connections({
   function modelNote() {
     if (unavailable)
       return t(
-        'Model unavailable. Choose a different model.',
-        'Modèle indisponible. Choisissez un autre modèle.',
+        'Select a supported photo editor. Your saved key is unchanged.',
+        'Choisissez un modèle de retouche. Votre clé reste enregistrée.',
       )
     if (id === 'claude')
       return t(
@@ -90,17 +90,12 @@ export function Connections({
     if (id === 'custom') return t('Model configured by the host.', 'Modèle configuré par l’hébergeur.')
     if (id === 'openrouter' && !list.length)
       return fetching
-        ? t('Loading the full catalog…', 'Chargement du catalogue complet…')
+        ? t('Checking model availability…', 'Vérification des modèles…')
         : t(
             'Built-in list · OpenRouter catalog unavailable.',
             'Liste intégrée · Catalogue OpenRouter indisponible.',
           )
-    if (previewModel(id, model) === model)
-      return t('Used for previews and final renders.', 'Utilisé pour les aperçus et les rendus finaux.')
-    return t(
-      'Final render only. Previews use Gemini 3.1 Flash Image.',
-      'Rendu final uniquement. Aperçus avec Gemini 3.1 Flash Image.',
-    )
+    return priceNote(id, model, t)
   }
   function selectProviderCodex() {
     setActive('codex')
@@ -223,6 +218,17 @@ export function Connections({
           )}
           <div className="modelPicker">
             <label htmlFor="connectionModel">{t('Model', 'Modèle')}</label>
+            <small>
+              {id === 'claude'
+                ? t(
+                    'Optional analysis only. Your image model stays selected.',
+                    'Analyse facultative. Le modèle d’image reste sélectionné.',
+                  )
+                : t(
+                    'Used for all renders, backgrounds, variants and views.',
+                    'Utilisé pour tous les rendus, décors, variantes et vues.',
+                  )}
+            </small>
             <div className="modelSelect">
               <ChoiceField
                 id="connectionModel"
@@ -239,6 +245,7 @@ export function Connections({
                 {options.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
+                    {purpose(m.id, t) ? ' · ' + purpose(m.id, t) : ''}
                   </option>
                 ))}
               </ChoiceField>
@@ -295,7 +302,7 @@ export function Connections({
                 )}
           </small>
           <div className="row gap-2">
-            {hasKey(id) && (
+            {(keys[id] || hasKey(id)) && (
               <button
                 onClick={async () => {
                   try {

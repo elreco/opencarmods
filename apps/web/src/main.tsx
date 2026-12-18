@@ -1,3 +1,5 @@
+import { VersionInfo } from './VersionInfo'
+import { priceNote } from './editors'
 import { ViewStudio, ViewControl, type ViewMode } from './ViewStudio'
 import { photoAccept, viewsOf, withViews } from './views'
 import { GarageDetails } from './GarageDetails'
@@ -26,11 +28,8 @@ import {
   ChevronRight,
   RotateCcw,
   Plug,
-  PlugZap,
   ListChecks,
   PencilLine,
-  Share2,
-  FolderOpen,
   ImagePlus,
   Camera,
   Trash2,
@@ -57,7 +56,9 @@ import '@fontsource-variable/manrope/index.css'
 import './styles.css'
 import './fields.css'
 import './styleLab.css'
-import { projects, archive, uid, demo, useLang, type Project } from './storage'
+import './studioControls.css'
+import { projects, uid, demo, useLang, type Project } from './storage'
+import { ExportPanel } from './ExportPanel'
 import { RenderProgress } from './RenderProgress'
 import { useQuickPreview } from './useQuickPreview'
 import { Wheel } from './Automotive'
@@ -146,9 +147,8 @@ function App() {
     [busy, wait] = useState(false),
     [prompt, setPrompt] = useState(''),
     [assistant, assist] = useState(false)
-  const [format, setFormat] = useState('png'),
-    [pair, setPair] = useState(false),
-    [title, rename] = useState(''),
+  const [partial, showPartial] = useState('')
+  const [title, rename] = useState(''),
     [baseIndex, baseSelect] = useState(0)
   const [rate, setRate] = useState('')
   useEffect(() => {
@@ -171,10 +171,15 @@ function App() {
     src = current.image,
     base = p.versions[baseIndex]?.image || p.versions[0].image
   const draft = p.draft ?? emptyDraft
+  const sourcePhoto =
+    current.recipe && current.sourceIndex !== undefined && current.sourceIndex < p.index
+      ? p.versions[current.sourceIndex]?.image
+      : undefined
   const area = useProtection(
     src,
     draft,
     p.protectedIndex === p.index ? p.vehicle?.protectedAreas : undefined,
+    sourcePhoto,
   )
   const { lines } = area
   const working = { ...draft, lines }
@@ -213,12 +218,12 @@ function App() {
   const summary =
     draft.style || (count === 1 ? changes[0].description : count + t(' changes', ' modifications'))
   const choice = list.find((m) => m.id === models.openrouter)
-  const connected = !!keys[provider]
+  const connected = hasKey(provider)
   const quick = useQuickPreview({
     project: p,
     provider,
     draft: working,
-    enabled: !area.pending && ready && count > 0 && connected,
+    enabled: !area.pending && !area.failed && ready && count > 0 && connected,
     paused: !!dialog || paint || busy || loading || details,
     list,
     t,
@@ -273,8 +278,8 @@ function App() {
     open('')
     notify(
       t(
-        'Added to your draft. Select AI preview to try it.',
-        'Ajout au brouillon. Lancez Aperçu IA pour l’essayer.',
+        'Added to your draft. Select AI render to try it.',
+        'Ajout au brouillon. Lancez Rendu IA pour l’essayer.',
       ),
     )
   }
@@ -325,7 +330,7 @@ function App() {
     tab(i)
   }
   function connect(fromReview = false) {
-    resume(fromReview ? 'review' : dialog === 'quick' ? 'quick' : '')
+    resume(fromReview ? 'review' : '')
     open('ai')
   }
   const error = () =>
@@ -383,7 +388,6 @@ function App() {
       t,
       id: i,
       locked: busy || quick.loading || loading,
-      choose: () => choose(i),
       rebuild: p.versions[i].recipe
         ? () => {
             if (count && !confirm(t('Replace the current draft?', 'Remplacer le brouillon actuel ?')))
@@ -442,18 +446,13 @@ function App() {
     setP({ ...p, index, draft: { ...draft, lines: [], unrestricted: false, flipSide: false } })
     if (index === baseIndex) baseSelect(0)
   }
-  function keepPreview() {
-    quick.stop()
-    if (quick.image)
-      add(quick.image, t('Preview · ', 'Aperçu · ') + summary, brief(working), quick.timing)
-  }
-  function add(image: string, name: string, instruction?: string, timing?: Version['timing']) {
-    if (p.versions.length >= 100) {
-      notify(t('Project full. Start a new project.', 'Projet plein. Créez un projet.'))
-      return
-    }
-    setDetails(false)
-    setP({
+  function withResult(
+    image: string,
+    name: string,
+    instruction?: string,
+    timing?: Version['timing'],
+  ): Project {
+    return {
       ...p,
       draft: instruction ? undefined : { ...draft, lines: [], unrestricted: false, flipSide: false },
       index: p.versions.length,
@@ -472,7 +471,19 @@ function App() {
         },
       ],
       updated: Date.now(),
-    })
+    }
+  }
+  function keepPreview() {
+    quick.stop()
+    if (quick.image) add(quick.image, summary, brief(working), quick.timing)
+  }
+  function add(image: string, name: string, instruction?: string, timing?: Version['timing']) {
+    if (p.versions.length >= 100) {
+      notify(t('Project full. Start a new project.', 'Projet plein. Créez un projet.'))
+      return
+    }
+    setDetails(false)
+    setP(withResult(image, name, instruction, timing))
     setPaint(false)
     if (dialog !== 'export') open('')
   }
@@ -602,18 +613,6 @@ function App() {
   function duplicate(v: Project) {
     go({ ...v, id: uid(), title: v.title.slice(0, 110) + t(' copy', ' copie'), updated: Date.now() })
   }
-  async function download(share = false) {
-    try {
-      const blob = await exported(src, pair ? base : undefined, 'image/' + format)
-      const name = 'opencarmods-' + Date.now() + '.' + format
-      const file = new File([blob], name, { type: blob.type })
-      if (share && navigator.canShare?.({ files: [file] }))
-        await navigator.share({ files: [file], title: p.title })
-      else save(blob, name)
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') notify(t('Export failed', 'Export impossible'))
-    }
-  }
   function adjustProtection() {
     quick.stop()
     if (area.pending) update({ unrestricted: true })
@@ -646,7 +645,12 @@ function App() {
       />
     )
   }
-  function review(preview = false, chat = false) {
+  useEffect(() => {
+    if (area.automatic && dialog === 'review' && !busy) setPrompt(brief(working))
+  }, [area.automatic])
+  const autoEligible = connected && !assistant && !manual && prompt === brief(working)
+  function review(chat = false) {
+    if (quick.image && !chat) return keepPreview()
     transfer(chat)
     if (area.pending) {
       notify(t('Finding the car on this device…', 'Repérage de la voiture en cours…'))
@@ -667,16 +671,18 @@ function App() {
       )
       return
     }
-    if (preview) {
-      open('quick')
-      return
-    }
     assist(false)
     setPrompt(brief(working))
     open('review')
   }
   async function run() {
-    if (!count || ctrl.current || loading) return
+    if (!count || ctrl.current || loading || area.pending || area.failed || quick.loading) return
+    if (autoEligible && automatic) {
+      setDetails(false)
+      open('')
+      void quick.start(true)
+      return
+    }
     quick.stop()
     const id = assistant ? 'claude' : provider
     if (!hasKey(id)) {
@@ -685,6 +691,7 @@ function App() {
     }
     const abort = new AbortController()
     ctrl.current = abort
+    showPartial('')
     show('')
     wait(true)
     try {
@@ -694,6 +701,16 @@ function App() {
         prompt,
         AbortSignal.any([abort.signal, AbortSignal.timeout(310000)]),
         choice,
+        assistant
+          ? undefined
+          : async (frame) => {
+              try {
+                const image = await composite(src, frame, lines, true)
+                if (!abort.signal.aborted) showPartial(image)
+              } catch {
+                /* Wait for the next complete frame. */
+              }
+            },
       )
       if (abort.signal.aborted) return
       if (assistant) {
@@ -725,6 +742,7 @@ function App() {
         )
     } finally {
       ctrl.current = null
+      showPartial('')
       wait(false)
     }
   }
@@ -737,8 +755,8 @@ function App() {
       ? t('Your new project', 'Votre nouveau projet')
       : t('Add your car', 'Ajouter votre voiture'),
     parts: t('Parts & budget', 'Pièces et budget'),
-    quick: t('AI preview', 'Aperçu IA'),
-    ai: t('AI connections', 'Connexions IA'),
+    versionInfo: 'Versions',
+    ai: t('Studio model & connections', 'Modèle du studio et connexions'),
     garage: t('My garage', 'Mon garage'),
     export: t('Export & share', 'Exporter et partager'),
     review: busy
@@ -752,7 +770,7 @@ function App() {
     compare: t('Compare versions', 'Comparer les versions'),
     help: t('Welcome to OpenCarMods', 'Bienvenue sur OpenCarMods'),
   }
-  const AI = keys[provider] ? providers[provider] : t('Connect AI', 'Connecter une IA')
+  const AI = connected ? providers[provider] : t('Connect AI', 'Connecter une IA')
 
   const picker = (i: number) =>
     change({ option: i, ...(cat === 4 && amount === undefined ? { amount: 30 } : {}) })
@@ -856,6 +874,30 @@ function App() {
             </button>
           </nav>
           <div className="row controls">
+            <button
+              className="provider connect"
+              title={AI}
+              aria-haspopup="dialog"
+              aria-label={
+                t('Image model', 'Modèle d’image') + ' · ' + (connected ? modelName(provider, list) : AI)
+              }
+              disabled={quick.loading}
+              onClick={() => connect()}
+            >
+              <b>{t('AI', 'IA')}</b>
+              {connected ? (
+                <>
+                  <i />
+                  <span>{modelName(provider, list)}</span>
+                </>
+              ) : (
+                <>
+                  <Plug />
+                  <span>{AI}</span>
+                </>
+              )}
+              <ChevronDown />
+            </button>
             <a title="GitHub" className="git" href={github} target="_blank" rel="noreferrer">
               <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
                 <path d="M12 .7A11.5 11.5 0 0 0 8.36 23.1c.58.1.79-.25.79-.55v-2.14c-3.23.7-3.91-1.36-3.91-1.36-.53-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.04 1.77 2.71 1.26 3.38.96.1-.75.4-1.26.74-1.55-2.58-.3-5.3-1.29-5.3-5.75 0-1.27.46-2.31 1.2-3.13-.12-.29-.52-1.47.12-3.08 0 0 .98-.31 3.2 1.2a11 11 0 0 1 5.84 0c2.22-1.51 3.19-1.2 3.19-1.2.65 1.61.25 2.79.12 3.08.75.82 1.2 1.86 1.2 3.13 0 4.47-2.72 5.45-5.31 5.74.42.36.79 1.07.79 2.16v3.14c0 .31.2.66.8.55A11.5 11.5 0 0 0 12 .7Z" />
@@ -931,11 +973,9 @@ function App() {
                 />
               }
               quick={quick}
-              openQuick={() => review(true)}
-              saveQuick={keepPreview}
+              openQuick={() => review()}
               rendered={!!current.prompt}
               original={p.versions[current.sourceIndex ?? 0]?.image || src}
-              review={review}
               titleButton={
                 <button
                   className="title plain"
@@ -987,8 +1027,17 @@ function App() {
             />
             <div className="history">
               <div className="row historyHead">
-                <h3>Versions</h3>
-                <span>{String(p.versions.length).padStart(2, '0')}</span>
+                <button
+                  className="versionsButton"
+                  aria-haspopup="dialog"
+                  onClick={() => open('versionInfo')}
+                >
+                  Versions{' '}
+                  <span>
+                    {p.index + 1}/{p.versions.length}
+                  </span>
+                  <ChevronDown />
+                </button>
                 <div className="grow" />
                 <button
                   className="plain listLink"
@@ -1038,7 +1087,14 @@ function App() {
                   <VersionMenu key={i} {...versionActions(i)}>
                     <button
                       aria-pressed={p.index === i}
-                      title={v.prompt || v.name}
+                      title={
+                        (p.index === i
+                          ? t('Current version', 'Version active')
+                          : t('Use this version', 'Utiliser cette version')) +
+                        ' · ' +
+                        v.name
+                      }
+                      aria-label={t('Version ', 'Version ') + (i + 1) + ' · ' + v.name}
                       className={p.index === i ? 'chosen' : ''}
                       onClick={() => choose(i)}
                     >
@@ -1397,38 +1453,48 @@ function App() {
                   )}
                 </div>
               )}
-              <div className="row buildHead">
-                <ListChecks />
-                <b>{draft.style || t('Your build', 'Modifications')}</b>
-                <span>{count}</span>
-                {count > 0 && (
-                  <button
-                    className="plain moreIdeas"
-                    onClick={() => styles('explore')}
-                    disabled={quick.loading}
-                  >
-                    {t('Explore', 'Explorer')}
-                  </button>
-                )}
-                {count > 0 && (
-                  <button
-                    className="plain"
-                    onClick={() => {
-                      quick.stop()
-                      setDetails(false)
-                      setP({ ...p, draft: undefined })
-                    }}
-                  >
-                    {t('Clear all', 'Tout effacer')}
-                  </button>
-                )}
-              </div>
+              {current.recipe && (
+                <button className="appliedSummary" onClick={() => open('versionInfo')}>
+                  <ListChecks />
+                  {t('On this version', 'Sur cette version')}
+                  <span>{current.name}</span>
+                  <ChevronRight />
+                </button>
+              )}
+              {(!current.recipe || !!count) && (
+                <div className="row buildHead">
+                  <ListChecks />
+                  <b>{draft.style || t('Your build', 'Modifications')}</b>
+                  <span>{count}</span>
+                  {count > 0 && (
+                    <button
+                      className="plain moreIdeas"
+                      onClick={() => styles('explore')}
+                      disabled={quick.loading}
+                    >
+                      {t('Explore', 'Explorer')}
+                    </button>
+                  )}
+                  {count > 0 && (
+                    <button
+                      className="plain"
+                      onClick={() => {
+                        quick.stop()
+                        setDetails(false)
+                        setP({ ...p, draft: undefined })
+                      }}
+                    >
+                      {t('Clear all', 'Tout effacer')}
+                    </button>
+                  )}
+                </div>
+              )}
               <div aria-live="polite" aria-atomic="true" className="chips">
-                {!count && (
+                {!count && !current.recipe && (
                   <p>
                     {t(
-                      'Select changes, then preview or render them together.',
-                      'Choisissez des modifications, puis lancez un aperçu ou un rendu.',
+                      'Select changes, then render them together.',
+                      'Choisissez des modifications, puis lancez le rendu.',
                     )}
                   </p>
                 )}
@@ -1466,23 +1532,20 @@ function App() {
                 <p className="statusLine" role="status">
                   {quick.auto
                     ? t(
-                        'Auto preview on · Each update can cost credits.',
-                        'Aperçu auto · Chaque essai peut coûter des crédits.',
+                        'Auto render on · Each update can cost credits.',
+                        'Rendu auto · Chaque essai peut coûter des crédits.',
                       )
                     : quick.image
                       ? t(
-                          'Keep the preview as your base before editing another part.',
-                          'Figez cet aperçu avant de modifier une autre pièce.',
+                          'Full-quality render ready. Save without another request.',
+                          'Rendu prêt. Enregistrement sans nouvel envoi.',
                         )
                       : connected
                         ? t(
                             'All changes will render together after confirmation.',
                             'Un seul rendu après confirmation.',
                           )
-                        : t(
-                            'Connect AI to preview or render.',
-                            'Connectez une IA pour l’aperçu ou le rendu.',
-                          )}
+                        : t('Connect AI to render.', 'Connectez une IA pour le rendu.')}
                 </p>
               )}
             </section>
@@ -1495,21 +1558,9 @@ function App() {
                 <Aperture />
                 {area.pending
                   ? t('Finding the car…', 'Repérage de la voiture…')
-                  : t('Review changes', 'Vérifier les choix')}
-              </button>
-              <button className="plain wide provider connect" title={AI} onClick={() => connect()}>
-                {keys[provider] ? (
-                  <>
-                    <i />
-                    <span>{modelName(provider, list)}</span>
-                  </>
-                ) : (
-                  <>
-                    <Plug />
-                    {AI}
-                  </>
-                )}
-                <ChevronDown />
+                  : quick.image
+                    ? t('Save version', 'Enregistrer la version')
+                    : t('Review changes', 'Vérifier les choix')}
               </button>
             </div>
           </section>
@@ -1604,6 +1655,7 @@ function App() {
             {(dialog === 'scene' || (dialog === 'ai' && returnDialog === 'scene')) && (
               <div hidden={dialog !== 'scene'}>
                 <Scene
+                  parent={sourcePhoto}
                   t={t}
                   src={src}
                   project={p.id + ':' + (p.activeView ?? 0) + ':' + p.index}
@@ -1659,7 +1711,7 @@ function App() {
                         if (returnDialog === 'review') {
                           transfer(true)
                           open('review')
-                        } else review(false, true)
+                        } else review(true)
                       }
                     : undefined
                 }
@@ -1672,6 +1724,17 @@ function App() {
                   notify,
                   list,
                   setList,
+                }}
+              />
+            )}
+            {dialog === 'versionInfo' && (
+              <VersionInfo
+                p={p}
+                t={t}
+                actions={versionActions(p.index)}
+                select={(i) => {
+                  choose(i)
+                  open('')
                 }}
               />
             )}
@@ -1717,13 +1780,13 @@ function App() {
                 </p>
                 <p>
                   {t(
-                    'AI preview creates a lighter draft. Auto preview sends a new request after you pause. Each image may cost credits. Keep a preview to save it without another generation.',
-                    'Aperçu IA crée une image légère. En mode auto, une pause dans vos réglages déclenche un nouvel envoi. Chaque image peut coûter des crédits. Conservez un aperçu pour l’enregistrer sans nouvelle génération.',
+                    'AI render uses your chosen model at full quality. Auto render sends another request after you pause. Each image may cost credits. Save the result without another generation.',
+                    'Rendu IA utilise votre modèle en qualité finale. En mode auto, une pause dans vos réglages déclenche un nouvel envoi. Chaque image peut coûter des crédits. Enregistrez le résultat sans nouvelle génération.',
                   )}
                 </p>
                 <p>
                   {t(
-                    'Generate with your provider, compare versions and export. Projects stay in this browser. Download a project file to keep a backup. AI previews cannot confirm real part fitment.',
+                    'Generate with your provider, compare versions and export. Projects stay in this browser. Download a project file to keep a backup. AI renders cannot confirm real part fitment.',
                     'Générez avec votre fournisseur, comparez et exportez. Les projets restent dans ce navigateur. Téléchargez une sauvegarde. Les rendus ne garantissent pas la compatibilité des pièces.',
                   )}
                 </p>
@@ -1851,183 +1914,23 @@ function App() {
               </>
             )}
             {dialog === 'export' && (
-              <>
-                {!!p.others?.length && (
-                  <button onClick={() => openViews('show')}>
-                    <Images />
-                    {t('Showroom & video', 'Showroom et vidéo')}
-                  </button>
-                )}
-                <button onClick={versionActions(p.index).sheet}>
-                  <Download />
-                  {t('Download build sheet', 'Télécharger la fiche de préparation')}
-                </button>
-                <img className="banner" src={src} />
-                {quick.image ? (
-                  <button onClick={keepPreview}>
-                    {t(
-                      'Save preview as a version before exporting',
-                      'Enregistrer l’aperçu comme version avant l’export',
-                    )}
-                  </button>
-                ) : (
-                  !!count && (
-                    <small>
-                      {t(
-                        'Export includes the saved version only. Generate a render to include pending changes.',
-                        'L’export contient la version enregistrée. Générez le rendu pour inclure les modifications en attente.',
-                      )}
-                    </small>
-                  )
-                )}
-                <div className="row gap-2">
-                  {['png', 'jpeg', 'webp'].map((f) => (
-                    <button key={f} className={format === f ? 'sel' : ''} onClick={() => setFormat(f)}>
-                      {f.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-                <label className="row gap-2">
-                  <input type="checkbox" checked={pair} onChange={(e) => setPair(e.target.checked)} />
-                  {t('Before / after split', 'Montage avant / après')}
-                </label>
-                <div className="row gap-2">
-                  <button className="primary grow" onClick={() => download()}>
-                    <Download />
-                    {t('Download image', 'Télécharger')}
-                  </button>
-                  {!!navigator.share && (
-                    <button onClick={() => download(true)}>
-                      <Share2 />
-                      {t('Share', 'Partager')}
-                    </button>
-                  )}
-                </div>
-                <button
-                  onClick={() => {
-                    try {
-                      save(archive(p), 'project.opencarmods')
-                    } catch {
-                      notify(t('Project exceeds 100 MB', 'Projet supérieur à 100 Mo'))
-                    }
-                  }}
-                >
-                  <FolderOpen />
-                  {t('Save project file', 'Exporter le projet')}
-                </button>
-                <small>
-                  {t(
-                    'Project files include all views, photos, saved settings, reference photos, prompts, vehicle and shopping links. Share images only to keep the original private.',
-                    'Le projet inclut toutes les vues, les photos, réglages sauvegardés, références, consignes, le véhicule et la liste d’achat. Partagez uniquement l’image pour conserver l’original privé.',
-                  )}
-                </small>
-              </>
-            )}
-            {dialog === 'quick' && (
-              <>
-                <div className="reviewPics">
-                  {[src, ...refs].map((s, i) => (
-                    <img key={i} src={s} alt="" />
-                  ))}
-                </div>
-                {(area.available || area.manual) && protection(true)}
-                {quick.model && typicalTime(provider, true) !== null && (
-                  <small className="timingNote">
-                    {t('Average preview time', 'Temps moyen des aperçus')} ·{' '}
-                    {typicalTime(provider, true)} s
-                  </small>
-                )}
-                {!connected || !quick.model ? (
-                  <>
-                    <p className="connectionNotice">
-                      {connected
-                        ? t(
-                            'Quick previews require OpenAI GPT Image, Gemini or OpenRouter. You can still render with this connection.',
-                            'Les aperçus rapides nécessitent OpenAI GPT Image, Gemini ou OpenRouter. Votre connexion permet le rendu final.',
-                          )
-                        : t(
-                            'Connect OpenAI, Gemini or OpenRouter to try your changes on this photo.',
-                            'Connectez OpenAI, Gemini ou OpenRouter pour essayer vos choix sur cette photo.',
-                          )}
-                    </p>
-                    <button className="primary" onClick={() => connect()}>
-                      <Plug />
-                      {t('Connect AI', 'Connecter une IA')}
-                    </button>
-                    {connected && (
-                      <button onClick={() => review()}>
-                        {t('Review changes', 'Vérifier les choix')}
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <button onClick={() => connect()}>
-                      <PlugZap />
-                      {providers[provider]} ·{' '}
-                      {provider === 'openai'
-                        ? t('Low · JPEG', 'Basse qualité · JPEG')
-                        : 'Flash · 512 px'}
-                      <ChevronRight />
-                    </button>
-                    <small>{quick.model}</small>
-                    <p>
-                      {t(
-                        'This sends the photos above and all selected changes to the preview model. Each preview may cost credits. You can keep it or generate a separate final render that may look different.',
-                        'Les photos ci-dessus et tous vos choix seront envoyés au modèle indiqué. Chaque aperçu peut coûter des crédits. Vous pourrez le conserver ou générer un rendu final qui pourra différer.',
-                      )}
-                    </p>
-                    {lines.length > 0 && (
-                      <small>
-                        {t(
-                          'The full photo is sent. Only the blue area will change.',
-                          'La photo entière est envoyée. Seule la zone bleue sera modifiée.',
-                        )}
-                      </small>
-                    )}
-                    {draft.refinements?.trim() && <p className="reviewDetails">{draft.refinements}</p>}
-                    <label className="autoPreview">
-                      <input
-                        type="checkbox"
-                        checked={automatic}
-                        onChange={(e) => {
-                          setAutomatic(e.target.checked)
-                          localStorage.setItem('autoPreview', e.target.checked ? 'on' : 'off')
-                        }}
-                      />
-                      {t('Auto preview for this photo', 'Aperçu auto pour cette photo')}
-                    </label>
-                    {automatic && (
-                      <small>
-                        {t(
-                          'After a short pause, each new selection sends another paid request. Stopping cannot guarantee a refund.',
-                          'Après une courte pause, chaque nouvelle sélection déclenche un autre envoi payant. L’arrêt ne garantit pas de remboursement.',
-                        )}
-                      </small>
-                    )}
-                    <button
-                      className="primary"
-                      onClick={() => {
-                        setDetails(false)
-                        open('')
-                        void quick.start(automatic)
-                      }}
-                    >
-                      <Aperture />
-                      {automatic
-                        ? t('Start auto preview', 'Démarrer les aperçus auto')
-                        : t('Generate preview', 'Générer l’aperçu')}
-                    </button>
-                  </>
-                )}
-              </>
+              <ExportPanel
+                t={t}
+                notify={notify}
+                project={
+                  quick.image ? withResult(quick.image, summary, brief(working), quick.timing) : p
+                }
+                base={quick.image ? src : base}
+                pending={!!count && !quick.image}
+                showroom={p.others?.length ? () => openViews('show') : undefined}
+              />
             )}
             {dialog === 'review' && (
               <>
                 {busy ? (
                   <RenderProgress
                     t={t}
-                    src={src}
+                    src={partial || quick.previous || src}
                     provider={providers[assistant ? 'claude' : provider]}
                     assistant={assistant}
                     cancel={() => ctrl.current?.abort()}
@@ -2100,13 +2003,7 @@ function App() {
                         )}
                       </p>
                     )}
-                    {(connected || assistant) && (
-                      <button onClick={() => connect(true)} className="wide">
-                        <PlugZap />
-                        {assistant ? 'Claude' : AI}
-                        <ChevronRight />
-                      </button>
-                    )}
+
                     {(connected || assistant) && (
                       <small>
                         {t(
@@ -2114,7 +2011,7 @@ function App() {
                           'Envoi des images ci-dessus et de la consigne à',
                         )}{' '}
                         {providers[assistant ? 'claude' : provider]} ·{' '}
-                        {models[assistant ? 'claude' : provider]}{' '}
+                        {modelName(assistant ? 'claude' : provider, list)}{' '}
                         {assistant && claudeRouter
                           ? 'via OpenRouter.'
                           : assistant || !['codex', 'openrouter'].includes(provider)
@@ -2131,9 +2028,9 @@ function App() {
                           )}
                       </small>
                     )}
-                    {rate && (
-                      <small>
-                        OpenRouter · {t('Indicative output rate', 'Tarif indicatif en sortie')} {rate}
+                    {connected && !assistant && (
+                      <small className="rateNote">
+                        {priceNote(provider, models[provider], t, rate)}
                       </small>
                     )}
                     {connected &&
@@ -2148,8 +2045,33 @@ function App() {
                           )}
                         </p>
                       )}
+                    {autoEligible && !area.failed && !area.pending && (
+                      <>
+                        <label className="autoPreview">
+                          <input
+                            type="checkbox"
+                            checked={automatic}
+                            onChange={(e) => {
+                              setAutomatic(e.target.checked)
+                              localStorage.setItem('autoPreview', e.target.checked ? 'on' : 'off')
+                            }}
+                          />
+                          {t('Auto render after each change', 'Rendu auto après chaque modification')}
+                        </label>
+                        {automatic && (
+                          <small>
+                            {t(
+                              'Each update can cost credits. Stop at any time on the photo.',
+                              'Chaque mise à jour peut coûter des crédits. Arrêtez à tout moment sur la photo.',
+                            )}
+                          </small>
+                        )}
+                      </>
+                    )}
                     <button
                       disabled={
+                        area.pending ||
+                        area.failed ||
                         loading ||
                         !prompt.trim() ||
                         !!(
@@ -2168,7 +2090,9 @@ function App() {
                         ? t('Connect AI', 'Connecter une IA')
                         : assistant
                           ? t('Refine prompt', 'Améliorer la consigne')
-                          : t('Send & generate', 'Envoyer et générer')}
+                          : autoEligible && automatic
+                            ? t('Start auto render', 'Démarrer les rendus auto')
+                            : t('Send & generate', 'Envoyer et générer')}
                     </button>
                     {assistant && (
                       <button onClick={() => assist(false)}>

@@ -46,10 +46,8 @@ export function Canvas({
   pending,
   quick,
   openQuick,
-  saveQuick,
   original,
   rendered,
-  review,
   lines,
   automaticZone,
   areaControl,
@@ -69,10 +67,8 @@ export function Canvas({
   pending: number
   quick: ReturnType<typeof useQuickPreview>
   openQuick: () => void
-  saveQuick: () => void
   original: string
   rendered: boolean
-  review: () => void
   areaControl: React.ReactNode
   findingArea: boolean
   automaticZone: boolean
@@ -83,9 +79,10 @@ export function Canvas({
   hide: () => void
 }) {
   const [showSource, setSource] = useState(false)
-  const live = !!quick.image && !showSource && !paint
+  const visibleResult = quick.image || quick.previous
+  const live = !!visibleResult && !showSource && !paint
   const previewSelected = !showSource && (live || quick.auto || quick.loading)
-  const display = live ? quick.image! : showSource && !pending && rendered && !paint ? original : src
+  const display = live ? visibleResult! : showSource && !pending && rendered && !paint ? original : src
   const reference = live ? src : base
   const [before, setBefore] = useState(false),
     [side, setSide] = useState(false),
@@ -163,7 +160,10 @@ export function Canvas({
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
   }
   useEffect(() => {
-    if (quick.loading) setBefore(false)
+    if (quick.loading) {
+      setBefore(false)
+      setSource(false)
+    }
   }, [quick.loading])
   const modeSwitch = !paint && !before
   return (
@@ -217,7 +217,7 @@ export function Canvas({
             onLoad={(e) => setDims([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
             alt={t('Vehicle preview', 'Aperçu du véhicule')}
           />
-          {quick.partial && !before && !paint && (
+          {quick.partial && !showSource && !before && !paint && (
             <img
               className="partialFrame"
               draggable={false}
@@ -388,27 +388,20 @@ export function Canvas({
           </button>
         </div>
       </div>
-      {modeSwitch && (quick.loading || quick.auto || live) && (
+      {modeSwitch && (quick.loading || quick.auto || (live && quick.previous)) && (
         <div className="previewState row" role="status">
           {quick.loading ? (
             <>
               <LoaderCircle />
               {quick.partial
-                ? t('Refining preview…', 'Affinage de l’aperçu…')
-                : t('Generating preview…', 'Création de l’aperçu…')}{' '}
+                ? t('Refining render…', 'Affinage du rendu…')
+                : t('Rendering…', 'Rendu en cours…')}{' '}
               <Elapsed />
             </>
-          ) : live ? (
-            <button
-              onClick={saveQuick}
-              title={t(
-                'Save as the base for your next edits',
-                'Enregistrer comme base des prochaines modifications',
-              )}
-            >
-              <LockKeyhole />
-              {t('Keep preview as base', 'Figer comme base')}
-            </button>
+          ) : live && quick.previous ? (
+            <span>
+              {quick.auto ? t('Updating…', 'Mise à jour…') : t('Previous render', 'Dernier rendu')}
+            </span>
           ) : null}
           {(quick.auto || quick.loading) && (
             <button onClick={quick.stop}>
@@ -518,19 +511,14 @@ export function Canvas({
                     {t('Original', 'Original')}
                   </button>
                   <button
-                    aria-pressed={previewSelected}
-                    disabled={!pending || quick.loading || findingArea}
-                    onClick={() => (quick.image || quick.auto ? setSource(false) : openQuick())}
+                    aria-pressed={previewSelected || (!pending && rendered && !showSource)}
+                    disabled={quick.loading || findingArea || (!pending && !rendered)}
+                    onClick={() =>
+                      pending && !quick.image && !quick.auto ? openQuick() : setSource(false)
+                    }
                   >
                     <i />
-                    {t('AI preview', 'Aperçu IA')}
-                  </button>
-                  <button
-                    disabled={quick.loading || findingArea || (!pending && !rendered)}
-                    aria-pressed={!pending && rendered && !showSource}
-                    onClick={() => (pending ? review() : setSource(false))}
-                  >
-                    {pending ? t('Final render', 'Rendu final') : t('AI render', 'Rendu IA')}
+                    {t('AI render', 'Rendu IA')}
                   </button>
                 </div>
               )}

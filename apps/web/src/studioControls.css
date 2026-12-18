@@ -1,0 +1,235 @@
+.top .provider.connect {
+  margin: 0;
+  height: 32px;
+  max-width: 210px;
+  padding: 0 10px;
+  gap: 7px;
+  min-width: 0;
+}
+.top .provider.connect b {
+  display: none;
+}
+.top .provider span,
+.appliedSummary span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.top .provider.connect i {
+  flex: none;
+}
+.inspector .generate .primary {
+  width: 100%;
+}
+.historyHead .versionsButton {
+  background: transparent;
+  border-color: transparent;
+  padding: 0 4px;
+  gap: 6px;
+  margin-left: -4px;
+  height: 28px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.versionsButton span {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  font-weight: 450;
+}
+.versionsButton svg {
+  color: var(--sub);
+}
+.appliedSummary {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 32px;
+  font-size: 11px;
+  padding: 0 8px;
+  gap: 7px;
+}
+.appliedSummary span {
+  margin-left: auto;
+  color: var(--sub);
+}
+.appliedSummary + .buildHead {
+  margin-top: 8px;
+}
+.versionInfo .versionChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  max-height: min(235px, 32dvh);
+  overflow-y: auto;
+  padding: 2px;
+}
+.versionChoices button {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 57px;
+  text-align: left;
+  gap: 9px;
+  padding: 6px;
+}
+.versionChoices button[aria-pressed='true'] {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+}
+.versionChoices img,
+.versionData img {
+  object-fit: cover;
+  width: 56px;
+  height: 42px;
+  border-radius: 5px;
+}
+.versionChoices span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.versionChoices small {
+  display: block;
+  font-size: 10px;
+  margin-bottom: 3px;
+}
+.versionChoices svg {
+  color: var(--accent);
+  margin-left: auto;
+}
+.versionData {
+  display: grid;
+  gap: 9px;
+  padding-block: 12px;
+  border-block: 1px solid var(--edge);
+  font-size: 12px;
+}
+.versionData div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.versionData div span {
+  color: var(--sub);
+}
+.versionData div b {
+  margin-left: auto;
+  text-align: right;
+  font-weight: 500;
+}
+.versionData i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  border: 1px solid #fff4;
+}
+.versionTools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.versionTools button {
+  min-height: 38px;
+  height: auto;
+  padding: 7px;
+  white-space: normal;
+}
+.versionInfo .deleteActive {
+  color: #ff9388;
+  min-height: 32px;
+}
+@media (max-width: 1300px) {
+  header .controls {
+    gap: 10px;
+  }
+  header .top {
+    gap: 15px;
+  }
+  header .provider.connect {
+    max-width: 156px;
+  }
+}
+@media (max-width: 1130px) {
+  header .git,
+  header .studioLabel {
+    display: none;
+  }
+}
+@media (max-width: 970px) {
+  header .top .provider.connect {
+    max-width: 100px;
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 850px) {
+  header .top .provider.connect {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+  header .top .provider.connect b {
+    display: block;
+  }
+  header .top .provider.connect :is(span, svg.lucide-plug) {
+    display: none;
+  }
+  header .top {
+    gap: 9px;
+  }
+  header .controls {
+    gap: 7px;
+  }
+  .historyHead .versionsButton {
+    font-size: 10px;
+    gap: 3px;
+  }
+}
+@media (max-width: 600px) {
+  header .top .brand span {
+    display: none;
+  }
+  .historyHead .versionsButton {
+    flex-wrap: wrap;
+    width: 61px;
+    gap: 0 4px;
+    height: 36px;
+  }
+  .historyHead .versionsButton svg {
+    width: 12px;
+  }
+  .history {
+    gap: 6px;
+  }
+  .versionInfo .versionChoices {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 390px) {
+  header .top {
+    gap: 4px;
+    padding: 0 7px;
+  }
+  header .top .controls,
+  header .top .bar {
+    gap: 4px;
+  }
+  header .top .provider.connect {
+    padding-inline: 6px;
+  }
+  header .top .provider.connect svg {
+    display: none;
+  }
+}
+.versionTools button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+@media (min-width: 355px) and (max-width: 600px) {
+  header .top .controls {
+    gap: 9px;
+  }
+  header .top .lang {
+    height: 32px;
+    min-width: 18px;
+  }
+}

@@ -44,6 +44,7 @@ test('Generate, save, reopen, compare and export', async ({ page }) => {
   await connect(page)
   await page.getByTitle('Emerald Green', { exact: true }).click()
   await page.locator('.generate .primary').click()
+  await page.locator('.autoPreview input').uncheck()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
   await expect(page.locator('.generate .primary')).toBeDisabled()
@@ -51,6 +52,10 @@ test('Generate, save, reopen, compare and export', async ({ page }) => {
   await expect(page.locator('.car').first()).toBeVisible()
   await page.reload()
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
+  await page.locator('.appliedSummary').click()
+  await expect(page.locator('.versionData')).toContainText('Emerald Green')
+  await expect(page.locator('.versionTools')).toContainText('Rebuild from original')
+  await page.keyboard.press('Escape')
   await page.getByText('Compare', { exact: true }).click()
   await expect(page.locator('.slider')).toBeVisible()
   await page.getByText('Side by side').click()
@@ -127,6 +132,7 @@ test('Mobile build combines independent settings in one confirmed render', async
   await expect(page.locator('.reviewList .row')).toHaveCount(3)
   await expect(page.locator('textarea, svg[class*="sparkle"]')).toHaveCount(0)
   expect(requests).toHaveLength(0)
+  await page.locator('.autoPreview input').uncheck()
   await page.getByText('Send & generate').evaluate((el) => {
     ;(el as HTMLElement).click()
     ;(el as HTMLElement).click()
@@ -170,6 +176,7 @@ test('Part locations survive reload, errors without automatic retries', async ({
     else await route.abort()
   })
   await page.locator('.generate .primary').click()
+  await page.locator('.autoPreview input').uncheck()
   const send = page.getByText('Send & generate')
   await send.click()
   await expect(page.getByText('Rate limit reached')).toBeVisible()
@@ -194,6 +201,7 @@ test('Cancel a render and preserve the selection without retrying', async ({ pag
   await connect(page)
   await page.getByTitle('GT Silver').click()
   await page.locator('.generate .primary').click()
+  await page.locator('.autoPreview input').uncheck()
   await page.getByText('Send & generate').click()
   await expect.poll(() => calls).toBe(1)
   await page.getByText('Cancel', { exact: true }).click()
@@ -267,7 +275,7 @@ test('Browsing paint finishes leaves the selected finish unchanged', async ({ pa
   await expect(active).toHaveText('Pearl')
 })
 
-test('Quick preview requires consent, reuses results and preserves the final source', async ({
+test('Full-quality render requires consent, reuses results and saves without another request', async ({
   page,
 }) => {
   const requests: { prompt: string; quick?: boolean; images: string[] }[] = []
@@ -276,33 +284,35 @@ test('Quick preview requires consent, reuses results and preserves the final sou
     return route.fulfill({ json: { image: '/wheels.webp' } })
   })
   await page.getByTitle('Emerald Green', { exact: true }).click()
-  const preview = page.locator('.modes').getByText('AI preview')
+  const preview = page.locator('.modes').getByText('AI render')
   await preview.click()
   await expect(page.locator('.connectionNotice')).toBeVisible()
   await connect(page, true)
   await expect(page.getByRole('checkbox')).toBeChecked()
-  await page.getByRole('checkbox').uncheck()
   expect(requests).toHaveLength(0)
-  await page.getByText('Generate preview', { exact: true }).click()
-  await expect(page.getByText('Keep preview')).toBeVisible()
-  expect(requests[0].quick).toBe(true)
+  await page.getByText('Start auto render', { exact: true }).click()
+  await expect(page.getByText('Save version', { exact: true })).toBeVisible()
+  expect(requests[0].quick).toBeUndefined()
+  expect(requests[0]).toMatchObject({ progress: true, model: 'gpt-image-2.6-sunburst' })
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', /^data:image\/(png|jpeg)/)
   await page.locator('.modes').getByText('Original').click()
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/gt3.webp')
   await preview.click()
   await page.getByTitle('Guards Red', { exact: true }).click()
-  await expect(page.getByText('Keep preview')).toHaveCount(0)
+  await expect(page.getByText('Save version', { exact: true })).toHaveCount(0)
   await page.getByTitle('Emerald Green', { exact: true }).click()
-  await expect(page.getByText('Keep preview')).toBeVisible()
-  await page.locator('.modes').getByText('Final render').click()
-  await expect(page.locator('.reviewPics img')).toHaveAttribute('src', '/gt3.webp')
-  expect(requests).toHaveLength(1)
-  await page.getByText('Send & generate').click()
+  await expect(page.getByText('Save version', { exact: true })).toBeVisible()
+  await page.locator('.bar .export').click()
+  const photo = page.locator('.exportPhoto img')
+  await expect(photo).toBeVisible()
+  const firstUrl = await photo.getAttribute('src')
+  await page.getByRole('switch').click()
+  await expect(photo).not.toHaveAttribute('src', firstUrl!)
+  await expect(photo).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByText('Save version', { exact: true }).click()
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
-  expect(requests).toHaveLength(2)
-  expect(requests[1].quick).toBeUndefined()
-  expect(requests[1].prompt).toEqual(requests[0].prompt)
-  expect(requests[1].images[0].length).toBeGreaterThan(requests[0].images[0].length)
+  expect(requests).toHaveLength(1)
 })
 test('Auto preview groups changes, ignores stale results and stops on keep', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -318,9 +328,9 @@ test('Auto preview groups changes, ignores stale results and stops on keep', asy
   })
   await connect(page)
   await page.getByTitle('Guards Red', { exact: true }).click()
-  await page.locator('.modes').getByText('AI preview').click()
+  await page.locator('.modes').getByText('AI render').click()
   await expect(page.getByRole('checkbox')).toBeChecked()
-  await page.getByText('Start auto preview').click()
+  await page.getByText('Start auto render').click()
   await expect.poll(() => requests.length).toBe(1)
   await expect(page.locator('.generate .primary')).toBeDisabled()
   await page.getByTitle('Emerald Green', { exact: true }).click()
@@ -328,13 +338,13 @@ test('Auto preview groups changes, ignores stale results and stops on keep', asy
   await page.getByLabel('Optional details').fill('Black roof')
   release()
   await page.waitForTimeout(1450)
-  await expect(page.getByText('Keep preview')).toHaveCount(0)
+  await expect(page.getByText('Save version', { exact: true })).toHaveCount(0)
   expect(requests).toHaveLength(1)
   await page.locator('.refinements').getByText('Done').click()
   await page.locator('.finishes button').nth(1).click()
   await page.locator('.finishes button').nth(2).click()
-  await page.getByText('Keep preview').click()
-  await expect(page.locator('.strip .chosen')).toContainText('Preview')
+  await page.getByText('Save version', { exact: true }).click()
+  await expect(page.locator('.strip .chosen')).toContainText('Emerald Green')
   expect(requests).toHaveLength(2)
   expect(requests[1]).toContain('Black roof')
   expect(requests[1]).toContain('Matte')
@@ -350,7 +360,7 @@ test('Preview preference and navigation do not trigger duplicate renders', async
   })
   await connect(page)
   await page.getByTitle('Guards Red', { exact: true }).click()
-  const preview = page.locator('.modes').getByText('AI preview')
+  const preview = page.locator('.modes').getByText('AI render')
   await preview.click()
   const box = page.getByRole('checkbox')
   await expect(box).toBeChecked()
@@ -362,8 +372,8 @@ test('Preview preference and navigation do not trigger duplicate renders', async
   await expect(box).not.toBeChecked()
   expect(calls).toBe(0)
   await box.check()
-  await page.getByText('Start auto preview').click()
-  const keep = page.getByText('Keep preview')
+  await page.getByText('Start auto render').click()
+  const keep = page.getByText('Save version', { exact: true })
   await expect(keep).toBeVisible()
   for (const opener of [
     '.openStyles',
@@ -377,8 +387,10 @@ test('Preview preference and navigation do not trigger duplicate renders', async
     await expect(page.locator('.previewState')).toContainText('Auto on')
     await expect(preview).toHaveAttribute('aria-pressed', 'true')
   }
+  const held = await page.locator('.picture img').first().getAttribute('src')
   await page.locator('aside button').nth(3).click()
   await page.getByText('Rear wing', { exact: true }).click()
+  await expect(page.locator('.picture img').first()).toHaveAttribute('src', held!)
   await expect(preview).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => calls).toBe(2)
   await expect(keep).toBeVisible()
@@ -396,10 +408,10 @@ test('Auto preview stops on provider error without retries', async ({ page }) =>
   })
   await connect(page)
   await page.getByTitle('Guards Red', { exact: true }).click()
-  await page.locator('.modes').getByText('AI preview').click()
+  await page.locator('.modes').getByText('AI render').click()
   await page.getByRole('checkbox').check()
-  await page.getByText('Start auto preview').click()
-  await expect(page.getByText(/Preview failed/)).toBeVisible()
+  await page.getByText('Start auto render').click()
+  await expect(page.getByText(/Render failed/)).toBeVisible()
   await page.getByTitle('Emerald Green', { exact: true }).click()
   await page.waitForTimeout(1500)
   expect(calls).toBe(1)
@@ -439,9 +451,9 @@ test('Cancel an auto preview and ignore late results', async ({ page }) => {
   })
   await connect(page)
   await page.getByTitle('Guards Red', { exact: true }).click()
-  await page.locator('.modes').getByText('AI preview').click()
+  await page.locator('.modes').getByText('AI render').click()
   await page.getByRole('checkbox').check()
-  await page.getByText('Start auto preview').click()
+  await page.getByText('Start auto render').click()
   await expect.poll(() => calls).toBe(1)
   await page.locator('.previewState').getByText('Cancel').click()
   release()
@@ -474,7 +486,7 @@ test('Model picker stays usable offline and sends the selected model', async ({ 
   await pick(picker, 'claude-haiku-5-5')
   await providers.getByText('Google Gemini').click()
   await pick(picker, 'gemini-3-pro-image')
-  await expect(page.locator('#modelNote')).toContainText('Previews use')
+  await expect(page.locator('#modelNote')).toContainText('$0.134')
   await providers.getByText('OpenAI').click()
   await pick(picker, 'gpt-image-2.6-flare')
   await page.locator('input[type=password]').fill('test-only')
@@ -485,6 +497,7 @@ test('Model picker stays usable offline and sends the selected model', async ({ 
   await page.getByText('Use this connection').click()
   await page.getByTitle('Emerald Green', { exact: true }).click()
   await page.locator('.generate .primary').click()
+  await page.locator('.autoPreview input').uncheck()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
   expect(calls).toEqual(['gpt-image-2.6-flare'])
@@ -507,7 +520,8 @@ test('OpenRouter model survives the authorization redirect', async ({ page }) =>
       json: {
         data: [
           { ...model, id: 'google/gemini-nano-banana-3', name: 'Nano Banana 3' },
-          { ...model, id: 'demo/editor', name: 'Test editor' },
+          { ...model, id: 'openai/gpt-image-2.6-flare', name: 'Test editor' },
+          { ...model, id: 'recraft/remove-background', name: 'Background only' },
           { ...model, id: 'demo/reference', name: 'Not an editor', input_image_role: 'reference' },
         ],
       },
@@ -518,11 +532,11 @@ test('OpenRouter model survives the authorization redirect', async ({ page }) =>
   await picker.click()
   await expect(page.getByRole('option')).toHaveCount(2)
   await page.keyboard.press('Escape')
-  await pick(picker, 'demo/editor')
+  await pick(picker, 'openai/gpt-image-2.6-flare')
   await page.getByText('Continue with OpenRouter').click()
-  await expect(page.locator('.connect')).toContainText('Test editor', { timeout: 10000 })
+  await expect(page.locator('.connect')).toContainText('GPT Image 2.6 Flare', { timeout: 10000 })
   await page.locator('.connect').click()
-  await expect(picker).toHaveAttribute('data-value', 'demo/editor')
+  await expect(picker).toHaveAttribute('data-value', 'openai/gpt-image-2.6-flare')
 })
 test('A saved API connection survives reload and can be forgotten', async ({ page }) => {
   await connect(page)
@@ -612,6 +626,7 @@ test('Body kit edits preserve original pixels outside the locked rectangle', asy
   await page.getByTitle('OK', { exact: true }).click()
   await page.getByText('Widebody', { exact: true }).click()
   await page.locator('.generate .primary').click()
+  await page.locator('.autoPreview input').uncheck()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Widebody')
   const [outside, inside] = await sample()
@@ -738,6 +753,8 @@ test('Automatic kit protection follows the selected part, requires no tracing an
   const flip = page.getByText('Flip side', { exact: true })
   await controls.click()
   await flip.click()
+  await expect(page.locator('.areaMenu')).toHaveCount(0)
+  await expect(controls).toBeFocused()
   await expect
     .poll(() =>
       thumb.evaluate(
@@ -748,6 +765,8 @@ test('Automatic kit protection follows the selected part, requires no tracing an
     .toBeTruthy()
   await controls.click()
   await flip.click()
+  await expect(page.locator('.areaMenu')).toHaveCount(0)
+  await expect(controls).toBeFocused()
   await page.getByText('Side skirts', { exact: true }).click()
   await expect
     .poll(() =>
@@ -765,10 +784,102 @@ test('Automatic kit protection follows the selected part, requires no tracing an
   await page.locator('.generate .primary').click()
   await expect(page.locator('.review .checkArea canvas')).toBeVisible()
   expect(calls).toBe(0)
+  await page.locator('.autoPreview input').uncheck()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Side skirts')
   expect(calls).toBe(1)
   const [kept, changed] = await sample()
   expect(kept).toEqual(roof)
   expect(changed).not.toEqual(lower)
+})
+test('Versions are discoverable and switchable without a context menu', async ({ page }) => {
+  for (const width of [1366, 375]) {
+    await page.setViewportSize({ width, height: 820 })
+    const button = page.locator('.versionsButton')
+    await expect(button).toContainText('3/3')
+    await button.click()
+    const choices = page.locator('.versionChoices button')
+    await expect(choices).toHaveCount(3)
+    await expect(choices.last()).toHaveAttribute('aria-pressed', 'true')
+    await choices.first().click()
+    await expect(button).toContainText('1/3')
+    await expect(page.locator('.strip .chosen')).toHaveText('Original')
+    await button.click()
+    await expect(page.locator('.deleteActive')).toHaveCount(0)
+    await choices.last().click()
+    await expect(page.locator('.strip .chosen')).toHaveText('Lava Orange')
+  }
+})
+test('Failed scene detection can retry without manual tracing or a paid request', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium')
+  let calls = 0
+  await page.route('**/api/edit', (route) => {
+    calls++
+    return route.abort()
+  })
+  const url = '**/assets/car.worker-*.js'
+  await page.route(url, (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: "self.onmessage=()=>postMessage('unavailable')",
+    }),
+  )
+  await page.locator('.versionsButton').click()
+  await page.getByText('Change background', { exact: true }).click()
+  await expect(page.locator('.sceneStatus')).toContainText('Detector unavailable')
+  await expect(page.getByText('Adjust', { exact: true })).toHaveCount(0)
+  await expect(page.locator('.sceneFlow .primary')).toBeDisabled()
+  await page.unroute(url)
+  await page.locator('.sceneStatus button').click()
+  await expect(page.locator('.sceneStatus')).toContainText('Auto protection', { timeout: 25000 })
+  await expect(page.locator('.sceneFlow .primary')).toBeEnabled()
+  expect(calls).toBe(0)
+})
+test('Masked final render compensates a known translation before compositing', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium')
+  const { shifted, anchor } = await page
+    .locator('.picture img')
+    .first()
+    .evaluate(async (el: HTMLImageElement) => {
+      await el.decode()
+      const c = document.createElement('canvas')
+      c.width = el.naturalWidth
+      c.height = el.naturalHeight
+      const g = c.getContext('2d')!
+      g.drawImage(el, 3, -2)
+      const anchor = Array.from(g.getImageData(703, 498, 40, 40).data)
+      g.fillStyle = '#ff0000'
+      g.fillRect(803, 498, 20, 20)
+      return { shifted: c.toDataURL(), anchor }
+    })
+  await page.route('**/api/edit', (route) => route.fulfill({ json: { image: shifted } }))
+  await connect(page)
+  await page.getByTitle('Emerald Green', { exact: true }).click()
+  await page.locator('.generate .primary').click()
+  await page.locator('.autoPreview input').uncheck()
+  await page.getByText('Send & generate').click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
+  const result = await page
+    .locator('.picture img')
+    .first()
+    .evaluate(async (el: HTMLImageElement) => {
+      await el.decode()
+      const c = document.createElement('canvas')
+      c.width = el.naturalWidth
+      c.height = el.naturalHeight
+      const g = c.getContext('2d')!
+      g.drawImage(el, 0, 0)
+      return {
+        anchor: Array.from(g.getImageData(700, 500, 40, 40).data),
+        edit: Array.from(g.getImageData(800, 500, 1, 1).data),
+      }
+    })
+  expect(result.edit).toEqual([255, 0, 0, 255])
+  expect(result.anchor).toEqual(anchor)
 })

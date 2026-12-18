@@ -33,27 +33,27 @@ Open **Styles** and pick OEM+, Track Edition, Stance, JDM, Blackout, Rally, Luxu
 1. Choose a photo from your library or camera, drop a photo into the studio, paste with Ctrl/⌘ + V, or use the demo. Check the framing and orientation before importing. The three demo versions are existing photos.
 2. Select a paint color and finish, then choose wheels and a suspension setup. **Your build** updates immediately. Each category keeps its own settings. Use **Add details** to refine selected changes, for example “keep the mirror caps black”.
 3. In **Parts**, add up to three reference photos and pick their locations. Click a build row to edit it or the × to remove it.
-4. For a lighter test, choose **AI preview**. Review the model and photos before sending. **Keep preview as base** saves that image as a version without a second request.
-5. For full quality, choose **Review changes**. Check the images, automatically generated instructions and destination. Connect an image provider and confirm with **Send & generate** for one combined render. You can also use **Manual transfer to ChatGPT**. The full render starts from the working photo and may differ from the preview.
+4. Choose the image model in the header. It applies to studio edits, variants, backgrounds and other views. Open **Review changes**, check the images and cost information, then confirm. Clear **Auto render** for a single saved result. You can also use **Manual transfer to ChatGPT**.
+5. In automatic mode, choose **Save version** when satisfied. Saving does not generate another image. **Versions** shows the current position and total, including the original. Select a thumbnail to switch, or open **Versions** to see saved settings, change the background, rebuild, download or delete.
 6. The garage saves versions and pending selections, including reference photos, in this browser. Download a PNG, JPEG, WebP or split image. Save named drafts before backing up with **Export → Save project file**. Reopen it with **Upload photo**.
 
-**Auto preview** is preselected. Uncheck it for a single preview. The studio remembers your preference on this device. No preview is sent before you confirm. Once started, each pause of 1.2 seconds after an edit can trigger another paid request. Switching tools or opening a dialog keeps your preview. Background tabs pause new sends. Each new photo, reference, manual mask or connection needs confirmation. Stop on the canvas or keep the preview as a version to end automatic updates. Cancellation may still incur charges.
+**Auto render** is preselected. Uncheck it for a single render. The studio remembers your preference on this device. Confirm the first request before anything is sent. Each pause of 1.2 seconds after an edit can trigger another paid render. Switching tools or opening a dialog keeps your result. Background tabs pause new sends. A new source, reference, manual mask or connection requires confirmation. Stop on the canvas or save a version to end automatic updates. Sent requests can still be billed.
 
-Previews use the connected GPT Image model at low quality with OpenAI or Gemini 3.1 Flash Image at 512 resolution with Google or OpenRouter. The final model selection stays unchanged. Codex and custom endpoints use the normal review flow.
+The last completed render stays visible while the next runs. **Export** uses the current completed render for images, build sheets and project files. Use the split switch to check the actual before/after image before downloading.
 
-OpenAI previews request up to two partial frames with [streamed image edits](https://developers.openai.com/api/reference/resources/images/methods/edit). The timer measures elapsed time. Providers that only return a final image show the scan animation until the image arrives.
+Interactive OpenAI renders request up to two partial frames with [streamed image edits](https://developers.openai.com/api/reference/resources/images/methods/edit). The timer measures elapsed time. Providers that only return a final image show the scan animation until the image arrives.
 
 ### Keep the car or the finish
 
-- To place the car in a different setting, choose **Background** during import or **Versions → … → Change background**. The browser finds cars locally with [DeepLab v3 Pascal VOC](https://www.kaggle.com/models/tensorflow/deeplab/TfJs/pascal-1-quantized). Green marks the area automatically protected. **Adjust** opens optional corrections. If detection is ambiguous, choose a clearer photo or refine the outline before generating. One confirmed edit sends the full photo. The studio restores the protected region over the result and saves a separate version. Incorrect cutouts can leave seams or missing details.
-- To try a body kit over a wrap, first save the wrap as a full render or freeze its preview with **Keep preview as base**. Other pending edits are regenerated together. **Auto protection** finds the car in a local browser worker, then estimates and combines the regions needed for your edits. No extra generation request is made. Blue briefly highlights the editable area and appears again before confirmation. No tracing is needed. Under **Adjust** or the photo lock, use **Flip side** if the orientation is wrong, **Edit area** for optional corrections, or **Full image** to turn protection off. Manual edits take precedence. Blue marks the only editable area. Detection can be imprecise. An unsuccessful cutout triggers a warning that the entire photo is editable. The studio takes all pixels outside the selection from the working photo, including for masked previews. A text request alone cannot guarantee preservation.
+- To place the car in a different setting, choose **Background** during import or **Versions → Change background**. The browser finds cars locally with [DeepLab v3 Pascal VOC](https://www.kaggle.com/models/tensorflow/deeplab/TfJs/pascal-1-quantized). Green marks the area automatically protected. **Adjust** opens optional corrections. If detection is ambiguous, retry locally or choose a clearer photo before generating. One confirmed edit sends the full photo. The studio restores the protected region over the result and saves a separate version. Incorrect cutouts can leave seams or missing details.
+- To try a body kit over a wrap, save the wrap as a version first. Other pending edits are regenerated together. **Auto protection** finds the car in a local browser worker, then estimates and combines the regions needed for your edits. No extra generation request is made. Blue briefly highlights the editable area and appears again before confirmation. No tracing is needed. Under **Adjust** or the photo lock, use **Flip side** if the orientation is wrong, **Edit area** for optional corrections, or **Full image** to turn protection off. Manual edits take precedence. Blue marks the only editable area. Detection can be imprecise. If detection fails, generation pauses. Retry locally or explicitly choose **Full image** for an unrestricted edit. Changing the background requires a valid outline. The studio takes all pixels outside the selection from the working photo, including during intermediate frames. A text request alone cannot guarantee preservation.
 - Right-click a version or select it and open **…** to download it, change the background or delete it after confirmation. The original is protected. Deleting a version leaves other renders intact.
 
 Preview size and stance are visual approximations. Check physical fitment independently. Models may change details or miss part geometry. The model still receives the full working photo.
 
 ## Parts & budget
 
-Open the bag beside **Versions**, or choose **Browse catalog** in Wheels, Wrap, Body kit or Parts. Browse the independent pilot catalog, filter by diameter and finish, and save favorites. Choose **Try on my car** to stage a part for the next preview or render. This step does not contact an AI.
+Open the bag beside **Versions**, or choose **Browse catalog** in Wheels, Wrap, Body kit or Parts. Browse the independent pilot catalog, filter by diameter and finish, and save favorites. Choose **Try on my car** to stage a part for the next render. This step does not contact an AI.
 
 - **Catalog → Online stores** searches the public WooCommerce Store API of five independent stores for wheels, wraps and bodywork. Pick a store and search by product name. Available photos, SKUs and prices come from that store. This search needs no AI key and sends no car photo. Verify compatibility and usage rights with the seller.
 - **Import** reads supported OZ Racing and Maxton Design product pages. For other stores, keep the HTTPS link and add a reference photo or product details. Check variants and prices before saving.
@@ -63,7 +63,7 @@ Open the bag beside **Versions**, or choose **Browse catalog** in Wheels, Wrap, 
 
 ## Bring your own AI
 
-Open **Connect AI**, choose a provider and select a model. The hint tells you which model handles previews. OpenRouter loads a live catalog with a built-in fallback. Your selection survives the authorization redirect. Other providers use curated lists, and access depends on your account.
+Open **Connect AI**, choose a provider and select a model. The same model handles automatic and one-off renders. OpenRouter checks a curated shortlist against its live catalog, with a built-in offline fallback. Your selection survives the authorization redirect. Other providers use curated lists, and access depends on your account.
 
 | Connection | How it works |
 | --- | --- |
@@ -75,6 +75,12 @@ Open **Connect AI**, choose a provider and select a model. The hint tells you wh
 | Custom | Self-hosters can set a fixed OpenAI-compatible image edit endpoint. |
 
 Connections and models are saved automatically in this browser profile. API keys are encrypted with AES-GCM in a separate IndexedDB database with non-extractable Web Crypto keys. Anyone using this profile or running scripts on this origin can use the stored connection. Choose **Forget** to remove a saved connection and close other open tabs on a shared device. Clear site data only after backing up projects. The relay processes keys, prompts and photos in memory without saving them. Only use a server you trust. External providers have their own retention policies.
+
+### Choosing an image editor
+
+- [OpenAI Image API](https://developers.openai.com/api/docs/guides/image-generation) offers GPT Image 2.6 Sunburst for detail or Flare for fast edits. Token costs vary. Partial frames can add to the total.
+- [Google image editing](https://ai.google.dev/gemini-api/docs/image-generation) offers Nano Banana 3 and Gemini 3 Pro Image. [Standard output prices](https://ai.google.dev/gemini-api/docs/pricing) are examples for 1K images, excluding input costs.
+- The [shortlist](apps/web/src/editors.ts) is based on documented editing capabilities. It is not a benchmark. Pricing hints were checked in December 2026. Verify current rates with the provider. If your saved model is no longer offered, choose another in **Connect AI** before generating. Your key stays saved.
 
 ## ChatGPT
 

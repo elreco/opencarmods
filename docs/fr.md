@@ -28,7 +28,7 @@ Dans **Styles**, un clic applique une des neuf préparations au brouillon. Tous 
 
 Sur mobile, choisissez la caméra arrière ou la galerie. Sur ordinateur, glissez la photo dans le studio, collez-la avec Ctrl/⌘ + V ou ouvrez le sélecteur. Vérifiez l’orientation et le nom du projet.
 
-Gardez le décor d’origine ou choisissez le garage, le studio, la ville ou la montagne. Le studio repère la voiture dans le navigateur. **Le vert conserve les pixels de la voiture.** Le détourage est automatique. **Ajuster** permet de le corriger. Si la détection échoue, choisissez une photo plus rapprochée ou corrigez le contour. Après confirmation, le studio envoie la photo entière au modèle, replace la partie protégée sur le résultat et garde l’original dans les versions. Un contour imprécis peut laisser un raccord visible.
+Gardez le décor d’origine ou choisissez le garage, le studio, la ville ou la montagne. Le studio repère la voiture dans le navigateur. **Le vert conserve les pixels de la voiture.** Le détourage est automatique. **Ajuster** permet de le corriger. Si la détection échoue, réessayez gratuitement sur votre appareil. Le changement de décor exige un contour valide. Après confirmation, le studio envoie la photo entière au modèle, replace la partie protégée sur le résultat et garde l’original dans les versions. Un contour imprécis peut laisser un raccord visible.
 
 Pour changer le décor plus tard, sélectionnez une version et ouvrez **⋯ → Changer le décor**. Le même menu permet de télécharger le PNG et de supprimer une version après confirmation. Sur ordinateur, le clic droit ouvre aussi le menu. L’original est protégé.
 
@@ -36,7 +36,7 @@ Pour changer le décor plus tard, sélectionnez une version et ouvrez **⋯ → 
 
 Importez une photo ou utilisez la Porsche de démonstration. Les trois versions de la démo sont déjà disponibles. Choisissez une peinture, des jantes et une hauteur de caisse. Chaque choix apparaît immédiatement dans **Modifications**. Cliquez sur une ligne pour l’ajuster ou sur la croix pour la retirer. Utilisez **Ajouter des précisions** pour affiner les choix, par exemple « Garder le toit noir ».
 
-Dans **Pièces**, ajoutez jusqu’à trois photos de référence et sélectionnez les emplacements. Le garage garde vos réglages et références dans ce navigateur. Les fichiers de projet exportés contiennent les versions enregistrées et leurs consignes, sans les sélections en attente ni les photos de référence.
+Dans **Pièces**, ajoutez jusqu’à trois photos de référence et sélectionnez les emplacements. Le garage garde vos réglages et références dans ce navigateur. Les fichiers de projet exportés contiennent les versions enregistrées et leurs consignes, avec les références enregistrées dans les configurations, sans les sélections en attente.
 
 ## Pièces et budget
 
@@ -48,31 +48,33 @@ Ouvrez le sac à côté de **Versions** ou choisissez **Catalogue** dans les out
 - **Essayer sur ma voiture** ajoute le produit au brouillon sans lancer de génération. Le contrôle générique correspondant peut remplacer cette sélection.
 - **Liste d’achat** permet de reprendre les pièces du brouillon ou du rendu courant. Renseignez les prix et les quantités, puis exportez le CSV. Chaque devise a son propre total, hors pose, livraison et prix manquants.
 
+## Retrouver une version
+
+Le bouton **Versions 2/3** indique que la deuxième image est active sur les trois disponibles pour cet angle. L’original compte comme première image. Touchez une vignette pour changer de base. Ouvrez **Versions** pour retrouver les choix enregistrés, changer le décor, télécharger la fiche ou supprimer une version. **Sur cette version** donne directement accès au récapitulatif après un rendu.
+
 ## Essayer un réglage
 
-Pour essayer un kit sur un covering, enregistrez le covering comme rendu ou utilisez **Figer comme base** avant de choisir la pièce. Les choix en attente sont régénérés ensemble.
+Pour essayer un kit sur un covering, enregistrez le covering comme version avant de choisir la pièce. Les choix en attente sont régénérés ensemble.
 
 **Protection auto** s’active dès le premier choix. Peinture, covering, jantes, carrosserie, hauteur, éclairage, détails et pièces importées peuvent se combiner. Le navigateur repère la silhouette puis estime les zones nécessaires aux changements demandés. Il réutilise le résultat pour la photo en cours. Aucun envoi de photo ni crédit IA pour cette étape.
 
 **Seule la zone bleue est modifiable.** Elle apparaît brièvement sur la photo, puis dans le récapitulatif. Vous pouvez confirmer directement. Pour corriger une estimation, ouvrez **Ajuster** ou le cadenas sur la photo. **Inverser** change de côté pour les pièces concernées, **Zone à modifier** permet de retoucher la sélection et **Image entière** désactive la protection. Hors du bleu, le studio reprend les pixels de la version de départ. Le modèle reçoit la photo complète.
 
-La zone bleue est une estimation. Une peinture ou une modification de hauteur nécessite une zone plus large qu’une lame avant. Une sélection manuelle reste prioritaire. Si le repérage échoue, un avertissement précise que toute la photo peut changer.
+La zone bleue est une estimation. Une peinture ou une modification de hauteur nécessite une zone plus large qu’une lame avant. Une sélection manuelle reste prioritaire. Si le repérage échoue, le rendu reste en attente. Relancez la détection ou choisissez explicitement **Image entière** pour désactiver la protection.
 
-Le balayage et le chronomètre indiquent que la génération est en cours. Les aperçus OpenAI peuvent afficher jusqu’à deux images intermédiaires pendant le même appel.
+Cliquez sur **Rendu IA** sous la photo. Vérifiez le modèle et les photos. Le mode **Rendu auto** est coché par défaut et votre choix est mémorisé. Le premier envoi nécessite votre confirmation. Chaque pause de 1,2 seconde après une modification peut ensuite déclencher une nouvelle requête payante. Les envois sont suspendus si l’onglet est masqué. Une autre photo, référence, zone manuelle ou connexion demande confirmation.
 
-Cliquez sur **Aperçu IA** sous la photo. Vérifiez le modèle et les photos avant l’envoi. Avec OpenAI, le studio demande une image JPEG de qualité réduite à GPT Image. Avec Gemini ou OpenRouter, il demande un aperçu de 512 px à Gemini 3.1 Flash Image. Codex et les API personnalisées conservent le parcours de rendu classique.
+Le studio conserve le dernier résultat visible pendant la génération suivante. OpenAI peut fournir jusqu’à deux images intermédiaires dans la même requête. Le chronomètre affiche le temps écoulé. **Enregistrer la version** conserve le résultat sans nouvel envoi. Le panneau d’export permet de vérifier le montage avant/après avant le téléchargement.
 
-**Aperçu auto** est coché par défaut. Décochez-le pour un seul aperçu. Votre choix est mémorisé sur cet appareil. Le premier envoi nécessite votre confirmation. Ensuite, une pause de 1,2 seconde après une modification peut déclencher une nouvelle requête payante. Ouvrir un panneau ou changer de catégorie conserve l’aperçu. Les envois sont suspendus si l’onglet est masqué. Une autre photo, référence, zone manuelle ou connexion demande confirmation. Arrêtez le mode auto sur la photo ou figez le rendu. Un envoi en cours peut rester facturé.
-
-Choisissez **Figer comme base** pour l’enregistrer comme version sans nouvel envoi. Pour un rendu en qualité normale, utilisez **Rendu final**. Le modèle sélectionné repart de la photo de travail et le résultat peut varier.
+Le modèle choisi est le même en mode auto et pour un rendu unique. Chez OpenAI, Sunburst privilégie les détails et Flare la rapidité. Avec Gemini, le prix indicatif correspond à une sortie 1K hors entrées. Les prix peuvent changer. Si un ancien modèle a quitté la sélection, choisissez son remplaçant dans **Connexions IA**. Votre clé reste enregistrée.
 
 ## Générer un rendu groupé
 
-Ouvrez **Vérifier les choix**. Le studio construit automatiquement les instructions à partir de vos sélections. Vérifiez les images, les instructions et le fournisseur, puis confirmez avec **Envoyer et générer**. Le studio envoie une seule demande de rendu pour l’ensemble des modifications. L’analyse facultative avec Claude demande une confirmation distincte.
+Ouvrez **Vérifier les choix**. Le studio construit automatiquement les instructions à partir de vos sélections. Vérifiez les images, les instructions et le fournisseur, puis décochez le mode auto et confirmez avec **Envoyer et générer**. Le studio envoie une seule demande de rendu pour l’ensemble des modifications. L’analyse facultative avec Claude demande une confirmation distincte.
 
 Vous pouvez aussi utiliser le **Transfert manuel vers ChatGPT**. Vérifiez séparément les dimensions et la compatibilité des pièces sur le véhicule réel.
 
-Dans **Connecter une IA**, choisissez le fournisseur puis le modèle dans la liste. Une indication précise quel modèle traite les aperçus. Les modèles accessibles dépendent de votre compte.
+Dans la barre du haut, choisissez le fournisseur et le modèle d’image pour les rendus, les variantes, les décors et les autres angles. Sur mobile, touchez **IA**. Les modèles accessibles dépendent de votre compte.
 
 - **OpenRouter** charge son catalogue en direct et propose une liste de secours si le chargement échoue. La connexion par redirection conserve votre choix. Vous pouvez aussi utiliser une clé personnelle.
 - **OpenAI et Gemini** utilisent une clé API personnelle. Le relais du site transmet la clé et les images sans les conserver.

@@ -3,7 +3,7 @@ import { Check, LoaderCircle, ArrowRight } from 'lucide-react'
 import type { Translate } from './options'
 import { brief, references, selections } from './options'
 import { batchAreas } from './Protection'
-import { generate, keys, models, providers, typicalTime, type Provider, type Choice } from './ai'
+import { hasKey, generate, models, providers, typicalTime, type Provider, type Choice } from './ai'
 import { composite, hasSelection } from './images'
 import { type Project, type Version } from './storage'
 import { builtins, fromStyle, recommend } from './styles'
@@ -68,7 +68,7 @@ export function Explore({
   const empty = useDraft && draft.lines.length > 0 && !hasSelection(draft.lines)
   const full = p.versions.length + n > 100
   async function run() {
-    if (!keys[provider]) return connect()
+    if (!hasKey(provider)) return connect()
     if (active.current || busy || n < 3 || n > 4 || full || empty || unsupported || jobs.length) return
     const ctrl = new AbortController()
     active.current = ctrl
@@ -273,7 +273,7 @@ export function Explore({
           {empty && <p role="alert">{t('Empty selection', 'Sélection vide')}</p>}
           <div className="labFooter">
             <small>
-              {keys[provider] ? providers[provider] + ' · ' + models[provider] + ' · ' : ''}
+              {hasKey(provider) ? providers[provider] + ' · ' + models[provider] + ' · ' : ''}
               {n}{' '}
               {t(
                 'separate generations. Each can cost credits.',
@@ -289,7 +289,7 @@ export function Explore({
               className="primary"
               onClick={run}
             >
-              {keys[provider]
+              {hasKey(provider)
                 ? t('Generate ', 'Générer ') + n + t(' variants', ' variantes')
                 : t('Connect AI', 'Connecter une IA')}
               <ArrowRight />

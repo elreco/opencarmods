@@ -32,7 +32,7 @@ export function RenderProgress({
         <b role="status">
           {assistant
             ? t('Analyzing photo…', 'Analyse de la photo…')
-            : t('Generating preview…', 'Génération du rendu…')}
+            : t('Rendering…', 'Génération du rendu…')}
         </b>
         <time>
           {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}

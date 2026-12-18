@@ -110,6 +110,7 @@ test('Multi-view renders require approval and cache a successful angle before an
   await p.getByText('Use this connection').click()
   await p.getByTitle('Emerald Green', { exact: true }).click()
   await p.locator('.generate .primary').click({ timeout: 20000 })
+  await p.locator('.autoPreview input').uncheck()
   await p.getByText('Send & generate').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Emerald Green', { timeout: 12000 })
   await p.locator('.openViews').click()

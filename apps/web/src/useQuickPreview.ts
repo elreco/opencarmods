@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { generate, keys, models, previewModel, type Choice, type Provider } from './ai'
+import { generate, keys, models, type Choice, type Provider } from './ai'
 import { composite, hasSelection } from './images'
 import { brief, references, type Translate } from './options'
 import type { Project, Version } from './storage'
@@ -8,6 +8,7 @@ type Preview = { image: string; timing?: { model: string; seconds: number } }
 type Scope = {
   uploads: string[]
   protection: string
+  last?: string
   results: Map<string, Preview>
 }
 
@@ -32,7 +33,7 @@ export function useQuickPreview({
 }) {
   const src = project.versions[project.index].image
   const { parts, lines } = draft
-  const model = previewModel(provider)
+  const model = models[provider]
   const prompt = brief(draft)
   const version = project.versions[project.index]
   // An automatic cutout follows the selected parts. Only the user's own
@@ -48,7 +49,7 @@ export function useQuickPreview({
     () => new WeakMap<Version, Scope>(),
     [project.id, provider, models[provider], keys[provider]],
   )
-  const scope = useMemo(() => {
+  const scope = useMemo<Scope>(() => {
     const uploads = references(draft)
     const previous = sessions.get(version)
     if (
@@ -79,6 +80,10 @@ export function useQuickPreview({
   const auto = enabled && permission === scope
   const cached = enabled ? scope.results.get(signature) : undefined
   const image = cached?.image
+  useEffect(() => {
+    if (image) scope.last = image
+  }, [scope, image])
+  const previous = enabled && !image ? scope.last : undefined
 
   function stop() {
     authorize(undefined)
@@ -114,9 +119,8 @@ export function useQuickPreview({
         provider,
         [src, ...references(draft)],
         prompt,
-        AbortSignal.any([ctrl.signal, AbortSignal.timeout(180000)]),
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(310000)]),
         list.find((m) => m.id === model),
-        true,
         async (image) => {
           if (ctrl.signal.aborted) return
           try {
@@ -134,7 +138,7 @@ export function useQuickPreview({
         },
       )
       ctrl.signal.throwIfAborted()
-      const picture = await composite(src, result.image, lines, true)
+      const picture = await composite(src, result.image, lines)
       ctrl.signal.throwIfAborted()
       if (scope.results.size >= 4) scope.results.delete(scope.results.keys().next().value!)
       scope.results.set(signature, { image: picture, timing: result.timing })
@@ -144,10 +148,10 @@ export function useQuickPreview({
         const status = (error as Error).message
         notify(
           status === '401' || status === '403'
-            ? t('Preview denied. Check your API key.', 'Aperçu refusé. Vérifiez la clé API.')
+            ? t('Render denied. Check your API key.', 'Rendu refusé. Vérifiez la clé API.')
             : t(
-                'Preview failed. Check your model and credits. No automatic retry.',
-                'Échec de l’aperçu. Vérifiez le modèle et les crédits. Aucun nouvel essai automatique.',
+                'Render failed. Check your model and credits. No automatic retry.',
+                'Échec du rendu. Vérifiez le modèle et les crédits. Aucun nouvel essai automatique.',
               ),
         )
       }
@@ -177,5 +181,5 @@ export function useQuickPreview({
     )
     return () => window.clearTimeout(id)
   }, [scope, signature, auto, visible, paused, loading, image])
-  return { image, timing: cached?.timing, partial, loading, auto, model, start, stop }
+  return { image, previous, timing: cached?.timing, partial, loading, auto, model, start, stop }
 }

@@ -20,8 +20,8 @@ export const relay = job.extend({
     .regex(/^[!-~]+$/),
 })
 export const defaults = {
-  openai: 'gpt-image-2',
-  gemini: 'gemini-3.1-flash-image',
+  openai: 'gpt-image-2.6-sunburst',
+  gemini: 'gemini-nano-banana-3',
   claude: 'claude-sonnet-4-6',
   openrouter: 'google/gemini-nano-banana-3',
   codex: 'ChatGPT',
@@ -90,10 +90,10 @@ export function buildRequest(
       if (quick && provider === 'openai') {
         form.set('quality', 'low')
         form.set('output_format', 'jpeg')
-        if (progress) {
-          form.set('stream', 'true')
-          form.set('partial_images', '2')
-        }
+      }
+      if (progress && provider === 'openai') {
+        form.set('stream', 'true')
+        form.set('partial_images', '2')
       }
       images.forEach((v, i) => {
         const { data, mimeType } = split(v)

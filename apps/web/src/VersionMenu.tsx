@@ -8,7 +8,6 @@ export function VersionMenu({
   children,
   t,
   id,
-  choose,
   scene,
   download,
   rebuild,
@@ -19,7 +18,6 @@ export function VersionMenu({
   children?: ReactElement
   t: Translate
   id: number
-  choose: () => void
   scene: () => void
   download: () => void
   rebuild?: () => void
@@ -40,12 +38,6 @@ export function VersionMenu({
       )}
       <Portal>
         <Content className="versionMenu" collisionPadding={8}>
-          {children && (
-            <Item onSelect={choose}>
-              <SquareMousePointer />
-              {t('Select version', 'Sélectionner la version')}
-            </Item>
-          )}
           <Item onSelect={scene} disabled={locked}>
             <Wallpaper />
             {t('Change background', 'Changer le décor')}

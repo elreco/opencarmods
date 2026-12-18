@@ -32,6 +32,6 @@ self.onmessage = async ({ data: input }: MessageEvent<ImageData>) => {
     }
     self.postMessage(n < labels.length * 0.012 || n > labels.length * 0.95 ? null : input)
   } catch {
-    self.postMessage(null)
+    self.postMessage('unavailable')
   }
 }

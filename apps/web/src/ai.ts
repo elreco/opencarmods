@@ -1,3 +1,4 @@
+import { supported } from './editors'
 import { buildRequest, defaults, unpack } from '../../../packages/core/providers.mjs'
 import { resize } from './images'
 import { remember, savedConnection, eraseConnection } from './vault'
@@ -14,7 +15,7 @@ export const keys: Partial<Record<Provider, string>> = {}
 export const models = { ...defaults, custom: '' }
 export let claudeRouter = false
 export const hasKey = (id: Provider) =>
-  !!keys[id] || (id === 'claude' && claudeRouter && !!keys.openrouter)
+  (!!keys[id] && supported(id, models[id])) || (id === 'claude' && claudeRouter && !!keys.openrouter)
 export const claudeModelID = (model: string) => 'anthropic/' + model.replace(/-(\d+)-(\d+)$/, '-$1.$2')
 export async function saveAccess(id: Provider, viaRouter = false) {
   if (id === 'claude') {
@@ -155,18 +156,25 @@ export async function estimate(model: string) {
     .flatMap((point: any) => point.pricing || [])
     .filter((rate: any) => rate.billable === 'output_image')
   const price = prices[0]
-  if (!price) return ''
+  if (
+    !price ||
+    price.cost_usd == null ||
+    !Number.isFinite(Number(price.cost_usd)) ||
+    prices.some((p: any) => p.unit !== price.unit || p.cost_usd !== price.cost_usd)
+  )
+    return ''
+  if (price.unit === 'token')
+    return (
+      '$' +
+      (Number(price.cost_usd) * 1e6).toLocaleString('en', { maximumFractionDigits: 4 }) +
+      ' / 1M tokens'
+    )
   return (
     '$' +
     Number(price.cost_usd).toLocaleString('en', { maximumFractionDigits: 9 }) +
     ' / ' +
     String(price.unit)
   )
-}
-export function previewModel(provider: Provider, selected = models[provider]) {
-  if (provider === 'openai' && selected.startsWith('gpt-image-')) return selected
-  if (provider === 'gemini') return 'gemini-3.1-flash-image'
-  if (provider === 'openrouter') return 'google/gemini-3.1-flash-image'
 }
 const historyKey = 'ocm.timings'
 type History = Record<string, number[]>
@@ -177,21 +185,20 @@ function timings(): History {
     return {}
   }
 }
-export function typicalTime(id: Provider, quick = false) {
-  const samples =
-    timings()[id + '/' + (quick ? previewModel(id) : models[id]) + (quick ? '/preview' : '/full')]
+export function typicalTime(id: Provider) {
+  const samples = timings()[id + '/' + models[id] + '/full']
   return Array.isArray(samples) && samples.length
     ? Math.round((samples.reduce((a, b) => a + b, 0) * 10) / samples.length) / 10
     : null
 }
 export async function generate(...args: Parameters<typeof requestImage>) {
-  const [id, , , , , quick] = args
-  const model = (quick ? previewModel(id) : models[id]) || id
+  const [id] = args
+  const model = models[id] || id
   const start = performance.now()
   const result = await requestImage(...args)
   if (!result.image) return result
   const seconds = Math.max(0.1, Math.round((performance.now() - start) / 100) / 10)
-  const key = id + '/' + model + (quick ? '/preview' : '/full')
+  const key = id + '/' + model + '/full'
   try {
     const log = timings()
     log[key] = [...(log[key] || []), seconds].slice(-10)
@@ -207,24 +214,20 @@ async function requestImage(
   prompt: string,
   signal: AbortSignal,
   choice?: Choice,
-  quick = false,
   onFrame?: (image: string) => Promise<void>,
 ) {
   const key = keys[provider],
-    model = quick ? previewModel(provider) : models[provider]
-  if (!model) throw Error('Unsupported model')
-  const pics = await Promise.all(
-    sources.map((s, i) => resize(s, quick ? (i ? 640 : 960) : i ? 1024 : 1800)),
-  )
-  const images = pics.map((c) => c.toDataURL('image/jpeg', quick ? 0.88 : 0.95))
+    model = models[provider]
+  if (!model || !supported(provider, model)) throw Error('Unsupported model')
+  const pics = await Promise.all(sources.map((s, i) => resize(s, i ? 1024 : 1800)))
+  const images = pics.map((c) => c.toDataURL('image/jpeg', 0.95))
   const body = {
     key,
     provider,
     model,
     images,
     prompt,
-    ...(quick && { quick }),
-    ...(quick && onFrame && provider === 'openai' && { progress: true }),
+    ...(onFrame && provider === 'openai' && model.startsWith('gpt-image-') && { progress: true }),
   }
   let url = '/api/edit',
     init: RequestInit = {
@@ -285,7 +288,6 @@ async function requestImage(
   const response = await fetch(url, { ...init, signal })
   if (!response.ok) throw Error(String(response.status))
   if (
-    quick &&
     onFrame &&
     response.body &&
     response.headers.get('content-type')?.includes('application/x-ndjson')

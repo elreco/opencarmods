@@ -1,3 +1,4 @@
+import { translation } from '../../../packages/core/alignment.mjs'
 export function canvas(w: number, h: number) {
   const c = document.createElement('canvas')
   c.width = w
@@ -112,8 +113,18 @@ export async function composite(src: string, edit: string, lines: Stroke[], quic
     ctx = layer.getContext('2d')!
   ctx.drawImage(img, 0, 0, c.width, c.height)
   if (lines.length) {
+    const mask = maskFor(c, lines)
+    if (!quick) {
+      const { width: w, height: h } = c
+      const pixels = (context: CanvasRenderingContext2D) => context.getImageData(0, 0, w, h).data
+      const offset = translation(pixels(g), pixels(ctx), pixels(mask.getContext('2d')!), w, h)
+      if (offset) {
+        ctx.clearRect(0, 0, w, h)
+        ctx.drawImage(img, -offset.dx, -offset.dy, w, h)
+      }
+    }
     ctx.globalCompositeOperation = 'destination-in'
-    ctx.drawImage(maskFor(c, lines), 0, 0)
+    ctx.drawImage(mask, 0, 0)
   }
   g.drawImage(layer, 0, 0)
   return quick && !lines.length ? c.toDataURL('image/jpeg', 0.94) : c.toDataURL('image/png')

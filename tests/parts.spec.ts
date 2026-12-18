@@ -187,6 +187,7 @@ test('Wrap swatches and community packs provide text references without uploadin
   await page.locator('.providers').getByText('OpenAI', { exact: true }).click()
   await page.locator('input[type=password]').fill('test-only')
   await page.getByText('Use this connection').click()
+  await page.locator('.autoPreview input').uncheck()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.chip')).toHaveCount(0)
   await page.locator('.listLink').click()

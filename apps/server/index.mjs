@@ -101,7 +101,6 @@ export async function server(transport = fetch) {
       }
       if (
         parsed.data.provider === 'openai' &&
-        parsed.data.quick &&
         parsed.data.progress &&
         r.headers.get('content-type')?.includes('text/event-stream')
       ) {

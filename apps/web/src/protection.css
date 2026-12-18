@@ -68,3 +68,14 @@
     align-items: center;
   }
 }
+.areaRecovery {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.checkArea .areaRecovery button {
+  height: 32px;
+  font-size: 11px;
+  padding: 0 8px;
+}
