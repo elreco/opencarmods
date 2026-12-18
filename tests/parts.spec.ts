@@ -230,6 +230,8 @@ test('Online stores search and apply the actual product image without a key', as
       }),
     )
     expect(rects.map((r) => r.height)).toEqual([40, 40, 40])
+    const search = await drawer.locator('.storeQuery button.primary').boundingBox()
+    expect(search!.width).toBe(search!.height)
     expect(rects[1].top).toBe(rects[2].top)
     if (width > 600) expect(rects[0].top).toBe(rects[1].top)
   }

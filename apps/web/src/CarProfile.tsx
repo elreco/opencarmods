@@ -1,9 +1,10 @@
 import { recommend, builtins } from './styles'
+import { ProviderMark } from './ProviderMark'
 import { Choice } from './Choice'
 import { useState, useRef, useEffect } from 'react'
 import { ScanLine, LoaderCircle, Check, Plug } from 'lucide-react'
 import { vehicleSchema } from '../../../packages/core/parts.mjs'
-import { visionModels } from '../../../packages/core/identify.mjs'
+import { visionModels, detailedVision } from '../../../packages/core/identify.mjs'
 import type { Translate } from './options'
 import type { Vehicle } from './storage'
 import { hasKey, claudeRouter, claudeModelID, models, providers, type Provider } from './ai'
@@ -30,10 +31,29 @@ export function CarProfile({
   const [busy, wait] = useState(false)
   const available = (Object.keys(visionModels) as Vision[]).filter(hasKey)
   const [preferred, select] = useState<Vision>()
+  const [detailed, setDetailed] = useState(false)
   const id =
     preferred && available.includes(preferred)
       ? preferred
       : (available.find((p) => p === provider) ?? available[0])
+  const useFull = id === 'openai' && detailed
+  const options = available.flatMap<{ value: string; provider: Vision; label: string }>((p) => {
+    if (p === 'openai')
+      return [
+        { value: p, provider: p, label: 'OpenAI · GPT-5.4 mini' },
+        { value: 'full', provider: p, label: 'OpenAI · ' + detailedVision.toUpperCase() },
+      ]
+    const via = p === 'claude' && claudeRouter
+    return [
+      {
+        value: p,
+        provider: p,
+        label: via
+          ? 'OpenRouter · ' + claudeModelID(models.claude)
+          : providers[p] + ' · ' + visionModels[p],
+      },
+    ]
+  })
   const control = useRef<AbortController | null>(null)
   useEffect(() => () => control.current?.abort(), [])
   async function detect() {
@@ -43,7 +63,12 @@ export function CarProfile({
     setError('')
     wait(true)
     try {
-      const data = await recognize(id, src, AbortSignal.any([ctrl.signal, AbortSignal.timeout(65000)]))
+      const data = await recognize(
+        id,
+        src,
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(65000)]),
+        useFull,
+      )
       if (!ctrl.signal.aborted) {
         setCar(data)
         suggest(true)
@@ -113,21 +138,33 @@ export function CarProfile({
               <Choice
                 aria-label={t('Vision provider', 'Fournisseur d’analyse')}
                 disabled={busy}
-                value={id}
-                onValueChange={(choice) => select(choice as Vision)}
+                value={useFull ? 'full' : id}
+                onValueChange={(key) => {
+                  const picked = options.find((v) => v.value === key)
+                  if (picked) {
+                    select(picked.provider)
+                    setDetailed(key === 'full')
+                  }
+                }}
+                format={(key, label) => (
+                  <span className="modelOption visionOption">
+                    <ProviderMark id={key === 'full' ? 'openai' : (key as Vision)} />
+                    <span>{label}</span>
+                    {key === 'openai' && <em>{t('Economy', 'Éco')}</em>}
+                    {key === 'full' && <em>{t('Higher cost', 'Plus cher')}</em>}
+                  </span>
+                )}
               >
-                {available.map((p) => (
-                  <option key={p} value={p}>
-                    {p === 'claude' && claudeRouter
-                      ? 'OpenRouter · ' + claudeModelID(models.claude)
-                      : providers[p] + ' · ' + visionModels[p]}
+                {options.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
                   </option>
                 ))}
               </Choice>
               <small>
                 {t(
-                  'One request sends the full photo to this model. Credits may apply.',
-                  'Un envoi de la photo entière à ce modèle. Des crédits peuvent être débités.',
+                  'One full photo, no web search. Credits may apply. Check the year and trim.',
+                  'Photo entière, sans recherche web. Crédits possibles. Vérifiez l’année et la finition.',
                 )}
               </small>
               {busy ? (

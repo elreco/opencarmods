@@ -1,7 +1,7 @@
 import { pasteKey, selectionError, useMediaInput } from './useMediaInput'
 import { CarProfile } from './CarProfile'
 import type { Provider } from './ai'
-import { PhotoType } from './PhotoType'
+import { CarSeat } from './PhotoType'
 import { isMovie } from './viewVideo'
 import { Choice } from './Choice'
 import { scenes } from './Scene'
@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   ScanLine,
   Camera,
+  Car,
   Check,
   ClipboardPaste,
   FolderOpen,
@@ -211,6 +212,7 @@ export function usePhotoImport(
             ...demo(),
             id: uid(),
             title: picked.name.trim() || t('My car', 'Ma voiture'),
+            sceneSelectionFixed: true,
             defaultScene: scene || undefined,
             vehicle: picked.vehicle,
           },
@@ -380,6 +382,32 @@ export function PhotoImport({
                   <X />
                 </button>
               </div>
+              <div className="viewTypeRow">
+                <div aria-live="polite">
+                  <b>
+                    {photo.interior ? <CarSeat /> : <Car />}
+                    {t('Photo ', 'Photo ')}
+                    {picked.active + 1} ·{' '}
+                    {photo.interior ? t('Interior', 'Intérieur') : t('Exterior', 'Extérieur')}
+                  </b>
+                  <small>
+                    {photo.interior
+                      ? t('Keeps its original background', 'Décor d’origine conservé')
+                      : picked.scene
+                        ? t('Background', 'Décor') + ' · ' + scenes(t)[picked.scene][0]
+                        : t('Original background', 'Décor d’origine')}
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  disabled={!!working}
+                  onClick={() => updatePhoto({ interior: !photo.interior, areas: undefined })}
+                >
+                  {photo.interior
+                    ? t('Mark as exterior', 'Classer en extérieur')
+                    : t('Mark as interior', 'Classer en intérieur')}
+                </button>
+              </div>
               <div className="importViewActions">
                 <b>
                   {t('Views', 'Vues')}{' '}
@@ -437,7 +465,12 @@ export function PhotoImport({
                         key={i}
                         aria-pressed={i === picked.active}
                         ref={i === picked.active ? activeThumb : null}
-                        aria-label={t('View ', 'Vue ') + (i + 1)}
+                        aria-label={
+                          t('View ', 'Vue ') +
+                          (i + 1) +
+                          ' · ' +
+                          (v.interior ? t('Interior', 'Intérieur') : t('Exterior', 'Extérieur'))
+                        }
                         onClick={() => select({ ...picked, active: i })}
                       >
                         <img
@@ -446,7 +479,9 @@ export function PhotoImport({
                           src={v.image}
                           style={{ transform: 'rotate(' + v.turns * 90 + 'deg)' }}
                         />
-                        {v.interior && <small className="insideTag">{t('Interior', 'Intérieur')}</small>}
+                        <small className={v.interior ? 'insideTag' : 'outsideTag'}>
+                          {v.interior ? t('Interior', 'Intérieur') : t('Exterior', 'Extérieur')}
+                        </small>
                       </button>
                     ))}
                   </div>
@@ -471,25 +506,6 @@ export function PhotoImport({
                   </button>
                 )}
               </div>
-              <div className="viewTypeRow">
-                <b aria-live="polite">
-                  {t('View ', 'Vue ')}
-                  {picked.active + 1}
-                </b>
-                <PhotoType
-                  t={t}
-                  interior={photo.interior}
-                  change={(interior) => updatePhoto({ interior, areas: undefined })}
-                />
-              </div>
-              {photo.interior && (
-                <small className="interiorNote">
-                  {t(
-                    'Interior tools for this photo. No background change.',
-                    'Outils de l’habitacle pour cette photo. Son décor reste intact.',
-                  )}
-                </small>
-              )}
               <label>
                 {t('Project name', 'Nom du projet')}
                 <input
@@ -504,7 +520,9 @@ export function PhotoImport({
                   <span>
                     {t('Background', 'Décor')}{' '}
                     <small aria-hidden="true">
-                      · {t('Exterior views only', 'Vues extérieures uniquement')}
+                      ·{' '}
+                      {t(exteriors === 1 ? 'Photo ' : 'Photos ', exteriors === 1 ? 'Photo ' : 'Photos ')}
+                      {picked.photos.flatMap((v, i) => (v.interior ? [] : [i + 1])).join(', ')}
                     </small>
                   </span>
                   <Choice value={picked.scene} onValueChange={(v) => select({ ...picked, scene: +v })}>

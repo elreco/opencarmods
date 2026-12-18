@@ -42,6 +42,7 @@ export function Canvas({
   notify,
   photoType,
   stopAuto,
+  locked,
   comparison,
   viewControl,
   historyControls,
@@ -49,9 +50,9 @@ export function Canvas({
   demo,
   pending,
   quick,
-  openQuick,
   original,
   rendered,
+  selectRender,
   lines,
   automaticZone,
   areaControl,
@@ -67,16 +68,19 @@ export function Canvas({
   comparison?: object
   photoType?: React.ReactNode
   stopAuto: () => void
+  locked: boolean
   viewControl: React.ReactNode
   historyControls: React.ReactNode
   src: string
   base: string
   demo: boolean
   pending: number
-  quick: ReturnType<typeof useQuickPreview>
-  openQuick: () => void
+  quick: Pick<ReturnType<typeof useQuickPreview>, 'loading' | 'auto' | 'image' | 'previous'> & {
+    partial?: { image: string; index: number }
+  }
   original: string
   rendered: boolean
+  selectRender?: () => void
   areaControl: React.ReactNode
   findingArea: boolean
   automaticZone: boolean
@@ -89,11 +93,11 @@ export function Canvas({
   const [showSource, setSource] = useState(false)
   const visibleResult = quick.image || quick.previous
   const live = !!visibleResult && !showSource && !paint
-  const previewSelected = !showSource
-  const display = live ? visibleResult! : showSource && !pending && rendered && !paint ? original : src
+  const previewSelected = !showSource && !!(rendered || visibleResult || quick.loading)
+  const [before, setBefore] = useState(false)
+  const display = live ? visibleResult! : showSource && !paint && !before ? original : src
   const reference = live && !comparison ? src : base
-  const [before, setBefore] = useState(false),
-    [side, setSide] = useState(false),
+  const [side, setSide] = useState(false),
     [split, setSplit] = useState(48),
     [full, setFull] = useState(false)
   const [zoom, setZoom] = useState(1),
@@ -203,7 +207,9 @@ export function Canvas({
       }
       ref={wrap}
     >
-      {immersive && !before && <img className="backdrop" alt="" src={display} />}
+      {!paint && !full && !(before && side) && (
+        <img className="backdrop" alt="" src={display} draggable={false} />
+      )}
 
       {before && side ? (
         <div className="pair">
@@ -365,7 +371,7 @@ export function Canvas({
           <i />
         </div>
       )}
-      <div className="stageTop row">
+      <div className="stageTop row" inert={locked}>
         {before ? (
           <button className="glass" onClick={() => setSide(!side)}>
             <Columns2 />
@@ -444,7 +450,7 @@ export function Canvas({
           <b>{t('After', 'Après')}</b>
         </div>
       ) : (
-        <div className="stageBottom row">
+        <div className="stageBottom row" inert={locked}>
           {paint ? (
             <div className="glass row tools">
               <button
@@ -532,15 +538,23 @@ export function Canvas({
               </div>
               {modeSwitch && (
                 <div className="modes glass row" role="group" aria-label={t('View', 'Affichage')}>
-                  <button aria-pressed={!previewSelected} onClick={() => setSource(true)}>
+                  <button
+                    aria-pressed={!previewSelected}
+                    disabled={quick.loading}
+                    onClick={() => setSource(true)}
+                  >
                     {t('Original', 'Original')}
                   </button>
                   <button
                     aria-pressed={previewSelected}
-                    disabled={quick.loading || findingArea}
+                    disabled={
+                      quick.loading ||
+                      findingArea ||
+                      (!rendered && !visibleResult && (pending > 0 || !selectRender))
+                    }
                     onClick={() =>
-                      pending && !quick.image && !quick.auto && !showSource
-                        ? openQuick()
+                      !pending && !visibleResult && !rendered && selectRender
+                        ? selectRender()
                         : setSource(false)
                     }
                   >

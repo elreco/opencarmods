@@ -104,6 +104,42 @@ test('Identification accepts only structured vehicle fields and uses fixed visio
     assert.deepEqual(result, car)
   }
 })
+test('Detailed identification uses an allowlisted model and no web tools', async () => {
+  let model
+  const app = await server(async (url, init) => {
+    const data = JSON.parse(init.body)
+    model = data.model
+    assert.equal(data.tools, undefined)
+    return Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({ make: 'BMW', model: 'M4', generation: '', year: '', trim: '' }),
+          },
+        },
+      ],
+    })
+  })
+  try {
+    for (const detailed of [false, true]) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/identify',
+        payload: {
+          provider: 'openai',
+          image: 'data:image/png;base64,AAAA',
+          key: 'test-only-key',
+          detailed,
+          model: 'other',
+        },
+      })
+      assert.equal(res.statusCode, 200)
+      assert.equal(model, detailed ? 'gpt-5.4' : 'gpt-5.4-mini')
+    }
+  } finally {
+    await app.close()
+  }
+})
 test('Store API search validates the shop, product and photo paths, currency and pagination', async () => {
   const calls = []
   const app = await server(async (url, options) => {

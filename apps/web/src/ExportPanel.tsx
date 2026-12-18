@@ -2,6 +2,7 @@ import { SignatureSwitch, useSignature } from './SignatureSwitch'
 import { useEffect, useState } from 'react'
 import {
   Download,
+  X,
   Share2,
   FolderDown,
   FileImage,
@@ -38,6 +39,16 @@ export function ExportPanel({
   notify: (text: string) => void
   t: Translate
 }) {
+  const [invite, setInvite] = useState(false)
+  function onExport() {
+    try {
+      if (localStorage.getItem('exportInviteSeen')) return
+      localStorage.setItem('exportInviteSeen', '1')
+      setInvite(true)
+    } catch {
+      /* Optional when storage is disabled. */
+    }
+  }
   const branding = useSignature()
   const { signed } = branding
   const source = project.versions[project.index].image
@@ -120,7 +131,16 @@ export function ExportPanel({
       )}
       <SignatureSwitch t={t} {...branding} />
       <div className="exportActions">
-        <button className="primary" disabled={!file} onClick={() => file && save(file, file.name)}>
+        <button
+          className="primary"
+          disabled={!file}
+          onClick={() => {
+            if (file) {
+              save(file, file.name)
+              onExport()
+            }
+          }}
+        >
           <Download />
           {t('Download image', 'Télécharger')}
         </button>
@@ -129,9 +149,12 @@ export function ExportPanel({
             disabled={!file}
             onClick={() =>
               file &&
-              navigator.share({ files: [file], title: project.title }).catch((e) => {
-                if (e.name !== 'AbortError') notify(error)
-              })
+              navigator
+                .share({ files: [file], title: project.title })
+                .then(onExport)
+                .catch((e) => {
+                  if (e.name !== 'AbortError') notify(error)
+                })
             }
           >
             <Share2 />
@@ -139,6 +162,23 @@ export function ExportPanel({
           </button>
         )}
       </div>
+      {invite && (
+        <div className="exportInvite">
+          <a href="https://github.com/elreco/opencarmods" target="_blank" rel="noreferrer">
+            {t(
+              'Enjoying OpenCarMods? Star it on GitHub ↗',
+              'OpenCarMods vous plaît ? Laissez une étoile sur GitHub ↗',
+            )}
+          </a>
+          <button
+            className="plain square"
+            aria-label={t('Dismiss', 'Masquer')}
+            onClick={() => setInvite(false)}
+          >
+            <X />
+          </button>
+        </div>
+      )}
       <div className="exportFiles">
         <button onClick={() => sheet(project, project.index, t).catch(() => notify(error))}>
           <FileImage />

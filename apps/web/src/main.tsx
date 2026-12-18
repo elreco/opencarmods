@@ -4,6 +4,7 @@ import { Tips } from './Tips'
 import { NewVersion } from './NewVersion'
 import { CabinForm } from './CabinForm'
 import { cabinBuild } from './interior'
+import { example } from './examples'
 import { switchVersion } from './views'
 import { useMemo } from 'react'
 import { ProviderMark } from './ProviderMark'
@@ -70,7 +71,7 @@ import { projects, uid, demo, useLang, type Project } from './storage'
 import { ExportPanel } from './ExportPanel'
 import { RenderProgress } from './RenderProgress'
 import { useQuickPreview } from './useQuickPreview'
-import { Wheel } from './Automotive'
+import { Wheel, PartIcon } from './Automotive'
 import { Canvas } from './Canvas'
 import { PhotoType } from './PhotoType'
 import { PhotoImport, usePhotoImport } from './PhotoImport'
@@ -161,7 +162,7 @@ function App() {
     [busy, wait] = useState(false),
     [prompt, setPrompt] = useState(''),
     [assistant, assist] = useState(false)
-  const [partial, showPartial] = useState('')
+  const [partial, showPartial] = useState<{ image: string; index: number }>()
   const [title, rename] = useState(''),
     [comparison, setComparison] = useState<{ version: Version; index: number; live: boolean }>()
   const [rate, setRate] = useState('')
@@ -279,7 +280,6 @@ function App() {
     notify,
   })
   const directRender =
-    automatic &&
     connected &&
     !area.failed &&
     p.versions.length < 100 &&
@@ -570,6 +570,18 @@ function App() {
     }
   }
   const batch = useSceneBatch(t, provider, choice, setP, wait, open)
+  async function tryDemo(id: 'm4' | '911') {
+    setLoading(true)
+    try {
+      const car = await example(id)
+      go(car)
+      setComparison({ version: car.versions[car.index], index: 0, live: false })
+    } catch {
+      notify(t('Could not load the demo.', 'Impossible de charger la démo.'))
+    } finally {
+      setLoading(false)
+    }
+  }
   function go(project: Project, scene = 0) {
     setDetails(false)
     if (project.id !== p.id || !!project.interior !== interior) switchTool(0)
@@ -670,7 +682,17 @@ function App() {
         }
       })
       .catch(() => notify('IndexedDB unavailable'))
-    void Promise.all([project, access]).finally(() => loaded(true))
+    void Promise.all([project, access])
+      .then(async () => {
+        const link = new URL(location.href)
+        const id = link.searchParams.get('demo')
+        if (id === '911' || id === 'm4') {
+          link.searchParams.delete('demo')
+          history.replaceState(history.state, '', link.href)
+          await tryDemo(id)
+        }
+      })
+      .finally(() => loaded(true))
   }, [])
   useEffect(() => {
     if (ready && dialog !== 'scene' && !(dialog === 'ai' && returnDialog === 'scene')) {
@@ -830,7 +852,8 @@ function App() {
     if (quick.image || !directRender || (lines.length && !hasSelection(lines))) return review()
     setPaint(false)
     setDetails(false)
-    void quick.start(true)
+    if (automatic) void quick.start(true)
+    else void run(brief(working), false)
   }
   function review(chat = false) {
     if (quick.image && !chat) return keepPreview()
@@ -860,46 +883,51 @@ function App() {
     setPrompt(brief(working))
     open('review')
   }
-  async function run() {
+  async function run(instruction: string, analysis: boolean) {
     if (!count || ctrl.current || loading || area.pending || area.failed || quick.loading) return
     setPaint(false)
-    if (autoEligible && automatic) {
+    if (dialog === 'review' && autoEligible && automatic) {
       setDetails(false)
       open('')
       void quick.start(true)
       return
     }
     quick.stop()
-    const id = assistant ? 'claude' : provider
+    const id = analysis ? 'claude' : provider
     if (!hasKey(id)) {
       connect(true)
       return
     }
+    if (!analysis) {
+      setDetails(false)
+      open('')
+    }
     const abort = new AbortController()
     ctrl.current = abort
-    showPartial('')
+    showPartial(undefined)
     show('')
     wait(true)
     try {
       const result = await generate(
         id,
         [src, ...refs],
-        prompt,
+        instruction,
         AbortSignal.any([abort.signal, AbortSignal.timeout(310000)]),
         choice,
-        assistant
+        analysis
           ? undefined
           : async (frame) => {
               try {
                 const image = await composite(src, frame, lines, true)
-                if (!abort.signal.aborted) showPartial(image)
+                if (!abort.signal.aborted)
+                  showPartial((prev) => ({ image, index: (prev?.index ?? 0) + 1 }))
               } catch {
                 /* Wait for the next complete frame. */
               }
             },
       )
       if (abort.signal.aborted) return
-      if (assistant) {
+      if (analysis) {
         if (typeof result.prompt !== 'string' || !result.prompt.trim() || result.prompt.length > 5000)
           throw Error()
         setPrompt(result.prompt)
@@ -907,7 +935,7 @@ function App() {
         return
       }
       const image = await composite(src, result.image, lines, false, interior)
-      if (!abort.signal.aborted) add(image, summary, prompt, result.timing)
+      if (!abort.signal.aborted) add(image, summary, instruction, result.timing)
     } catch (e) {
       const reason = (e as Error).message
       if (!abort.signal.aborted)
@@ -928,10 +956,11 @@ function App() {
         )
     } finally {
       ctrl.current = null
-      showPartial('')
+      showPartial(undefined)
       wait(false)
     }
   }
+  const rendering = busy && !dialog && !!ctrl.current
   const headings: Record<string, string> = {
     views: t('My views', 'Mes vues'),
     styling: t('Style studio', 'Studio de styles'),
@@ -1029,7 +1058,7 @@ function App() {
           }
         }}
       />
-      <header inert={!ready || loading}>
+      <header inert={!ready || loading || rendering}>
         <div className="top">
           <button className="brand" onClick={() => open('help')}>
             <img src="/mark.svg" alt="" />
@@ -1082,8 +1111,8 @@ function App() {
           </nav>
           <div className="row controls">
             <a
-              aria-label="GitHub"
-              data-tip="GitHub"
+              aria-label={t('Star on GitHub', 'Étoiler sur GitHub')}
+              data-tip={t('Star on GitHub', 'Étoiler sur GitHub')}
               className="git"
               href={github}
               target="_blank"
@@ -1092,6 +1121,7 @@ function App() {
               <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
                 <path d="M12 .7A11.5 11.5 0 0 0 8.36 23.1c.58.1.79-.25.79-.55v-2.14c-3.23.7-3.91-1.36-3.91-1.36-.53-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.04 1.77 2.71 1.26 3.38.96.1-.75.4-1.26.74-1.55-2.58-.3-5.3-1.29-5.3-5.75 0-1.27.46-2.31 1.2-3.13-.12-.29-.52-1.47.12-3.08 0 0 .98-.31 3.2 1.2a11 11 0 0 1 5.84 0c2.22-1.51 3.19-1.2 3.19-1.2.65 1.61.25 2.79.12 3.08.75.82 1.2 1.86 1.2 3.13 0 4.47-2.72 5.45-5.31 5.74.42.36.79 1.07.79 2.16v3.14c0 .31.2.66.8.55A11.5 11.5 0 0 0 12 .7Z" />
               </svg>
+              <span>{t('Star on GitHub', 'Étoiler sur GitHub')}</span>
             </a>
             <button
               className="lang plain"
@@ -1163,7 +1193,7 @@ function App() {
       </header>
       <main aria-busy={!ready || loading} inert={!ready || loading}>
         <div className="work">
-          <aside>
+          <aside inert={rendering}>
             {tools.map(({ name, icon: Icon }, offset) => {
               const i = interior ? 19 + offset : offset
               return (
@@ -1202,7 +1232,7 @@ function App() {
                   />
                 )
               }
-              stopAuto={() => autoMode(false)}
+              stopAuto={() => (rendering ? ctrl.current?.abort() : autoMode(false))}
               comparison={explicit ? comparison : undefined}
               key={p.id + ':' + (p.activeView ?? 0)}
               viewControl={
@@ -1214,10 +1244,13 @@ function App() {
                   move={(idx) => go(withViews(p, viewsOf(p), idx))}
                 />
               }
-              quick={quick}
-              openQuick={renderSelection}
-              rendered={!!current.prompt}
-              original={p.versions[current.sourceIndex ?? 0]?.image || src}
+              locked={rendering}
+              quick={rendering ? { ...quick, loading: true, partial } : quick}
+              rendered={p.index > 0}
+              selectRender={
+                p.index === 0 && p.versions.length > 1 ? () => choose(p.versions.length - 1) : undefined
+              }
+              original={p.versions[0].image}
               titleButton={
                 <button
                   className="title plain"
@@ -1269,7 +1302,7 @@ function App() {
                 else notify(t('Brush an area first.', 'Peignez d’abord une zone.'))
               }}
             />
-            <div className="history">
+            <div className="history" inert={rendering}>
               <div className="row historyHead">
                 <button
                   className="versionsButton"
@@ -1368,7 +1401,7 @@ function App() {
               </div>
             </div>
           </section>
-          <section className="inspector">
+          <section className="inspector" inert={rendering}>
             <div className="row heading">
               <h2>{tool.heading}</h2>
               <button
@@ -1459,7 +1492,13 @@ function App() {
                           className={i === option ? 'sel' : ''}
                         >
                           <span className={'sample sample' + cat + ' v' + i}>
-                            {cat === 2 ? <Wheel index={i} /> : <tool.icon />}
+                            {cat === 2 ? (
+                              <Wheel index={i} />
+                            ) : cat >= 3 && cat <= 5 ? (
+                              <PartIcon category={cat} index={i} />
+                            ) : (
+                              <tool.icon />
+                            )}
                           </span>
                           {o}
                         </button>
@@ -1825,7 +1864,7 @@ function App() {
                           ? p.others?.length
                             ? t('This view only · Credits may apply', 'Vue active · Crédits possibles')
                             : t('Edits can cost credits', 'Chaque rendu peut coûter des crédits')
-                          : t('Manual rendering', 'Rendu manuel')}
+                          : t('1 render · Credits may apply', '1 rendu · Crédits possibles')}
                   </span>
                 )}
                 {count > 0 && connected && !quick.image && (
@@ -1854,7 +1893,7 @@ function App() {
               ) : (
                 <button
                   className="primary wide"
-                  disabled={!count || !ready || loading || quick.loading || area.pending}
+                  disabled={!count || !ready || loading || quick.loading || rendering || area.pending}
                   onClick={renderSelection}
                 >
                   <Aperture />
@@ -1862,7 +1901,7 @@ function App() {
                     ? t('Finding the car…', 'Repérage de la voiture…')
                     : quick.image
                       ? t('Save version', 'Enregistrer la version')
-                      : quick.loading
+                      : quick.loading || rendering
                         ? t('Rendering…', 'Rendu en cours…')
                         : directRender
                           ? t('Render now', 'Générer maintenant')
@@ -2194,7 +2233,24 @@ function App() {
                     <Plus />
                     {headings.importPhoto}
                   </button>
-                  <button onClick={() => go({ ...demo(), id: uid() })}>{t('Demo car', 'Démo')}</button>
+                </div>
+                <div className="demoExamples">
+                  <b>{t('Try a demo · No key needed', 'Essayer sans clé IA')}</b>
+                  <button onClick={() => tryDemo('m4')}>
+                    <img alt="" src="/demo/three-quarter-after.jpg" />
+                    BMW M4
+                  </button>
+                  <button onClick={() => tryDemo('911')}>
+                    <img alt="" src="/gt3.webp" />
+                    911 GT3
+                  </button>
+                  <a
+                    target="_blank"
+                    rel="noreferrer"
+                    href={github + '/blob/main/docs/assets.md#bmw-m4-competition'}
+                  >
+                    BMW · Damian B Oh · {t('AI edits', 'Rendus IA')} · CC BY-SA 4.0 ↗
+                  </a>
                 </div>
                 <div className="cars">
                   {!items.length && (
@@ -2326,7 +2382,7 @@ function App() {
                 {busy ? (
                   <RenderProgress
                     t={t}
-                    src={partial || quick.previous || src}
+                    src={src}
                     provider={assistant ? 'claude' : provider}
                     assistant={assistant}
                     cancel={() => ctrl.current?.abort()}
@@ -2488,7 +2544,7 @@ function App() {
                         )
                       }
                       className="primary"
-                      onClick={run}
+                      onClick={() => void run(prompt, assistant)}
                     >
                       <ArrowRight />
                       {!hasKey(assistant ? 'claude' : provider)

@@ -28,7 +28,7 @@ test('Styles are editable, saved in the garage and replayable on the original', 
   await p.getByTitle('Duplicate settings').click()
   await expect(p.locator('.config')).toHaveCount(2)
   await p.keyboard.press('Escape')
-  await p.locator('.generate .primary').click()
+  await p.locator('.inspectRender').click()
   await expect(p.locator('.reviewList')).toContainText('Emerald Green')
   await p.locator('.autoPreview input').uncheck()
   await p.getByText('Send & generate').click()
@@ -69,7 +69,7 @@ test('Mobile inspiration uses only chosen details, preserves draft and sends a s
   await expect(p.locator('.chips')).toContainText('Emerald Green')
   await p.locator('.save[aria-busy=false]').waitFor()
   await p.reload()
-  await p.locator('.generate .primary').click()
+  await p.locator('.inspectRender').click()
   await expect(p.locator('.reviewPics img')).toHaveCount(2)
   expect(calls).toBe(0)
   await p.locator('.autoPreview input').uncheck()
@@ -129,6 +129,7 @@ test('Vehicle analysis is opt-in and protects suggested areas on the analyzed ph
   await connect(p)
   let analysis = 0
   await p.route('**/api/identify', (r) => {
+    expect(r.request().postDataJSON()).toMatchObject({ provider: 'openai', detailed: true })
     analysis++
     return r.fulfill({
       json: {
@@ -147,6 +148,10 @@ test('Vehicle analysis is opt-in and protects suggested areas on the analyzed ph
   await p.locator('.bar .upload').click()
   await p.locator('input[type=file]').first().setInputFiles('apps/web/public/gt3.webp')
   await p.locator('.identifyUpload').click()
+  const vision = p.getByRole('combobox', { name: 'Vision provider' })
+  await expect(vision.locator('.providerMark')).toHaveAttribute('src', '/providers/openai.svg')
+  await vision.click()
+  await p.getByRole('option', { name: /Higher cost/ }).click()
   expect(analysis).toBe(0)
   await p.getByText('Send & identify').click()
   await expect(p.getByLabel('Visible modifications')).toHaveValue('Wing')
@@ -175,7 +180,7 @@ test('Vehicle analysis is opt-in and protects suggested areas on the analyzed ph
   await p.locator('.openStyles').click()
   await expect(p.locator('.look').filter({ hasText: 'Track Edition' })).toContainText('Suggested')
   await p.locator('.look').filter({ hasText: 'Track Edition' }).click()
-  await p.locator('.generate .primary').click({ timeout: 20000 })
+  await p.locator('.inspectRender').click({ timeout: 20000 })
   await p.locator('.autoPreview input').uncheck()
   await p.getByText('Send & generate').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Track Edition')

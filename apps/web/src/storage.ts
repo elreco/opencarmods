@@ -48,6 +48,7 @@ const otherView = view
 const schema = view
   .extend({
     format: z.literal(1),
+    sceneSelectionFixed: z.boolean().optional(),
     defaultScene: z.number().int().min(1).max(4).optional(),
     activeView: z
       .number()
@@ -93,6 +94,27 @@ export const uid = () => crypto.randomUUID()
 const db = new Dexie('OpenCarMods') as Dexie & { projects: Table<Project, string> }
 db.version(1).stores({ projects: 'id,updated' })
 export const projects = db.projects
+
+// Old automatic batches left the original active after an inconclusive outline check.
+// Repair only unedited two-version pairs once. Respect later manual choices.
+function restoreSceneSelection(p: Project) {
+  if (!p.defaultScene || p.sceneSelectionFixed) return p
+  for (const v of [p, ...(p.others ?? [])]) {
+    if (
+      !v.interior &&
+      v.index === 0 &&
+      !v.draft &&
+      !Object.keys(v.drafts ?? {}).length &&
+      v.versions.length === 2 &&
+      v.versions[1].sourceIndex === 0 &&
+      v.versions[1].sceneId === p.defaultScene
+    )
+      v.index = 1
+  }
+  p.sceneSelectionFixed = true
+  return p
+}
+projects.hook('reading', (p) => p && restoreSceneSelection(p))
 const lang = localStorage.getItem('language') || 'en'
 i18next.init({
   lng: lang,
@@ -123,10 +145,10 @@ export async function restore(file: File): Promise<Project> {
     filter: (e) => e.name === 'project.json' && e.compression === 0 && e.size <= 100_000_000,
   })
   if (!contents['project.json']) throw Error()
-  return {
+  return restoreSceneSelection({
     ...schema.parse(JSON.parse(strFromU8(contents['project.json']))),
     id: uid(),
     favorite: false,
     updated: Date.now(),
-  }
+  })
 }

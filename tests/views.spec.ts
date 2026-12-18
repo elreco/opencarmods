@@ -116,7 +116,7 @@ test('Multi-view renders require approval and cache a successful angle before an
   await p.locator('input[type=password]').fill('test-only')
   await p.getByText('Use this connection').click()
   await p.getByTitle('Emerald Green', { exact: true }).click()
-  await p.locator('.generate .primary').click({ timeout: 20000 })
+  await p.locator('.inspectRender').click({ timeout: 20000 })
   await p.locator('.autoPreview input').uncheck()
   await p.getByText('Send & generate').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Emerald Green', { timeout: 12000 })
@@ -199,7 +199,9 @@ test('Project and views accept multiple batches, clipboard images and drops with
     'src',
     (await thumbs.nth(1).locator('img').getAttribute('src'))!,
   )
-  await p.locator('.importFlow .photoType').getByText('Interior', { exact: true }).click()
+  await p.getByRole('button', { name: 'Mark as interior' }).click()
+  await expect(p.locator('.viewTypeRow')).toContainText('Photo 2 · Interior')
+  await expect(p.getByRole('button', { name: 'Mark as exterior' })).toBeVisible()
   await expect(thumbs.first().locator('.insideTag')).toHaveCount(0)
   await expect(thumbs.nth(1).locator('.insideTag')).toHaveCount(1)
   await expect(p.locator('.renderCount')).toContainText('1 exterior view')
@@ -282,7 +284,7 @@ test('Private garage automatically prepares only exterior photos and Compare sta
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
   expect(requests).toHaveLength(2)
 })
-test('Uncertain garage framing retains the paid render but opens the original', async ({
+test('A finished garage render opens directly even without a local car outline', async ({
   page: p,
   browserName,
 }) => {
@@ -293,9 +295,7 @@ test('Uncertain garage framing retains the paid render but opens the original', 
       contentType: 'text/javascript',
       body: `self.onmessage=({data})=>{
     if(Array.isArray(data))return self.postMessage([0])
-    let left=${calls ? 175 : 40}
-    for(let i=0;i<data.width*data.height;i++) data.data[i*4+3]=i%data.width>left&&i%data.width<left+260&&i/data.width>90&&i/data.width<250?255:0
-    self.postMessage(data)
+    self.postMessage(null)
   }`,
     }),
   )
@@ -310,12 +310,12 @@ test('Uncertain garage framing retains the paid render but opens the original', 
   await p.locator('input[type=password]').fill('test-only')
   await p.getByText('Use this connection').click()
   await p.getByText('Create & render · 1').click()
-  await expect(p.locator('.prepareViews [role=alert]')).toContainText('Framing uncertain', {
-    timeout: 20000,
-  })
-  await p.getByText('View project').click()
+  await expect(p.locator('.modal')).toHaveCount(0, { timeout: 20000 })
+  await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
+  await p.locator('.strip').getByText('Original').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Original')
-  await p.locator('.strip').getByText('Private garage').click()
+  await expect(p.locator('.modes [aria-pressed=true]')).toHaveText('Original')
+  await p.locator('.modes').getByText('AI render').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
   expect(calls).toBe(1)
 })
@@ -403,4 +403,76 @@ test('Saved product settings follow synchronized photos and stay out of pending 
   await expect(p.locator('.installedParts')).toContainText('3M')
   await expect(p.locator('.chip')).toHaveCount(0)
   expect(calls).toBe(2)
+})
+test('Public examples compare existing images without a provider and never replace the garage', async ({
+  page: p,
+}) => {
+  let calls = 0
+  await p.route('**/api/edit', (r) => {
+    calls++
+    return r.abort()
+  })
+  for (const id of ['m4', '911']) {
+    await p.goto('/?demo=' + id)
+    await expect(p.locator('.stage.comparing')).toBeVisible()
+    await p.locator('.compareView').click()
+    if (id === 'm4') {
+      await expect(p.locator('.openViews')).toContainText('1/3')
+      await p.locator('.viewSwitch button').last().click()
+      await expect(p.locator('.strip .chosen')).toHaveText('Miami Teal · Bronze')
+    }
+    await p.locator('.save[aria-busy=false]').waitFor()
+  }
+  await p.locator('.bar .save').click()
+  await expect(p.locator('.cars .car')).toHaveCount(3)
+  expect(calls).toBe(0)
+})
+test('Legacy garage selections recover once without changing drafts or deliberate choices', async ({
+  page: p,
+}) => {
+  await p.locator('.save[aria-busy=false]').waitFor()
+  await p.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('OpenCarMods')
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const v = {
+      index: 0,
+      versions: [
+        { name: 'Original', image: '/silver.webp' },
+        { name: 'Private garage', image: '/gt3.webp', sceneId: 1, sourceIndex: 0 },
+      ],
+    }
+    const tx = db.transaction('projects', 'readwrite')
+    tx.objectStore('projects').put({
+      ...v,
+      format: 1,
+      updated: Date.now(),
+      favorite: false,
+      id: 'legacy',
+      title: 'Legacy',
+      defaultScene: 1,
+      others: [v, { ...v, draft: { mods: {}, parts: [], lines: [], unrestricted: true } }],
+    })
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+    localStorage.setItem('current', 'legacy')
+  })
+  await p.reload()
+  const chosen = p.locator('.strip .chosen'),
+    next = p.locator('.viewSwitch button').last()
+  await expect(chosen).toHaveText('Private garage')
+  await next.click()
+  await expect(chosen).toHaveText('Private garage')
+  await p.locator('.strip').getByText('Original').click()
+  await p.locator('.save[aria-busy=false]').waitFor()
+  await p.reload()
+  await expect(p.locator('.openViews')).toContainText('2/3')
+  await expect(chosen).toHaveText('Original')
+  await next.click()
+  await expect(chosen).toHaveText('Original')
 })

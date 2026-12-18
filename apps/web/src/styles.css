@@ -253,6 +253,18 @@ header {
   display: inline-flex;
   align-items: center;
 }
+.git span {
+  display: none;
+}
+@media (min-width: 1500px) {
+  .git span {
+    display: inline;
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
 .git:hover {
   color: white;
 }
@@ -415,12 +427,19 @@ aside .helpButton svg {
 }
 .backdrop {
   position: absolute;
-  inset: -5%;
-  width: 110%;
-  height: 110%;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
   max-width: none;
-  filter: blur(32px) brightness(0.42);
-  object-fit: cover;
+  pointer-events: none;
+  filter: blur(clamp(26px, 4vw, 70px)) brightness(0.44) saturate(1.22);
+  object-fit: fill;
+  mask-image: radial-gradient(ellipse at center, black 42%, #0007 85%);
+}
+.backdrop + .picture {
+  box-shadow:
+    0 0 56px #0005,
+    0 0 0 1px #ffffff0d;
 }
 .stage:after {
   position: absolute;
@@ -2467,4 +2486,30 @@ label .choice {
   .build {
     position: relative;
   }
+}
+.demoExamples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.demoExamples b,
+.demoExamples a {
+  grid-column: 1/-1;
+  font-size: 12px;
+}
+.demoExamples a {
+  color: var(--sub);
+  font-size: 10px;
+}
+.demoExamples button {
+  height: 56px;
+  justify-content: start;
+  padding: 5px;
+}
+.demoExamples button img {
+  width: 42%;
+  max-width: 84px;
+  border-radius: 4px;
+  object-fit: cover;
+  height: 100%;
 }

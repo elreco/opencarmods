@@ -161,3 +161,14 @@
   width: 24px;
   height: 18px;
 }
+.exportInvite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 8px;
+  line-height: 1.5;
+}
+.exportInvite a {
+  color: var(--accent-text);
+}

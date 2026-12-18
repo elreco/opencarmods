@@ -131,10 +131,15 @@ export async function lookup(url: string, signal: AbortSignal): Promise<Listing>
 }
 
 export type Vision = keyof typeof visionModels
-export async function recognize(provider: Vision, src: string, signal: AbortSignal): Promise<Vehicle> {
+export async function recognize(
+  provider: Vision,
+  src: string,
+  signal: AbortSignal,
+  detailed = false,
+): Promise<Vehicle> {
   const key = keys[provider]
   const image = (await resize(src, 1024)).toDataURL('image/jpeg', 0.9)
-  const body = { provider, key, image }
+  const body = { provider, key, image, detailed }
   if (provider === 'claude' && claudeRouter)
     return identify(
       fetch,
