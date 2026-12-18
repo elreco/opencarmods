@@ -257,7 +257,7 @@ export function PhotoImport({
                   style={{
                     transform: 'rotate(' + picked.turns * 90 + 'deg)',
                     ...(picked.turns % 2
-                      ? { width: 'min(245px, 27dvh)', height: 'min(82vw, 48dvh)' }
+                      ? { width: 'var(--preview-size, min(245px, 27dvh))', height: 'min(82vw, 48dvh)' }
                       : {}),
                   }}
                 />
@@ -312,8 +312,8 @@ export function PhotoImport({
                 <div className="importSet">
                   <small>
                     {t(
-                      'Choose the main view. Check the type of each photo.',
-                      'Choisissez la vue principale et vérifiez le type de chaque photo.',
+                      'Select a view to check its type.',
+                      'Sélectionnez une vue pour vérifier son type.',
                     )}
                   </small>
                   <div>

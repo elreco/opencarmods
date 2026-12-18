@@ -105,7 +105,7 @@
   line-height: 1.5;
 }
 .importPreview {
-  height: min(245px, 27dvh);
+  height: var(--preview-size, min(245px, 27dvh));
   background: #0b0b0d;
   display: grid;
   place-items: center;
@@ -146,6 +146,15 @@
 .importFlow:has(.importPreview) {
   gap: 10px;
   grid-template-columns: minmax(0, 1fr);
+}
+.importFlow:has(.importSet) {
+  --preview-size: clamp(125px, 92dvh - 545px, 245px);
+  gap: 8px;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .importFlow:has(.importSet) {
+    --preview-size: clamp(115px, 92dvh - 602px, 245px);
+  }
 }
 .importFlow .importSet {
   gap: 5px;
