@@ -1,0 +1,115 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { generate, keys, models, previewModel, type Choice, type Provider } from './ai'
+import { composite, hasSelection } from './images'
+import { brief, type Translate } from './options'
+import type { Project } from './storage'
+
+export function useQuickPreview({
+  project,
+  provider,
+  draft,
+  enabled,
+  paused,
+  list,
+  t,
+  notify,
+}: {
+  project: Project
+  provider: Provider
+  draft: NonNullable<Project['draft']>
+  enabled: boolean
+  paused: boolean
+  list: Choice[]
+  t: Translate
+  notify: (message: string) => void
+}) {
+  const src = project.versions[project.index].image
+  const { parts, lines } = draft
+  const model = previewModel(provider)
+  const prompt = brief(draft)
+  // Consent and cache are deliberately scoped to one set of uploads and one connection.
+  const scope = useMemo(
+    () => new Map<string, string>(),
+    [project.id, project.index, src, parts, lines, provider, models[provider], keys[provider]],
+  )
+  const [permission, authorize] = useState<typeof scope>()
+  const [loading, setLoading] = useState(false)
+  const active = useRef<AbortController | null>(null)
+  const auto = enabled && permission === scope
+  const image = enabled ? scope.get(prompt) : undefined
+
+  function stop() {
+    authorize(undefined)
+    active.current?.abort()
+    active.current = null
+    setLoading(false)
+  }
+  useEffect(() => {
+    stop()
+    return () => {
+      active.current?.abort()
+    }
+  }, [scope, enabled])
+
+  async function start(automatic: boolean) {
+    if (!enabled || !model || active.current || scope.has(prompt)) return
+    if (lines.length && !hasSelection(lines)) return stop()
+    const ctrl = new AbortController()
+    active.current = ctrl
+    authorize(automatic ? scope : undefined)
+    setLoading(true)
+    try {
+      const result = await generate(
+        provider,
+        [src, ...parts.map((p) => p.image)],
+        prompt,
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(180000)]),
+        list.find((m) => m.id === model),
+        true,
+      )
+      ctrl.signal.throwIfAborted()
+      const picture = await composite(src, result.image, lines, true)
+      ctrl.signal.throwIfAborted()
+      if (scope.size >= 4) scope.delete(scope.keys().next().value!)
+      scope.set(prompt, picture)
+    } catch (error) {
+      if (!ctrl.signal.aborted) {
+        authorize(undefined)
+        const status = (error as Error).message
+        notify(
+          status === '401' || status === '403'
+            ? t('Preview denied. Check your API key.', 'Aperçu refusé. Vérifiez la clé API.')
+            : t(
+                'Preview failed. Check your model and credits. No automatic retry.',
+                'Échec de l’aperçu. Vérifiez le modèle et les crédits. Aucun nouvel essai automatique.',
+              ),
+        )
+      }
+    } finally {
+      if (active.current === ctrl) {
+        active.current = null
+        setLoading(false)
+      }
+    }
+  }
+
+  // Count time spent waiting on an earlier edit towards the pause between selections.
+  const due = useRef(0)
+  useEffect(() => {
+    due.current = performance.now() + 1200
+  }, [scope, prompt, auto, paused])
+
+  // Never overlap paid edits. While one runs, only the newest brief can be queued.
+  useEffect(() => {
+    if (!auto || paused || loading || image) return
+    const id = window.setTimeout(
+      () => {
+        if (!document.hidden) void start(true)
+        else stop()
+      },
+      Math.max(0, due.current - performance.now()),
+    )
+    return () => window.clearTimeout(id)
+  }, [scope, prompt, auto, paused, loading, image])
+  return { image, loading, auto, model, start, stop }
+}

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { server } from '../apps/server/index.mjs'
-import { buildRequest, unpack } from '../packages/core/providers.mjs'
+import { buildRequest, unpack, relay } from '../packages/core/providers.mjs'
 const img = 'data:image/png;base64,AAAA'
 const body = {
   provider: 'openai',
@@ -48,4 +48,20 @@ test('Usable health check and real server response parsing', async () => {
   assert.equal((await app.inject('/health')).json().ok, true)
   assert.equal((await app.inject({ method: 'POST', url: '/api/edit', payload: body })).json().image, img)
   await app.close()
+})
+test('Preview settings reach each image API without lowering final quality', () => {
+  const preview = relay.parse({ ...body, quick: true })
+  const [, draft] = buildRequest(preview)
+  assert.equal(draft.body.get('quality'), 'low')
+  assert.equal(draft.body.get('output_format'), 'jpeg')
+  assert.equal(buildRequest(body)[1].body.has('quality'), false)
+  assert.equal(
+    unpack('openai', { data: [{ b64_json: '/9j/AAAA' }] }).image,
+    'data:image/jpeg;base64,/9j/AAAA',
+  )
+  const config = (provider, quick) => JSON.parse(buildRequest({ ...preview, provider, quick })[1].body)
+  assert.equal(config('gemini', true).generationConfig.imageConfig.imageSize, '512')
+  assert.equal(config('openrouter', true).resolution, '512')
+  assert.equal(config('gemini', false).generationConfig.imageConfig, undefined)
+  assert.equal(config('openrouter', false).resolution, undefined)
 })

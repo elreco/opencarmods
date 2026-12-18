@@ -15,6 +15,7 @@ import {
   Plug,
   PlugZap,
   ListChecks,
+  PencilLine,
   Share2,
   FolderOpen,
   ImagePlus,
@@ -39,6 +40,7 @@ import '@fontsource-variable/manrope/index.css'
 import './styles.css'
 import { projects, archive, restore, uid, demo, useLang, type Project } from './storage'
 import { RenderProgress } from './RenderProgress'
+import { useQuickPreview } from './useQuickPreview'
 import { Wheel } from './Automotive'
 import { Canvas } from './Canvas'
 import { Connections } from './Connections'
@@ -56,6 +58,7 @@ import {
   type Choice,
 } from './ai'
 
+const emptyDraft: NonNullable<Project['draft']> = { mods: {}, parts: [], lines: [] }
 const github = 'https://github.com/elreco/opencarmods'
 function App() {
   const { fr, toggle } = useLang(),
@@ -64,6 +67,7 @@ function App() {
     [ready, loaded] = useState(false),
     [items, setItems] = useState<Project[]>([])
   const [saved, setSaved] = useState<Project | null>()
+  const [details, setDetails] = useState(false)
   const [more, setMore] = useState(false)
   const [dialog, open] = useState(''),
     [msg, show] = useState(''),
@@ -77,7 +81,8 @@ function App() {
     [list, setList] = useState<Choice[]>([])
   const [paint, setPaint] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [returnToReview, resume] = useState(false)
+  const [returnDialog, resume] = useState('')
+  const [automatic, setAutomatic] = useState(false)
   const [provider, selectProvider] = useState<Provider>('openrouter'),
     [busy, wait] = useState(false),
     [prompt, setPrompt] = useState(''),
@@ -107,7 +112,7 @@ function App() {
   const current = p.versions[p.index],
     src = current.image,
     base = p.versions[baseIndex]?.image || p.versions[0].image
-  const draft = p.draft ?? { mods: {}, parts: [], lines: [] }
+  const draft = p.draft ?? emptyDraft
   const { mods, parts: photos, lines } = draft
   const refs = photos.map((part) => part.image)
   const all = categories(t),
@@ -119,13 +124,28 @@ function App() {
   const summary = count === 1 ? changes[0].description : count + t(' changes', ' modifications')
   const choice = list.find((m) => m.id === models.openrouter)
   const connected = !!keys[provider]
+  const quick = useQuickPreview({
+    project: p,
+    provider,
+    draft,
+    enabled: ready && count > 0 && connected,
+    paused: !!dialog || paint || busy || loading || details,
+    list,
+    t,
+    notify,
+  })
   const selectedRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const row = selectedRow.current
     if (row) row.scrollIntoView({ block: 'nearest' })
   }, [cat, mods, photos])
   function update(patch: Partial<typeof draft>) {
-    setP({ ...p, draft: { ...draft, ...patch } })
+    const next = { ...draft, ...patch }
+    if (!next.parts.length && !Object.keys(next.mods).length) {
+      delete next.refinements
+      setDetails(false)
+    }
+    setP({ ...p, draft: next })
   }
   function change(values: Settings) {
     const settings = { ...mods[cat], ...values }
@@ -155,7 +175,7 @@ function App() {
     tab(i)
   }
   function connect(fromReview = false) {
-    resume(fromReview)
+    resume(fromReview ? 'review' : dialog === 'quick' ? 'quick' : '')
     open('ai')
   }
   const error = () =>
@@ -181,6 +201,7 @@ function App() {
     }
   }
   function go(project: Project) {
+    setDetails(false)
     switchTool(0)
     setPaint(false)
     baseSelect(0)
@@ -193,20 +214,27 @@ function App() {
     setP({ ...p, index, draft: { ...draft, lines: [] } })
     if (index === baseIndex) baseSelect(0)
   }
+  function keepPreview() {
+    if (quick.image) add(quick.image, t('Preview · ', 'Aperçu · ') + summary, brief(draft))
+  }
   function add(image: string, name: string, instruction?: string) {
     if (p.versions.length >= 100) {
       notify(t('Project full. Start a new project.', 'Projet plein. Créez un projet.'))
       return
     }
+    setDetails(false)
     setP({
       ...p,
       draft: instruction ? undefined : { ...draft, lines: [] },
       index: p.versions.length,
-      versions: [...p.versions, { image, name, prompt: instruction }],
+      versions: [
+        ...p.versions,
+        { image, name, prompt: instruction, sourceIndex: instruction ? p.index : undefined },
+      ],
       updated: Date.now(),
     })
     setPaint(false)
-    open('')
+    if (dialog !== 'export') open('')
   }
   useEffect(() => {
     document.documentElement.lang = fr ? 'fr' : 'en'
@@ -231,7 +259,17 @@ function App() {
       .catch(() => notify('OpenRouter OAuth error'))
   }, [])
   useEffect(() => {
-    if (ready) void keep(p)
+    if (!ready) return
+    // Slider and keyboard updates should not rewrite a large project on each event.
+    if (
+      !p.draft ||
+      (!p.draft.lines.length && !Object.keys(p.draft.mods).length && !p.draft.parts.length)
+    ) {
+      void keep(p)
+      return
+    }
+    const timer = window.setTimeout(() => void keep(p), 120)
+    return () => window.clearTimeout(timer)
   }, [p, ready])
   useEffect(() => {
     if (dialog === 'garage') void refresh()
@@ -296,8 +334,8 @@ function App() {
       if ((e as Error).name !== 'AbortError') notify(t('Export failed', 'Export impossible'))
     }
   }
-  function review() {
-    if (!count || loading || !ready || busy) return
+  function review(preview = false) {
+    if (!count || loading || !ready || busy || quick.loading) return
     if (p.versions.length >= 100) {
       notify(t('Project full. Start a new project.', 'Projet plein. Créez un projet.'))
       return
@@ -310,6 +348,12 @@ function App() {
           'Masque vide. Peignez une zone ou effacez le masque.',
         ),
       )
+      return
+    }
+    quick.stop()
+    if (preview) {
+      setAutomatic(false)
+      open('quick')
       return
     }
     assist(false)
@@ -369,6 +413,7 @@ function App() {
     }
   }
   const headings: Record<string, string> = {
+    quick: t('AI preview', 'Aperçu IA'),
     ai: t('AI connections', 'Connexions IA'),
     garage: t('My garage', 'Mon garage'),
     export: t('Export & share', 'Exporter et partager'),
@@ -539,6 +584,12 @@ function App() {
           <section className="center">
             <Canvas
               key={p.id}
+              quick={quick}
+              openQuick={() => review(true)}
+              saveQuick={keepPreview}
+              rendered={!!current.prompt}
+              original={p.versions[current.sourceIndex ?? 0]?.image || src}
+              review={review}
               titleButton={
                 <button
                   className="title plain"
@@ -632,7 +683,7 @@ function App() {
                 ))}
                 <button
                   className="add"
-                  disabled={!count || loading}
+                  disabled={!count || loading || quick.loading}
                   title={t('New version', 'Nouvelle version')}
                   onClick={() => review()}
                 >
@@ -852,6 +903,43 @@ function App() {
               )}
             </motion.div>
             <section className="build" aria-label={t('Selected changes', 'Modifications choisies')}>
+              {count > 0 && (
+                <div className="refinements">
+                  <button className="plain" aria-expanded={details} onClick={() => setDetails(!details)}>
+                    <PencilLine />
+                    {draft.refinements?.trim()
+                      ? t('Edit details', 'Modifier les précisions')
+                      : t('Add details', 'Ajouter des précisions')}
+                    <ChevronDown />
+                  </button>
+                  {details && !dialog && (
+                    <div>
+                      <textarea
+                        autoFocus
+                        aria-label={t('Optional details', 'Précisions facultatives')}
+                        maxLength={360}
+                        rows={2}
+                        placeholder={t(
+                          'e.g. Keep the roof and mirrors black',
+                          'Ex. Garder le toit et les rétroviseurs noirs',
+                        )}
+                        value={draft.refinements ?? ''}
+                        onChange={(e) => update({ refinements: e.target.value })}
+                      />
+                      <div className="row">
+                        <span>
+                          {draft.refinements?.length ?? 0}/360 ·{' '}
+                          {t('Included in AI edits', 'Transmis à l’IA')}
+                        </span>
+                        <button className="plain" onClick={() => setDetails(false)}>
+                          <Check />
+                          {t('Done', 'Terminer')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="row buildHead">
                 <ListChecks />
                 <b>{t('Your build', 'Modifications')}</b>
@@ -866,8 +954,8 @@ function App() {
                 {!count && (
                   <p>
                     {t(
-                      'Select changes here, then generate one AI preview.',
-                      'Choisissez vos modifications, puis générez un seul rendu IA.',
+                      'Select changes, then preview or render them together.',
+                      'Choisissez des modifications, puis lancez un aperçu ou un rendu.',
                     )}
                   </p>
                 )}
@@ -897,22 +985,32 @@ function App() {
               </div>
               {count > 0 && (
                 <p className="statusLine" role="status">
-                  {connected
+                  {quick.auto
                     ? t(
-                        'All changes will render together after confirmation.',
-                        'Un seul rendu après confirmation.',
+                        'Auto preview on · Each update can cost credits.',
+                        'Aperçu auto · Chaque essai peut coûter des crédits.',
                       )
-                    : t(
-                        'Connect an AI to render these changes.',
-                        'Connectez une IA pour générer le rendu.',
-                      )}
+                    : quick.image
+                      ? t(
+                          'Keep the preview or render again at full quality.',
+                          'Gardez l’aperçu ou relancez en qualité finale.',
+                        )
+                      : connected
+                        ? t(
+                            'All changes will render together after confirmation.',
+                            'Un seul rendu après confirmation.',
+                          )
+                        : t(
+                            'Connect AI to preview or render.',
+                            'Connectez une IA pour l’aperçu ou le rendu.',
+                          )}
                 </p>
               )}
             </section>
             <div className="generate">
               <button
                 className="primary wide"
-                disabled={!count || !ready || loading}
+                disabled={!count || !ready || loading || quick.loading}
                 onClick={() => review()}
               >
                 <Aperture />
@@ -940,7 +1038,7 @@ function App() {
       <Dialog.Root
         open={!!dialog}
         onOpenChange={(v) => {
-          if (!v && !busy && !loading) open(dialog === 'ai' && returnToReview ? 'review' : '')
+          if (!v && !busy && !loading) open(dialog === 'ai' ? returnDialog : '')
         }}
       >
         <Dialog.Portal>
@@ -959,7 +1057,7 @@ function App() {
                   active: provider,
                   setActive: selectProvider,
                   saving: saved !== null && saved !== p,
-                  close: () => open(returnToReview ? 'review' : ''),
+                  close: () => open(returnDialog),
                   notify,
                   list,
                   setList,
@@ -1000,6 +1098,12 @@ function App() {
                   {t(
                     'Select changes across categories. Your build updates immediately. Review and confirm once to generate the whole image. The shield in Mask hides a plate before sending.',
                     'Choisissez des modifications dans plusieurs catégories. Le récapitulatif se met à jour immédiatement. Vérifiez et confirmez pour générer un seul rendu. Le bouclier dans Masque permet de cacher une plaque avant l’envoi.',
+                  )}
+                </p>
+                <p>
+                  {t(
+                    'AI preview creates a lighter draft. Auto preview sends a new request after you pause. Each image may cost credits. Keep a preview to save it without another generation.',
+                    'Aperçu IA crée une image légère. En mode auto, une pause dans vos réglages déclenche un nouvel envoi. Chaque image peut coûter des crédits. Conservez un aperçu pour l’enregistrer sans nouvelle génération.',
                   )}
                 </p>
                 <p>
@@ -1105,6 +1209,23 @@ function App() {
             {dialog === 'export' && (
               <>
                 <img className="banner" src={src} />
+                {quick.image ? (
+                  <button onClick={keepPreview}>
+                    {t(
+                      'Save preview as a version before exporting',
+                      'Enregistrer l’aperçu comme version avant l’export',
+                    )}
+                  </button>
+                ) : (
+                  !!count && (
+                    <small>
+                      {t(
+                        'Export includes the saved version only. Generate a render to include pending changes.',
+                        'L’export contient la version enregistrée. Générez le rendu pour inclure les modifications en attente.',
+                      )}
+                    </small>
+                  )
+                )}
                 <div className="row gap-2">
                   {['png', 'jpeg', 'webp'].map((f) => (
                     <button key={f} className={format === f ? 'sel' : ''} onClick={() => setFormat(f)}>
@@ -1148,6 +1269,95 @@ function App() {
                 </small>
               </>
             )}
+            {dialog === 'quick' && (
+              <>
+                <div className="reviewPics">
+                  {[src, ...refs].map((s, i) => (
+                    <img key={i} src={s} alt="" />
+                  ))}
+                </div>
+                {!connected || !quick.model ? (
+                  <>
+                    <p className="connectionNotice">
+                      {connected
+                        ? t(
+                            'Quick previews require OpenAI GPT Image, Gemini or OpenRouter. You can still render with this connection.',
+                            'Les aperçus rapides nécessitent OpenAI GPT Image, Gemini ou OpenRouter. Votre connexion permet le rendu final.',
+                          )
+                        : t(
+                            'Connect OpenAI, Gemini or OpenRouter to try your changes on this photo.',
+                            'Connectez OpenAI, Gemini ou OpenRouter pour essayer vos choix sur cette photo.',
+                          )}
+                    </p>
+                    <button className="primary" onClick={() => connect()}>
+                      <Plug />
+                      {t('Connect AI', 'Connecter une IA')}
+                    </button>
+                    {connected && (
+                      <button onClick={() => review()}>
+                        {t('Review changes', 'Vérifier les choix')}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => connect()}>
+                      <PlugZap />
+                      {providers[provider]} ·{' '}
+                      {provider === 'openai'
+                        ? t('Low · JPEG', 'Basse qualité · JPEG')
+                        : 'Flash · 512 px'}
+                      <ChevronRight />
+                    </button>
+                    <small>{quick.model}</small>
+                    <p>
+                      {t(
+                        'This sends the photos above and all selected changes to the preview model. Each preview may cost credits. You can keep it or generate a separate final render that may look different.',
+                        'Les photos ci-dessus et tous vos choix seront envoyés au modèle indiqué. Chaque aperçu peut coûter des crédits. Vous pourrez le conserver ou générer un rendu final qui pourra différer.',
+                      )}
+                    </p>
+                    {lines.length > 0 && (
+                      <small>
+                        {t(
+                          'The full photo is sent. The mask is applied locally afterwards.',
+                          'La photo entière est envoyée. Le masque est appliqué ensuite sur cet appareil.',
+                        )}
+                      </small>
+                    )}
+                    {draft.refinements?.trim() && <p className="reviewDetails">{draft.refinements}</p>}
+                    <label className="autoPreview">
+                      <input
+                        type="checkbox"
+                        checked={automatic}
+                        onChange={(e) => setAutomatic(e.target.checked)}
+                      />
+                      {t('Auto preview for this photo', 'Aperçu auto pour cette photo')}
+                    </label>
+                    {automatic && (
+                      <small>
+                        {t(
+                          'After a short pause, each new selection sends another paid request. Stopping cannot guarantee a refund.',
+                          'Après une courte pause, chaque nouvelle sélection déclenche un autre envoi payant. L’arrêt ne garantit pas de remboursement.',
+                        )}
+                      </small>
+                    )}
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        setDetails(false)
+                        open('')
+                        void quick.start(automatic)
+                      }}
+                    >
+                      <Aperture />
+                      {automatic
+                        ? t('Start auto preview', 'Démarrer les aperçus auto')
+                        : t('Generate preview', 'Générer l’aperçu')}
+                    </button>
+                  </>
+                )}
+              </>
+            )}
             {dialog === 'review' && (
               <>
                 {busy ? (
@@ -1177,6 +1387,12 @@ function App() {
                         </div>
                       ))}
                     </div>
+                    {draft.refinements?.trim() && (
+                      <div className="reviewDetails">
+                        <b>{t('Additional details', 'Précisions')}</b>
+                        <p>{draft.refinements.trim()}</p>
+                      </div>
+                    )}
                     <details open={assistant === false && prompt !== brief(draft)}>
                       <summary>
                         {t('View generated instructions', 'Voir les instructions générées')}

@@ -8,6 +8,7 @@ export const job = z.object({
   prompt: z.string().trim().min(1).max(5000),
 })
 export const relay = job.extend({
+  quick: z.boolean().optional(),
   provider: z.enum(['openai', 'gemini', 'claude', 'custom']),
   model: z.string().regex(/^[a-zA-Z0-9._/-]{1,100}$/),
   key: z
@@ -25,7 +26,7 @@ export const defaults = {
   codex: 'ChatGPT',
 }
 export const split = (url) => ({ mimeType: url.slice(5, url.indexOf(';')), data: url.split(',')[1] })
-export function buildRequest({ provider, model, key, prompt, images }, custom) {
+export function buildRequest({ provider, model, key, prompt, images, quick = false }, custom) {
   let headers = { 'content-type': 'application/json' },
     body,
     url
@@ -60,7 +61,10 @@ export function buildRequest({ provider, model, key, prompt, images }, custom) {
     url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent'
     body = {
       contents: [{ parts: [...images.map((i) => ({ inlineData: split(i) })), { text: prompt }] }],
-      generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+      generationConfig: {
+        responseModalities: ['TEXT', 'IMAGE'],
+        ...(quick && { imageConfig: { imageSize: '512' } }),
+      },
     }
   } else {
     headers.authorization = 'Bearer ' + key
@@ -71,6 +75,7 @@ export function buildRequest({ provider, model, key, prompt, images }, custom) {
         prompt,
         input_references: images.map((url) => ({ type: 'image_url', image_url: { url } })),
         response_format: 'b64_json',
+        ...(quick && { resolution: '512' }),
       }
     } else {
       if (provider === 'custom' && !custom) throw Error('disabled')
@@ -78,6 +83,10 @@ export function buildRequest({ provider, model, key, prompt, images }, custom) {
       const form = new FormData()
       form.set('model', model)
       form.set('prompt', prompt)
+      if (quick && provider === 'openai') {
+        form.set('quality', 'low')
+        form.set('output_format', 'jpeg')
+      }
       images.forEach((v, i) => {
         const { data, mimeType } = split(v)
         form.append(
@@ -99,7 +108,19 @@ export function unpack(provider, result) {
   } else {
     const part = result.candidates?.[0]?.content?.parts?.find((x) => x.inlineData)?.inlineData
     const b64 = part?.data || result.data?.[0]?.b64_json
-    if (b64) return { image: 'data:' + (part?.mimeType || 'image/png') + ';base64,' + b64 }
+    if (b64)
+      return {
+        image:
+          'data:' +
+          (part?.mimeType ||
+            (b64.startsWith('/9j/')
+              ? 'image/jpeg'
+              : b64.startsWith('UklGR')
+                ? 'image/webp'
+                : 'image/png')) +
+          ';base64,' +
+          b64,
+      }
   }
   throw Error('Empty response')
 }

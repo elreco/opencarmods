@@ -11,6 +11,12 @@ The browser owns the project. A stateless Fastify process serves the built Vite 
 5. Fit the returned image to the working canvas. Composite only the selected area when a mask exists. Export the version in PNG internally. For large changes in aspect ratio, inspect alignment before saving or sharing.
 6. Reopen or fork any saved version. Project format 1 is a ZIP with a stored project.json containing title, format, index and an array of image, name and optional prompt fields. At most 100 versions and 100 MB of uncompressed JSON. Built-in images are identified by their bundled paths.
 
+## Preview lifecycle
+
+The browser builds the same edit brief from controls, optional details and reference locations for both quality levels. Preview inputs are limited to a 960 px long edge for the vehicle and 640 px for parts. OpenRouter receives the direct request. The relay translates the optional `quick` flag into provider-specific image settings for OpenAI and Gemini. The browser composites the result locally and keeps up to four JPEG previews in memory per active input set.
+
+The opt-in automatic mode waits 1.2 seconds after the last selection and allows one in-flight request. It pauses for dialogs, mask editing and text entry. Only the current brief can display an image. A source, mask, reference or connection change invalidates both the cache and automatic consent. Cancellation and errors disable automatic requests. Keeping a preview adds a version without a model call.
+
 ## Network contracts
 
 | Route | Request | Result |

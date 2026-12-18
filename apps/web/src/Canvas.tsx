@@ -14,9 +14,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Shield,
+  LoaderCircle,
 } from 'lucide-react'
 import { drawMask, type Stroke } from './images'
 import type { Translate } from './options'
+import type { useQuickPreview } from './useQuickPreview'
 export function Canvas({
   t,
   src,
@@ -25,6 +27,12 @@ export function Canvas({
   base,
   demo,
   pending,
+  quick,
+  openQuick,
+  saveQuick,
+  original,
+  rendered,
+  review,
   lines,
   setLines,
   paint,
@@ -38,12 +46,22 @@ export function Canvas({
   base: string
   demo: boolean
   pending: number
+  quick: ReturnType<typeof useQuickPreview>
+  openQuick: () => void
+  saveQuick: () => void
+  original: string
+  rendered: boolean
+  review: () => void
   lines: Stroke[]
   setLines: (v: Stroke[]) => void
   paint: boolean
   setPaint: (p: boolean) => void
   hide: () => void
 }) {
+  const [showSource, setSource] = useState(false)
+  const live = !!quick.image && !showSource && !paint
+  const display = live ? quick.image! : showSource && !pending && rendered && !paint ? original : src
+  const reference = live ? src : base
   const [before, setBefore] = useState(false),
     [side, setSide] = useState(false),
     [split, setSplit] = useState(48),
@@ -58,6 +76,10 @@ export function Canvas({
   const [dims, setDims] = useState([1600, 1000]),
     [size, setSize] = useState([800, 500]),
     wrap = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    setSource(false)
+    setBefore(false)
+  }, [src, quick.image, pending])
   const widthRatio = size[0] / dims[0],
     heightRatio = size[1] / dims[1]
   // Keep the entire imported photo accessible. Only the demo has known safe margins.
@@ -88,8 +110,8 @@ export function Canvas({
     if (mask.current) drawMask(mask.current, lines)
   }, [lines, dims, paint, before, side])
   useEffect(() => {
-    if (src === base) setBefore(false)
-  }, [src, base])
+    if (!live && display === base) setBefore(false)
+  }, [display, base, live])
   function adjust(n: number) {
     setZoom(Math.min(4, Math.max(1, n)))
     setPan([0, 0])
@@ -99,6 +121,7 @@ export function Canvas({
     const r = e.currentTarget.getBoundingClientRect()
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
   }
+  const modeSwitch = !paint && !before
   return (
     <div
       className={
@@ -106,16 +129,17 @@ export function Canvas({
         (full ? 'full ' : '') +
         (paint ? 'painting ' : '') +
         (before ? 'comparing ' : '') +
+        (modeSwitch ? 'withModes ' : '') +
         (immersive ? 'immersive' : '')
       }
       ref={wrap}
     >
-      {immersive && !before && <img className="backdrop" alt="" src={src} />}
+      {immersive && !before && <img className="backdrop" alt="" src={display} />}
 
       {before && side ? (
         <div className="pair">
-          <img src={base} alt={t('Before', 'Avant')} />
-          <img src={src} alt={t('After', 'Après')} />
+          <img src={reference} alt={t('Before', 'Avant')} />
+          <img src={display} alt={t('After', 'Après')} />
         </div>
       ) : (
         <div
@@ -143,19 +167,19 @@ export function Canvas({
           onLostPointerCapture={() => (drag.current = [])}
         >
           <img
-            src={src}
+            src={display}
             draggable={false}
             onLoad={(e) => setDims([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
             alt={t('Vehicle preview', 'Aperçu du véhicule')}
           />
           {before && (
             <img
-              src={base}
+              src={reference}
               draggable={false}
               style={{ clipPath: 'inset(0 ' + (100 - split) + '% 0 0)' }}
             />
           )}
-          {!before && (
+          {paint && !before && (
             <canvas
               ref={mask}
               width={dims[0]}
@@ -225,7 +249,7 @@ export function Canvas({
           </div>
         )}
         <div className="row gap-2">
-          {!paint && src !== base && (
+          {!paint && (live || display !== base) && (
             <button
               className={'glass ' + (before ? 'sel' : '')}
               onClick={() => {
@@ -246,6 +270,26 @@ export function Canvas({
           </button>
         </div>
       </div>
+      {modeSwitch && (quick.loading || quick.auto || live) && (
+        <div className="previewState row" role="status">
+          {quick.loading ? (
+            <>
+              <LoaderCircle />
+              {t('Generating preview…', 'Création de l’aperçu…')}
+            </>
+          ) : live ? (
+            <button onClick={saveQuick}>
+              <Check />
+              {t('Keep preview', 'Conserver l’aperçu')}
+            </button>
+          ) : null}
+          {(quick.auto || quick.loading) && (
+            <button onClick={quick.stop}>
+              {quick.loading ? t('Cancel', 'Annuler') : t('Auto on · Stop', 'Auto actif · Arrêter')}
+            </button>
+          )}
+        </div>
+      )}
       {before ? (
         <div className="labels">
           <b>{t('Before', 'Avant')}</b>
@@ -301,14 +345,42 @@ export function Canvas({
               <div className="row edits">
                 {historyControls}
                 <button
+                  title={t('Mask', 'Masque')}
                   className={'glass ' + (lines.length ? 'sel' : '')}
                   onClick={() => setPaint(true)}
                 >
                   <Brush />
-                  {t('Mask', 'Masque')}
-                  {lines.length ? ' •' : ''}
+                  <span>
+                    {t('Mask', 'Masque')}
+                    {lines.length ? ' •' : ''}
+                  </span>
                 </button>
               </div>
+              {modeSwitch && (
+                <div className="modes glass row" role="group" aria-label={t('View', 'Affichage')}>
+                  <button
+                    aria-pressed={!live && (showSource || !!pending || !rendered)}
+                    onClick={() => setSource(true)}
+                  >
+                    {t('Original', 'Original')}
+                  </button>
+                  <button
+                    aria-pressed={live}
+                    disabled={!pending || quick.loading}
+                    onClick={() => (quick.image ? setSource(false) : openQuick())}
+                  >
+                    <i />
+                    {t('AI preview', 'Aperçu IA')}
+                  </button>
+                  <button
+                    disabled={quick.loading || (!pending && !rendered)}
+                    aria-pressed={!pending && rendered && !showSource}
+                    onClick={() => (pending ? review() : setSource(false))}
+                  >
+                    {pending ? t('Final render', 'Rendu final') : t('AI render', 'Rendu IA')}
+                  </button>
+                </div>
+              )}
               <div className="glass row tools zoom">
                 <button title="−" onClick={() => adjust(zoom - 0.25)} disabled={zoom === 1}>
                   <Minus />

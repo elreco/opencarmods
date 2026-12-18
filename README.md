@@ -11,10 +11,15 @@ Try a different finish, swap a wheel design, lower the ride height or bring in a
 ## Try it in one minute
 
 1. Upload a JPEG, PNG, WebP or AVIF, or use the demo. The three demo versions are existing photos.
-2. Select a paint color and finish, then choose wheels and a suspension setup. **Your build** updates immediately. Each category keeps its own settings. The photo changes only after rendering.
+2. Select a paint color and finish, then choose wheels and a suspension setup. **Your build** updates immediately. Each category keeps its own settings. Use **Add details** to refine selected changes, for example “keep the mirror caps black”.
 3. In **Parts**, add up to three reference photos and pick their locations. Click a build row to edit it or the × to remove it.
-4. Choose **Review changes**. Check the images, automatically generated instructions and destination. Connect an image provider and confirm with **Send & generate** for one combined render. You can also use **Manual transfer to ChatGPT**. No requests to generate images run while you configure the build.
-5. The garage saves versions and pending selections, including reference photos, in this browser. Download a PNG, JPEG, WebP or split image. Back up the entire project with **Export → Save project file**. Reopen it with **Upload photo**.
+4. For a lighter test, choose **AI preview**. Review the model and photos before sending. **Keep preview** saves that image as a version without a second request.
+5. For full quality, choose **Review changes**. Check the images, automatically generated instructions and destination. Connect an image provider and confirm with **Send & generate** for one combined render. You can also use **Manual transfer to ChatGPT**. The full render starts from the working photo and may differ from the preview.
+6. The garage saves versions and pending selections, including reference photos, in this browser. Download a PNG, JPEG, WebP or split image. Back up the entire project with **Export → Save project file**. Reopen it with **Upload photo**.
+
+**Auto preview** is off by default. Enabling it for a photo allows further paid requests after a 1.2 second pause in changes. Finish editing details with **Done** to resume. Stop it on the canvas. Changing the source, reference photos, mask or connection disables it. Cancellation may still incur charges. The last four previews are cached in memory for the current inputs.
+
+Previews use the connected GPT Image model at low quality with OpenAI or Gemini 3.1 Flash Image at 512 resolution with Google or OpenRouter. The final model selection stays unchanged. Codex and custom endpoints use the normal review flow.
 
 Preview size and stance are visual approximations. Check physical fitment independently. Models may change details or miss part geometry. Brush a mask to limit the result to selected pixels. The model still receives the full working photo.
 

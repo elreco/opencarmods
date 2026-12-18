@@ -82,8 +82,8 @@ function maskFor(c: HTMLCanvasElement, lines: Stroke[]) {
   drawMask(m, lines)
   return m
 }
-export async function composite(src: string, edit: string, lines: Stroke[]) {
-  const c = await resize(src),
+export async function composite(src: string, edit: string, lines: Stroke[], quick = false) {
+  const c = await resize(src, quick ? 1024 : undefined),
     g = c.getContext('2d')!,
     img = await picture(edit)
   const layer = canvas(c.width, c.height),
@@ -94,7 +94,7 @@ export async function composite(src: string, edit: string, lines: Stroke[]) {
     ctx.drawImage(maskFor(c, lines), 0, 0)
   }
   g.drawImage(layer, 0, 0)
-  return c.toDataURL('image/png')
+  return quick ? c.toDataURL('image/jpeg', 0.94) : c.toDataURL('image/png')
 }
 export async function redact(src: string, lines: Stroke[]) {
   const c = await resize(src)

@@ -83,18 +83,27 @@ export async function estimate(model: string) {
     String(price.unit)
   )
 }
+export function previewModel(provider: Provider) {
+  if (provider === 'openai' && models.openai.startsWith('gpt-image-')) return models.openai
+  if (provider === 'gemini') return 'gemini-3.1-flash-image'
+  if (provider === 'openrouter') return 'google/gemini-3.1-flash-image'
+}
 export async function generate(
   provider: Provider,
   sources: string[],
   prompt: string,
   signal: AbortSignal,
   choice?: Choice,
+  quick = false,
 ) {
   const key = keys[provider],
-    model = models[provider]
-  const pics = await Promise.all(sources.map((s, i) => resize(s, i ? 1024 : 1800)))
-  const images = pics.map((c) => c.toDataURL('image/jpeg', 0.95))
-  const body = { key, provider, model, images, prompt }
+    model = quick ? previewModel(provider) : models[provider]
+  if (!model) throw Error('Unsupported model')
+  const pics = await Promise.all(
+    sources.map((s, i) => resize(s, quick ? (i ? 640 : 960) : i ? 1024 : 1800)),
+  )
+  const images = pics.map((c) => c.toDataURL('image/jpeg', quick ? 0.88 : 0.95))
+  const body = { key, provider, model, images, prompt, ...(quick && { quick }) }
   let url = '/api/edit',
     init: RequestInit = {
       method: 'POST',

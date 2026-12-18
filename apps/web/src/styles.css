@@ -2236,3 +2236,221 @@ label select {
 .stage.painting .title {
   display: none;
 }
+.stage {
+  container-type: inline-size;
+}
+
+.stage .modes {
+  padding: 3px;
+  gap: 2px;
+  height: 36px;
+  background: #0e0f12bc;
+  box-shadow:
+    0 3px 14px #0002,
+    inset 0 1px #ffffff0f;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 11px;
+}
+.modes button {
+  height: 28px;
+  font-size: 11px;
+  color: #d5d5d7;
+  gap: 5px;
+  padding-inline: 11px;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+}
+.modes button[aria-pressed='true'] {
+  background: #ffffff21;
+  color: white;
+  box-shadow: inset 0 0 0 1px #fff1;
+}
+.modes i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.previewState {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(clamp(18px, 2.7vh, 32px) + 43px);
+  backdrop-filter: blur(8px);
+  color: white;
+  font-size: 10px;
+  font-weight: 450;
+  gap: 7px;
+  padding: 4px 7px;
+  background: #101114d6;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px #ffffff18;
+}
+.previewState button {
+  background: #ffffff10;
+  border: none;
+  padding: 0 7px;
+  font-size: 11px;
+  height: 25px;
+  color: white;
+  gap: 4px;
+}
+.previewState button svg {
+  width: 13px;
+  color: var(--accent);
+}
+.previewState > svg {
+  animation: spin 1s linear infinite;
+  color: var(--accent);
+  width: 14px;
+}
+.autoPreview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.autoPreview input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.refinements {
+  margin-bottom: 10px;
+}
+.refinements button.plain {
+  font-size: 11px;
+  height: 21px;
+}
+.refinements button svg {
+  width: 14px;
+}
+.refinements button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.refinements textarea {
+  border-radius: 8px;
+  border: 1px solid var(--outline);
+  width: 100%;
+  margin-top: 7px;
+  resize: none;
+  outline: none;
+  padding: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    12px/1.5 'Inter Variable',
+    sans-serif;
+}
+.refinements textarea:focus {
+  border-color: var(--accent-border);
+}
+.refinements .row {
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--quiet);
+}
+.refinements .row button {
+  color: var(--accent-text);
+}
+.reviewDetails {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.reviewDetails p {
+  margin-top: 3px;
+}
+@container (max-width:680px) {
+  .stage .modes {
+    height: 29px;
+    padding: 2px;
+    gap: 0;
+    border-radius: 8px;
+  }
+  .modes button {
+    height: 23px;
+    padding-inline: 6px;
+    font-size: 10px;
+  }
+  .withModes .edits {
+    gap: 4px;
+  }
+  .withModes .edits .glass:not(.undo) {
+    gap: 0;
+    padding: 0;
+    width: 28px;
+  }
+  .withModes .edits .glass span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .withModes .tools button {
+    padding: 0 5px;
+  }
+  .previewState {
+    bottom: 44px;
+    font-size: 9px;
+  }
+}
+@container (max-width:455px) {
+  .withModes .zoom button:nth-child(2) {
+    display: none;
+  }
+  .withModes .tools button {
+    padding: 0 4px;
+    width: 23px;
+  }
+  .stage .modes {
+    left: 54%;
+  }
+  .modes button {
+    padding-inline: 5px;
+    font-size: 9.5px;
+  }
+  .previewState {
+    left: 54%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+@container (max-width:364px) {
+  .withModes .zoom {
+    display: none;
+  }
+  .stage .modes {
+    position: static;
+    transform: none;
+  }
+  .previewState {
+    left: auto;
+    transform: none;
+    right: 13px;
+  }
+}
+@media (max-width: 800px), (max-height: 650px) {
+  .refinements {
+    margin-bottom: 4px;
+  }
+  .refinements > div {
+    position: absolute;
+    z-index: 4;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    background: var(--panel);
+    padding: 10px var(--inset);
+    border-top: 1px solid var(--outline);
+    box-shadow: 0 -10px 24px #0003;
+  }
+  .build {
+    position: relative;
+  }
+}

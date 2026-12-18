@@ -11,6 +11,7 @@ const version = z.object({
     .max(32000000)
     .regex(/^(?:data:image\/(?:jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*|\/(?:gt3|wheels|silver)\.webp)$/),
   name: z.string().max(120),
+  sourceIndex: z.number().int().nonnegative().optional(),
   prompt: z.string().max(6000).optional(),
 })
 const schema = z
