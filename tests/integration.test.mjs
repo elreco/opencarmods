@@ -65,10 +65,11 @@ test('Preview settings reach each image API without lowering final quality', () 
   assert.equal(config('gemini', false).generationConfig.imageConfig, undefined)
   assert.equal(config('openrouter', false).resolution, undefined)
 })
-test('OpenAI streams two sanitized preview frames then the final image in one request', async () => {
+test('OpenAI streams partial frames at final quality in one request', async () => {
   let calls = 0
   const app = await server(async (_, options) => {
     calls++
+    assert.equal(options.body.has('quality'), false)
     assert.equal(options.body.get('stream'), 'true')
     assert.equal(options.body.get('partial_images'), '2')
     const event = (type) =>
@@ -91,7 +92,7 @@ test('OpenAI streams two sanitized preview frames then the final image in one re
     const result = await app.inject({
       method: 'POST',
       url: '/api/edit',
-      payload: { ...body, quick: true, progress: true },
+      payload: { ...body, progress: true },
     })
     assert.equal(result.statusCode, 200)
     assert.equal(calls, 1)

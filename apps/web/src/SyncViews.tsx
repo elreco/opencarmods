@@ -1,3 +1,5 @@
+import { switchVersion } from './views'
+import { ProviderMark } from './ProviderMark'
 import { useEffect, useRef, useState } from 'react'
 import { Check, LoaderCircle, Layers } from 'lucide-react'
 import { models, generate, hasKey, providers } from './ai'
@@ -39,7 +41,11 @@ export function SyncViews({
     source.lookId ? v.versions.findIndex((ver) => ver.lookId === source.lookId) : -1,
   )
   const blocked = all.map(
-    (v, i) => linked[i] !== -1 || v.versions.length >= 100 || !!v.draft?.lines?.length,
+    (v, i) =>
+      !!v.interior !== !!p.interior ||
+      linked[i] !== -1 ||
+      v.versions.length >= 100 ||
+      !!v.draft?.lines?.length,
   )
   async function run() {
     if (!picked.length || busy || ctrl.current || unsupported) return
@@ -61,11 +67,13 @@ export function SyncViews({
         const v = all[i],
           photo = v.versions[0].image
         sent = false
-        report(viewLabel(v, i, t) + t(' · Detecting car…', ' · Repérage…'))
-        const mask = await batchAreas(photo, v.protectedIndex === 0 ? v.areas : undefined)
+        if (!v.interior) report(viewLabel(v, i, t) + t(' · Detecting car…', ' · Repérage…'))
+        const mask = v.interior
+          ? undefined
+          : await batchAreas(photo, v.protectedIndex === 0 ? v.areas : undefined)
         abort.signal.throwIfAborted()
-        const lines = mask({ ...build, lines: [] })
-        if (!lines.length || !hasSelection(lines)) throw Error()
+        const lines = mask ? mask({ ...build, lines: [] }) : []
+        if (!v.interior && (!lines.length || !hasSelection(lines))) throw Error()
         const prompt =
           brief({ ...build, lines }) +
           '\nEdit only what is visible from this camera angle. Never rotate the vehicle to reveal a hidden part.' +
@@ -85,11 +93,10 @@ export function SyncViews({
           model,
         )
         abort.signal.throwIfAborted()
-        const image = await composite(photo, result.image, lines)
+        const image = await composite(photo, result.image, lines, false, v.interior)
         abort.signal.throwIfAborted()
-        next[i] = {
+        const synced = {
           ...v,
-          index: v.versions.length,
           versions: [
             ...v.versions,
             {
@@ -104,6 +111,7 @@ export function SyncViews({
             },
           ],
         }
+        next[i] = switchVersion(synced, v.versions.length)
         update(withViews(p, next))
         pick((old) => old.filter((k) => k !== i))
       }
@@ -143,6 +151,7 @@ export function SyncViews({
         <div>
           <b>{source.name}</b>
           <small>
+            <ProviderMark id={provider} />
             {providers[provider]} · {models[provider]}
           </small>
           <small>
@@ -160,7 +169,7 @@ export function SyncViews({
       </p>
       <div className="viewGrid">
         {all.map((v, i) => {
-          if (i === current) return null
+          if (i === current || !!v.interior !== !!p.interior) return null
           const cached = linked[i],
             active = picked.includes(i)
           return (
@@ -173,13 +182,7 @@ export function SyncViews({
               onClick={() => {
                 if (cached >= 0) {
                   const copy = all.slice()
-                  copy[i] = {
-                    ...v,
-                    index: cached,
-                    draft: v.draft
-                      ? { ...v.draft, lines: [], flipSide: false, unrestricted: false }
-                      : undefined,
-                  }
+                  copy[i] = switchVersion(v, cached)
                   update(withViews(p, copy))
                   return
                 }

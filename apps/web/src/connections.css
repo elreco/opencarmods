@@ -1,0 +1,236 @@
+.modal.ai {
+  width: min(835px, 94vw);
+  padding: 22px 24px;
+  gap: 0;
+  overflow: hidden;
+}
+.modal.ai .heading {
+  padding-bottom: 18px;
+}
+.ai .settings {
+  min-height: 0;
+  flex-shrink: 1;
+  display: grid;
+  grid-template-columns: 198px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0;
+}
+.providers {
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 5px;
+  border-right: 1px solid var(--edge);
+  padding: 20px 16px 20px 0;
+  overflow: auto;
+}
+.providers button {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 10px;
+  height: auto;
+  min-height: 55px;
+  gap: 11px;
+  padding: 8px 11px;
+  text-align: left;
+  justify-content: flex-start;
+  flex: none;
+  color: var(--text);
+  font-size: 12px;
+}
+.providers button:hover:not(:disabled) {
+  background-color: #ffffff09;
+}
+.providers button.sel {
+  background-color: var(--accent-tint);
+  border-color: #ff6b354d;
+  color: var(--accent-text);
+}
+.providers button > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.providers button small {
+  color: var(--quiet);
+  font-size: 10px;
+  font-weight: 450;
+}
+.providers .providerMark,
+.providers button > svg:not(.activeProvider) {
+  width: 19px !important;
+  height: 19px !important;
+}
+.providers .activeProvider {
+  margin-left: auto;
+  color: var(--accent-text);
+}
+.providerPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: min(398px, 58dvh);
+  padding: 22px 5px 22px 24px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.providerPanel > * {
+  flex: none;
+  min-width: 0;
+}
+.providerPanel:focus-visible {
+  outline-offset: -3px;
+}
+.providerPanel > small.keyNote,
+.providerPanel > small.relayNote {
+  margin-top: -9px;
+}
+.providerPanel .modelPicker {
+  gap: 7px;
+}
+.providerPanel .modelPicker label,
+.providerPanel .keyField {
+  font-size: 13px;
+  font-weight: 600;
+}
+.providerPanel .modelPicker label {
+  margin-bottom: -4px;
+}
+.providerPanel .choice {
+  min-height: 40px;
+  height: auto;
+  padding-block: 8px;
+}
+.providerPanel #modelNote {
+  font-size: 11px;
+  line-height: 1.55;
+}
+.providerPanel #connectionModel > span {
+  display: flex;
+}
+.providerPanel .authAlternative {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--quiet);
+  font-size: 11px;
+}
+.authAlternative:before,
+.authAlternative:after {
+  content: '';
+  height: 1px;
+  background: var(--edge);
+  flex: 1;
+}
+.providerPanel .authActions {
+  margin-top: auto;
+  gap: 10px;
+}
+.providerPanel .authActions button {
+  height: 39px;
+}
+.connectionFoot {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--sub);
+  padding-top: 15px;
+  border-top: 1px solid var(--edge);
+}
+.connectionFoot svg {
+  flex: none;
+  width: 14px;
+}
+.connectionFoot small {
+  font-size: 11px;
+}
+@media (max-width: 700px) {
+  .modal.ai {
+    padding: 16px;
+    width: min(95vw, 515px);
+    max-height: 94dvh;
+  }
+  .modal.ai .heading {
+    font-size: 16px;
+    padding-bottom: 12px;
+  }
+  .ai .settings {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+  }
+  .ai .providers {
+    flex: none;
+    flex-direction: row;
+    width: 100%;
+    padding: 12px 0;
+    gap: 3px;
+    border: 0;
+    border-bottom: 1px solid var(--edge);
+    background: var(--panel);
+    scrollbar-width: thin;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .ai .providers button {
+    position: relative;
+    min-width: 53px;
+    flex: 1 0 auto;
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    height: 56px;
+    padding: 6px 3px;
+    gap: 5px;
+    font-size: clamp(9px, 2.6vw, 11px);
+    border-radius: 8px;
+  }
+  .providers button small {
+    display: none;
+  }
+  .providers .activeProvider {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    height: 10px;
+    width: 10px;
+  }
+  .ai .providerPanel {
+    min-height: 0;
+    flex: none;
+    overflow: visible;
+    padding: 16px 0;
+    gap: 14px;
+  }
+  .providerPanel .authActions button {
+    white-space: normal;
+    height: auto;
+    min-height: 40px;
+  }
+  .connectionFoot {
+    padding: 12px 0 0;
+    align-items: flex-start;
+  }
+  .connectionFoot small {
+    font-size: 10px;
+  }
+  .ai .modelOption {
+    font-size: 11px;
+    white-space: normal;
+    text-align: left;
+  }
+  .modelSelect .choice .modelOption em {
+    flex: none;
+  }
+}
+@media (max-height: 540px) {
+  .ai .providerPanel {
+    min-height: 0;
+  }
+  .ai .connectionFoot {
+    display: none;
+  }
+}

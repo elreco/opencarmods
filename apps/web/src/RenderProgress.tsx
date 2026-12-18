@@ -1,3 +1,5 @@
+import { ProviderMark } from './ProviderMark'
+import { providers, type Provider } from './ai'
 import { useState, useEffect } from 'react'
 import { Aperture } from 'lucide-react'
 import type { Translate } from './options'
@@ -11,7 +13,7 @@ export function RenderProgress({
 }: {
   t: Translate
   src: string
-  provider: string
+  provider: Provider
   assistant: boolean
   cancel: () => void
 }) {
@@ -32,7 +34,7 @@ export function RenderProgress({
         <b role="status">
           {assistant
             ? t('Analyzing photo…', 'Analyse de la photo…')
-            : t('Generating preview…', 'Génération du rendu…')}
+            : t('Rendering…', 'Génération du rendu…')}
         </b>
         <time>
           {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}
@@ -40,7 +42,8 @@ export function RenderProgress({
       </div>
       <div className="activity" />
       <p>
-        {provider} ·{' '}
+        <ProviderMark id={provider} />
+        {providers[provider]} ·{' '}
         {t(
           'Cancelling may not stop provider billing.',
           'Une annulation peut rester facturée par le fournisseur.',

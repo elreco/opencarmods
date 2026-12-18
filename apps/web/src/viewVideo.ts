@@ -1,3 +1,4 @@
+import { signature, brandMark } from './branding'
 import { canvas, resize } from './images'
 
 export const isMovie = (f: File) => f.type.startsWith('video/') || /\.(mp4|mov|webm)$/i.test(f.name)
@@ -74,7 +75,9 @@ export async function makeClip(
   portrait: boolean,
   signal: AbortSignal,
   progress: (v: number) => void,
+  signed: boolean,
 ) {
+  const mark = signed ? await brandMark() : undefined
   const mime = videoMime()
   if (!mime) throw Error('Unsupported')
   const frames: HTMLCanvasElement[] = []
@@ -100,6 +103,7 @@ export async function makeClip(
   }
   signal.throwIfAborted()
   draw(frames[0], 1)
+  if (mark) signature(ctx, mark)
   const stream = c.captureStream(24)
   try {
     const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 })
@@ -147,6 +151,7 @@ export async function makeClip(
         draw(frames[i], 1)
         const mix = Math.max(0, (position - i - 0.8) * 5)
         if (mix > 0) draw(frames[(i + 1) % frames.length], mix * mix * (3 - 2 * mix))
+        if (mark) signature(ctx, mark)
         progress(Math.floor((100 * elapsed) / duration))
         timer = window.setTimeout(tick, 1000 / 24)
       }

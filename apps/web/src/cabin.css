@@ -1,0 +1,474 @@
+#studio-tip {
+  position: fixed;
+  z-index: 20000;
+  pointer-events: none;
+  max-width: min(238px, 94vw);
+  padding: 7px 10px;
+  border: 1px solid #ffffff22;
+  border-radius: 7px;
+  background: #28292e;
+  color: white;
+  font:
+    500 11px/1.45 'Inter Variable',
+    sans-serif;
+  box-shadow: 0 6px 20px #0006;
+  overflow-wrap: anywhere;
+}
+header .top .bar :is(.save, .export, .upload) {
+  height: 34px;
+  min-height: 34px;
+  align-items: center;
+}
+header .top .provider.connect {
+  height: 34px;
+}
+.providerMark {
+  object-fit: contain;
+  display: inline-block;
+  width: 16px !important;
+  height: 16px !important;
+  flex: none;
+  vertical-align: middle;
+}
+.modelOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.modelOption span {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.modelOption em {
+  font-size: 10px;
+  font-weight: 550;
+  line-height: 1.55;
+  border: 1px solid var(--outline);
+  border-radius: 20px;
+  padding: 1px 7px;
+  font-style: normal;
+  background: #ffffff09;
+  color: var(--sub);
+}
+.modelOption:is([data-state='checked'] *, button *) em {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border-color: #ff6b3533;
+}
+.modal.versionInfo,
+.modal.compare,
+.modal.garage {
+  width: min(980px, 94vw);
+}
+.modal.review {
+  width: min(570px, 94vw);
+}
+.versionLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 1fr);
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+.modal.versionInfo .versionChoices {
+  max-height: min(67dvh, 610px);
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  align-content: start;
+  scrollbar-gutter: stable;
+}
+.versionChoices button span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.versionDetail {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  max-height: min(67dvh, 610px);
+  overflow: auto;
+  padding: 2px 6px 2px 2px;
+}
+.modal:is(.compare, .garage) .cars {
+  grid-template-columns: repeat(auto-fill, minmax(min(242px, 100%), 1fr));
+  gap: 12px;
+}
+.compare .car {
+  position: relative;
+  text-align: left;
+  border-radius: 12px;
+  padding: 5px;
+  background: #ffffff03;
+  min-width: 0;
+}
+.compare .car img {
+  height: auto;
+  aspect-ratio: 1.75;
+  object-fit: cover;
+  margin: 0;
+  border-radius: 8px;
+}
+.compare .car span {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 10px 6px 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.compare .car.sel {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+}
+.compare .car:disabled {
+  opacity: 1;
+  color: var(--text);
+  cursor: default;
+}
+.compareBadge {
+  position: absolute;
+  top: 13px;
+  left: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 20px;
+  box-shadow: 0 2px 6px #0003;
+  background: #18191eeb;
+  border: 1px solid #ffffff30;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.compareBadge svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5;
+}
+.sel .compareBadge {
+  background: var(--accent);
+  color: #17120e;
+  border-color: transparent;
+}
+.newVersion {
+  width: min(300px, 92vw);
+}
+.newVersion [data-radix-collection-item] {
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
+}
+.newVersion > div:first-child,
+.newVersion small {
+  display: block;
+  padding: 7px 10px;
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.newVersion small {
+  border-top: 1px solid var(--edge);
+  margin-top: 5px;
+}
+.historyHead .rebuildAction {
+  font-size: 11px;
+  padding: 0 6px;
+  gap: 6px;
+}
+.photoType {
+  display: flex;
+  border: 1px solid var(--edge);
+  background: var(--bg);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 4px;
+}
+.photoType button {
+  flex: 1;
+  background: transparent;
+  border-color: transparent;
+  color: var(--sub);
+}
+.photoType button[aria-pressed='true'] {
+  color: var(--text);
+  background: #ffffff12;
+  border-color: var(--outline);
+}
+.eyebrow .typeSwitch {
+  pointer-events: auto;
+  font-size: 11px;
+  letter-spacing: normal;
+  text-transform: none;
+  padding: 0 8px;
+  gap: 4px;
+  height: 26px;
+  background: #16171bd9;
+  color: #fff;
+  border: 1px solid #ffffff36;
+}
+.typeSwitch svg {
+  width: 12px;
+}
+.insideTag {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  padding: 3px 6px;
+  background: #111d;
+  border-radius: 5px;
+  color: white;
+  font-size: 10px;
+}
+.materialGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.materialGrid button {
+  flex-direction: column;
+  height: auto;
+  padding: 7px 7px 9px;
+  white-space: normal;
+  font-size: 11px;
+  gap: 7px;
+}
+.materialGrid button[aria-pressed='true'] {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.fabric {
+  height: 40px;
+  width: 100%;
+  border-radius: 5px;
+  display: block;
+  background-image: linear-gradient(140deg, #000b, #fff3 34%, #0007 90%);
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+.pattern1 {
+  background-image:
+    radial-gradient(#0008 0.7px, transparent 1px), linear-gradient(140deg, #0007, #fff3, #0008);
+  background-size:
+    3px 3px,
+    100% 100%;
+}
+.pattern2 {
+  background-image:
+    repeating-linear-gradient(45deg, #0002 0 1px, transparent 1px 3px),
+    linear-gradient(120deg, #fff1, #0007);
+}
+.pattern3 {
+  background-image:
+    repeating-linear-gradient(45deg, #0006 0 1px, transparent 2px 13px),
+    repeating-linear-gradient(-45deg, #0006 0 1px, transparent 2px 13px),
+    linear-gradient(90deg, #0007, #fff2, #0007);
+}
+.pattern4 {
+  background-image:
+    repeating-conic-gradient(#1119 0 25%, #fff1 25% 50%), linear-gradient(120deg, #0007, #fff3, #0007);
+  background-size:
+    6px 6px,
+    100% 100%;
+}
+.pattern6,
+.pattern8 {
+  background-image: linear-gradient(110deg, #2228, #fff9, #0006, #fff6);
+}
+.pattern7 {
+  background-image: repeating-radial-gradient(
+    ellipse at 30% 200%,
+    #7f482688,
+    #38241688 6%,
+    #93512e99 7%
+  );
+}
+.patternLight {
+  background-image: linear-gradient(
+    173deg,
+    #161718 20%,
+    #19191acf 46%,
+    #fff8 47%,
+    transparent 51%,
+    #161718 75%
+  );
+}
+.cabinForm .swatches button[aria-pressed='true'] {
+  outline: 1.5px solid white;
+  outline-offset: 2px;
+}
+.cabinForm .swatches svg {
+  color: white;
+  filter: drop-shadow(0 1px 2px #111);
+}
+.cabinColor,
+.cabinExtra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 14px;
+  min-width: 0;
+  font-size: 11px;
+}
+.cabinExtra button {
+  flex: 1;
+  min-width: 0;
+}
+
+.cabinForm input[type='range'] {
+  width: 100%;
+  margin-block: 12px;
+}
+.cabinForm small {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--sub);
+}
+.inspector .generate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+}
+.autoRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  width: 100%;
+}
+.autoRow span {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--sub);
+}
+.autoRow button {
+  height: 28px;
+  padding: 0 3px;
+  font-size: 11px;
+  gap: 6px;
+}
+.autoRow .inspectRender {
+  margin-left: auto;
+  width: 28px;
+}
+.autoToggle i {
+  width: 24px;
+  padding: 2px;
+  border-radius: 12px;
+  background: #484950;
+}
+.autoToggle i:after {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 10px;
+  background: white;
+}
+.autoToggle[aria-checked='true'] i {
+  background: var(--accent);
+}
+.autoToggle[aria-checked='true'] i:after {
+  margin-left: auto;
+}
+@media (max-width: 780px) {
+  .versionLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .modal.versionInfo .versionChoices {
+    max-height: min(260px, 30dvh);
+  }
+  .versionDetail {
+    max-height: none;
+    overflow: visible;
+  }
+  .modal:is(.compare, .garage) .cars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .compare .car img {
+    height: auto;
+    aspect-ratio: 1.6;
+  }
+  .compare .car {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .compareBadge {
+    top: 9px;
+    left: 9px;
+    font-size: 9px;
+    padding: 3px 6px;
+  }
+  .compare .car span {
+    font-size: 11px;
+    padding: 7px 4px 4px;
+  }
+  .modal:is(.versionInfo, .compare, .garage, .review) {
+    padding: 14px;
+    gap: 12px;
+  }
+  .historyHead .rebuildAction {
+    font-size: 0;
+    gap: 0;
+  }
+  .top .connect .providerMark {
+    display: none;
+  }
+  .modelOption {
+    gap: 4px;
+  }
+  .modelOption em {
+    font-size: 9px;
+  }
+}
+.cabinForm .row.field {
+  margin: 0 0 12px;
+}
+.cabinForm .materialGrid {
+  margin-bottom: 22px;
+}
+.cabinForm .cabinColor {
+  margin: 14px 0 0;
+}
+.cabinForm > .cabinExtra,
+.cabinForm > .cabinColor + label {
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+.cabinForm > .cabinColor + label {
+  display: block;
+}
+.cabinForm > small {
+  display: block;
+  margin-top: 18px;
+}
+.cabinForm .pattern5 {
+  background-image: linear-gradient(125deg, #2228, #fff2 49%, #000b 50%, #222c);
+}
+.cabinForm .pattern1 {
+  background-image:
+    repeating-linear-gradient(45deg, #0002 0 1px, transparent 1px 3px),
+    linear-gradient(120deg, #fff1, #0007);
+}
+.cabinForm .pattern2 {
+  background-image:
+    radial-gradient(#0008 0.7px, transparent 1px), linear-gradient(140deg, #0007, #fff3, #0008);
+  background-size:
+    3px 3px,
+    100% 100%;
+}
+.importSet button {
+  position: relative;
+}
+.generate .autoRow.statusLine {
+  margin: 0;
+  padding: 0;
+}

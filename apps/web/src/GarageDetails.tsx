@@ -1,3 +1,5 @@
+import { switchVersion } from './views'
+import { cabinBuild } from './interior'
 import { useState } from 'react'
 import { Heart, Copy, Trash2, ArrowLeft, Download, Check, Plus } from 'lucide-react'
 import { type Project } from './storage'
@@ -30,21 +32,21 @@ export function GarageDetails({
   const cfg = (configurations: Project['configurations']) =>
     change({ ...p, configurations, updated: Date.now() })
   function open(index: number, build?: Build) {
+    if (build && cabinBuild(build) !== !!p.interior) {
+      notify(t('Change the photo type first.', 'Changez d’abord le type de photo.'))
+      return
+    }
+    const target = switchVersion(p, index)
     if (
-      p.draft &&
-      selections(p.draft, t).length &&
+      target.draft &&
+      selections(target.draft, t).length &&
       build &&
       !confirm(t('Replace the current draft?', 'Remplacer le brouillon actuel ?'))
     )
       return
     go({
-      ...p,
-      index,
-      draft: build
-        ? { ...build, lines: [] }
-        : p.draft
-          ? { ...p.draft, lines: [], flipSide: false, unrestricted: false }
-          : undefined,
+      ...target,
+      draft: build ? { ...build, lines: [] } : target.draft,
       updated: Date.now(),
     })
   }

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0 – 2026-12-18
+
+[Open the studio](https://opencarmods.fly.dev) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)
+
+### Interior studio
+
+- Add interior and exterior photos to the same project. An on-device classifier suggests the photo type. You can change it at import or in the studio.
+- Customize seats, stitching, steering wheel, dashboard, inlays, lighting, door panels, headliner, flooring, pedals and console. Try interior styles or borrow details from a reference.
+- Keep exterior surface edits within the detected silhouette. Cabin renders request the original view through the windows. Use Edit area for a strict boundary.
+
+### Rendering, versions and sharing
+
+- **Auto is on by default.** With an image model connected, a deliberate edit can send the full photo and references after a 1.2 second pause. Provider charges may apply. Turn Auto off to review each request before sending. Existing preferences are respected.
+- Revisit saved settings in the editor, keep different local drafts per version and start from the original using the timeline + menu. Compare opens with the source and current image identified.
+- Pick a provider in the redesigned connections panel. Adjust custom colors using the palette, HEX, RGB or the browser eyedropper where available. Applying a color commits one choice.
+- Export images, comparisons and showroom clips with an optional OpenCarMods signature. Build sheets include the studio address.
+
+### Windows
+
+The optional Windows x64 archive is unsigned. Extract the complete folder before running OpenCarMods.exe. Check the SHA-256 digest against SHA256SUMS.txt. The web studio also works without installing the Windows app.
+
 ## 1.1.0 – 2026-12-18
 
 [Open the studio](https://opencarmods.fly.dev) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)
@@ -13,9 +34,12 @@
 
 ### Studio and garage
 
+- Full-quality automatic rendering is preselected and remembers your preference. Confirm once for the current inputs. Changing tools, opening panels and recalculating automatic protection keep your render session. The studio preserves the previous result while rendering and saves without a second generation.
+- Choose one image editor for the studio, variants, backgrounds and views. Export the current result with a live before/after split. The header now separates the studio title from the three dialog buttons.
+- Switch versions from the visible counter and inspect saved changes. Retry local detection after errors. Compensate for small, consistent camera shifts before applying a masked edit.
 - Try nine editable styles, selective inspiration transfer, Explore variants, saved builds, community presets and build sheets.
 - Search five online stores, import parts and plan a shopping list. Verify fitment with the manufacturer before buying.
-- Protect unchanged areas automatically, change backgrounds, save provider connections and preview changes with compatible models. Improved mobile controls, comparison alignment and catalog filters.
+- Protect unchanged areas automatically, change backgrounds, save provider connections and review changes before sending. Improved mobile controls, comparison alignment and catalog filters.
 - Use manual ChatGPT transfer on the web or your ChatGPT session through Codex on Windows. The old pairing flow has been removed.
 
 ### Upgrading

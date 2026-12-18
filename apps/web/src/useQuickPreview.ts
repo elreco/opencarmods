@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { generate, keys, models, previewModel, type Choice, type Provider } from './ai'
+import { generate, keys, models, type Choice, type Provider } from './ai'
 import { composite, hasSelection } from './images'
 import { brief, references, type Translate } from './options'
-import type { Project } from './storage'
+import type { Project, Version } from './storage'
+
+type Preview = { image: string; timing?: { model: string; seconds: number } }
+type Scope = {
+  uploads: string[]
+  protection: string
+  last?: string
+  results: Map<string, Preview>
+}
 
 export function useQuickPreview({
   project,
@@ -25,23 +33,44 @@ export function useQuickPreview({
 }) {
   const src = project.versions[project.index].image
   const { parts, lines } = draft
-  const model = previewModel(provider)
+  const model = models[provider]
   const prompt = brief(draft)
-  // Consent and cache are deliberately scoped to one set of uploads and one connection.
-  const scope = useMemo(
-    () => new Map<string, { image: string; timing?: { model: string; seconds: number } }>(),
-    [
-      project.id,
-      project.index,
-      src,
-      parts,
-      draft.inspiration,
-      lines,
-      provider,
-      models[provider],
-      keys[provider],
-    ],
+  const version = project.versions[project.index]
+  // An automatic cutout follows the selected parts. Only the user's own
+  // protection changes require consent again. Cache the exact mask per result.
+  const signature = JSON.stringify([prompt, lines])
+  const protection = JSON.stringify([
+    project.draft?.lines ?? [],
+    draft.unrestricted,
+    draft.flipSide,
+    project.vehicle?.protectedAreas,
+  ])
+  const sessions = useMemo(
+    () => new WeakMap<Version, Scope>(),
+    [project.id, provider, models[provider], keys[provider]],
   )
+  const scope = useMemo<Scope>(() => {
+    const uploads = references(draft)
+    const previous = sessions.get(version)
+    if (
+      previous &&
+      previous.protection === protection &&
+      previous.uploads.length === uploads.length &&
+      uploads.every((x, i) => x === previous.uploads[i])
+    )
+      return previous
+    return { uploads, protection, results: new Map<string, Preview>() }
+  }, [sessions, version, parts, draft.inspiration, protection])
+  const [visible, setVisible] = useState(!document.hidden)
+  useEffect(() => {
+    const onVisibility = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+  const [requested, queue] = useState<{ draft: Project['draft']; sessions: typeof sessions }>()
+  function request(draft: Project['draft']) {
+    queue({ draft, sessions })
+  }
   const [permission, authorize] = useState<typeof scope>()
   const [loading, setLoading] = useState(false)
   const [frame, setFrame] = useState<{
@@ -50,13 +79,22 @@ export function useQuickPreview({
     image: string
     index: number
   }>()
-  const partial = frame?.scope === scope && frame.prompt === prompt && loading ? frame : undefined
+  const partial = frame?.scope === scope && frame.prompt === signature && loading ? frame : undefined
   const active = useRef<AbortController | null>(null)
-  const auto = enabled && permission === scope
-  const cached = enabled ? scope.get(prompt) : undefined
+  const scheduled = !!requested && requested.draft === project.draft && requested.sessions === sessions
+  const auto = enabled && (permission === scope || scheduled)
+  useEffect(() => {
+    if (requested && !scheduled) queue(undefined)
+  }, [requested, scheduled])
+  const cached = enabled ? scope.results.get(signature) : undefined
   const image = cached?.image
+  useEffect(() => {
+    if (image) scope.last = image
+  }, [scope, image])
+  const previous = enabled && !image ? scope.last : undefined
 
   function stop() {
+    queue(undefined)
     authorize(undefined)
     active.current?.abort()
     active.current = null
@@ -64,18 +102,32 @@ export function useQuickPreview({
     setLoading(false)
   }
   useEffect(() => {
-    stop()
+    authorize(undefined)
+  }, [sessions])
+  useEffect(() => {
+    setFrame(undefined)
+    setLoading(false)
     return () => {
       active.current?.abort()
+      active.current = null
     }
-  }, [scope, enabled])
+  }, [scope])
 
   async function start(automatic: boolean) {
-    if (!enabled || !model || active.current || scope.has(prompt)) return
+    if (!enabled || !model || active.current || document.hidden) return
     if (lines.length && !hasSelection(lines)) return stop()
+    if (
+      !model ||
+      (provider === 'openrouter' &&
+        (list.find((m) => m.id === model)?.max ?? 4) < 1 + scope.uploads.length)
+    )
+      return stop()
+    queue(undefined)
+    sessions.set(version, scope)
+    authorize(automatic ? scope : undefined)
+    if (scope.results.has(signature)) return
     const ctrl = new AbortController()
     active.current = ctrl
-    authorize(automatic ? scope : undefined)
     setFrame(undefined)
     setLoading(true)
     try {
@@ -83,35 +135,39 @@ export function useQuickPreview({
         provider,
         [src, ...references(draft)],
         prompt,
-        AbortSignal.any([ctrl.signal, AbortSignal.timeout(180000)]),
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(310000)]),
         list.find((m) => m.id === model),
-        true,
         async (image) => {
           if (ctrl.signal.aborted) return
           try {
             const preview = await composite(src, image, lines, true)
             if (!ctrl.signal.aborted)
-              setFrame((old) => ({ scope, prompt, image: preview, index: (old?.index ?? 0) + 1 }))
+              setFrame((old) => ({
+                scope,
+                prompt: signature,
+                image: preview,
+                index: (old?.index ?? 0) + 1,
+              }))
           } catch {
             /* Ignore incomplete intermediate images. The final result is still required. */
           }
         },
       )
       ctrl.signal.throwIfAborted()
-      const picture = await composite(src, result.image, lines, true)
+      const picture = await composite(src, result.image, lines, false, project.interior)
       ctrl.signal.throwIfAborted()
-      if (scope.size >= 4) scope.delete(scope.keys().next().value!)
-      scope.set(prompt, { image: picture, timing: result.timing })
+      if (scope.results.size >= 4) scope.results.delete(scope.results.keys().next().value!)
+      scope.results.set(signature, { image: picture, timing: result.timing })
     } catch (error) {
       if (!ctrl.signal.aborted) {
         authorize(undefined)
         const status = (error as Error).message
         notify(
           status === '401' || status === '403'
-            ? t('Preview denied. Check your API key.', 'Aperçu refusé. Vérifiez la clé API.')
+            ? t('Render denied. Check your API key.', 'Rendu refusé. Vérifiez la clé API.')
             : t(
-                'Preview failed. Check your model and credits. No automatic retry.',
-                'Échec de l’aperçu. Vérifiez le modèle et les crédits. Aucun nouvel essai automatique.',
+                'Render failed. Check your model and credits. No automatic retry.',
+                'Échec du rendu. Vérifiez le modèle et les crédits. Aucun nouvel essai automatique.',
               ),
         )
       }
@@ -128,19 +184,18 @@ export function useQuickPreview({
   const due = useRef(0)
   useEffect(() => {
     due.current = performance.now() + 1200
-  }, [scope, prompt, auto, paused])
+  }, [scope, signature, auto, visible, paused])
 
   // Never overlap paid edits. While one runs, only the newest brief can be queued.
   useEffect(() => {
-    if (!auto || paused || loading || image) return
+    if (!visible || !auto || paused || loading || image) return
     const id = window.setTimeout(
       () => {
         if (!document.hidden) void start(true)
-        else stop()
       },
       Math.max(0, due.current - performance.now()),
     )
     return () => window.clearTimeout(id)
-  }, [scope, prompt, auto, paused, loading, image])
-  return { image, timing: cached?.timing, partial, loading, auto, model, start, stop }
+  }, [scope, signature, auto, visible, paused, loading, image])
+  return { image, previous, timing: cached?.timing, partial, loading, auto, model, start, stop, request }
 }

@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { productSchema } from './parts.mjs'
-const optionCounts = [6, 6, 6, 6, 4, 6, 6, 0, 0, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3]
+const optionCounts = [
+  6, 6, 6, 6, 4, 6, 6, 0, 0, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 6, 5, 5, 6, 4, 5, 4, 4, 5, 4, 3, 3, 3,
+]
 const settings = z
   .object({
     option: z.number().int().nonnegative().optional(),
@@ -13,17 +15,22 @@ const settings = z
   })
   .strict()
 const mods = z
-  .record(z.string().regex(/^(?:[0-6]|9|1[0-8])$/), settings)
-  .refine((m) =>
-    Object.entries(m).every(
-      ([k, v]) =>
-        Object.keys(v).length > 0 &&
-        (+k < 9 || v.option !== undefined) &&
-        (+k < 15 || v.hex === undefined) &&
-        (v.option === undefined || v.option < optionCounts[+k]) &&
-        (v.amount === undefined || k === '4' || (k === '2' && v.amount >= 10 && v.amount <= 32)) &&
-        (v.camber === undefined || k === '4'),
-    ),
+  .record(z.string().regex(/^(?:[0-6]|9|[12]\d|3[01])$/), settings)
+  .refine(
+    (m) =>
+      new Set(Object.keys(m).map((key) => +key >= 19)).size <= 1 &&
+      Object.entries(m).every(
+        ([k, v]) =>
+          Object.keys(v).length > 0 &&
+          (+k < 9 || v.option !== undefined) &&
+          (+k < 15 || (+k >= 19 && +k <= 28) || v.hex === undefined) &&
+          (v.option === undefined || v.option < optionCounts[+k]) &&
+          (v.amount === undefined ||
+            (k === '23' && v.amount <= 100) ||
+            k === '4' ||
+            (k === '2' && v.amount >= 10 && v.amount <= 32)) &&
+          (v.camber === undefined || k === '4'),
+      ),
   )
 const refinements = z.string().max(360).optional()
 const raster = z
@@ -58,7 +65,25 @@ export const recipe = z
       )
       .max(3),
     inspiration: z
-      .object({ image: raster, features: z.array(z.number().int().min(0).max(5)).min(1).max(6) })
+      .object({
+        image: raster,
+        features: z
+          .array(
+            z
+              .number()
+              .int()
+              .refine((n) => (n >= 0 && n <= 5) || (n >= 19 && n <= 28)),
+          )
+          .min(1)
+          .max(10)
+          .refine((values) => new Set(values.map((k) => k >= 19)).size === 1),
+      })
       .optional(),
   })
   .refine((v) => !v.inspiration || v.parts.length <= 2)
+  .refine((v) => {
+    const keys = Object.keys(v.mods)
+      .map(Number)
+      .concat(v.inspiration?.features ?? [])
+    return !keys.some((k) => k >= 19) || (!v.parts.length && keys.every((k) => k >= 19))
+  })

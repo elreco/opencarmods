@@ -49,7 +49,8 @@ export function ViewControl({
     <div className="viewSwitch glass">
       {count > 1 && (
         <button
-          title={t('Previous view', 'Vue précédente')}
+          aria-label={t('Previous view', 'Vue précédente')}
+          data-tip={t('Previous view', 'Vue précédente')}
           onClick={() => move((i + count - 1) % count)}
         >
           <ChevronLeft />
@@ -58,7 +59,7 @@ export function ViewControl({
       <button
         className="openViews"
         aria-label={label}
-        title={count === 1 ? t('Add views', 'Ajouter des vues') : viewLabel(p, i, t)}
+        data-tip={count === 1 ? t('Add views', 'Ajouter des vues') : viewLabel(p, i, t)}
         onClick={open}
       >
         <Images />
@@ -72,7 +73,11 @@ export function ViewControl({
         )}
       </button>
       {count > 1 && (
-        <button title={t('Next view', 'Vue suivante')} onClick={() => move((i + 1) % count)}>
+        <button
+          aria-label={t('Next view', 'Vue suivante')}
+          data-tip={t('Next view', 'Vue suivante')}
+          onClick={() => move((i + 1) % count)}
+        >
           <ChevronRight />
         </button>
       )}
@@ -109,7 +114,10 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
     warn('')
     try {
       const fresh = await collect(files, room, ctrl.signal)
-      if (guided) fresh[0].angle = step
+      if (guided) {
+        fresh[0].angle = step
+        fresh[0].interior = false
+      }
       const added = [...all, ...fresh]
       update(withViews(p, added))
       const remaining = names.findIndex((_, i) => !added.some((v) => v.angle === i))
@@ -252,10 +260,33 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
               <img src={selectedImage(v)} alt={viewLabel(v, i, t)} />
               <Choice
                 aria-label={t('Angle ', 'Angle ') + (i + 1)}
-                value={v.angle ?? ''}
+                value={v.interior ? 'interior' : (v.angle ?? '')}
                 onValueChange={(n) => {
                   const copy = all.slice()
-                  copy[i] = { ...v, angle: n === '' ? undefined : +n }
+                  const interior = n === 'interior'
+                  const different = interior !== !!v.interior
+                  if (
+                    different &&
+                    (v.draft || Object.keys(v.drafts ?? {}).length) &&
+                    !confirm(
+                      t(
+                        'Switch tools and clear this draft? Versions stay saved.',
+                        'Changer d’outils et effacer ce brouillon ? Les versions restent enregistrées.',
+                      ),
+                    )
+                  )
+                    return
+                  copy[i] = {
+                    ...v,
+                    angle: interior || n === '' ? undefined : +n,
+                    interior,
+                    ...(different && {
+                      draft: undefined,
+                      drafts: undefined,
+                      areas: undefined,
+                      protectedIndex: undefined,
+                    }),
+                  }
                   update(withViews(p, copy))
                 }}
               >
@@ -263,6 +294,7 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
                   {t('View ', 'Vue ')}
                   {i + 1}
                 </option>
+                <option value="interior">{t('Interior', 'Habitacle')}</option>
                 {names.map((name, j) => (
                   <option value={j} key={j} disabled={all.some((w, k) => k !== i && w.angle === j)}>
                     {name}
@@ -352,7 +384,7 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
               )}
               <small>
                 {t(
-                  'Add photos or a steady walkaround video (2–120 s, 250 MB max). Photos stay here until you confirm a render.',
+                  'Add photos or a steady walkaround video (2–120 s, 250 MB max). No AI request on import.',
                   'Ajoutez des photos ou filmez le tour à vitesse constante (2–120 s, 250 Mo max). Aucun envoi à l’import.',
                 )}
               </small>
@@ -367,13 +399,25 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
                 </button>
                 <button
                   className="primary syncOpen"
-                  disabled={!p.versions[p.index].recipe}
+                  disabled={
+                    !p.versions[p.index].recipe ||
+                    !all.some((v, i) => i !== current && !!v.interior === !!p.interior)
+                  }
                   onClick={() => change('sync')}
                 >
                   <Layers />
                   {t('Apply to other views', 'Appliquer aux vues')}
                 </button>
               </div>
+              {p.versions[p.index].recipe &&
+                !all.some((v, i) => i !== current && !!v.interior === !!p.interior) && (
+                  <small>
+                    {t(
+                      'Add another view of the same type to apply this look.',
+                      'Ajoutez une autre vue du même type pour reprendre ce style.',
+                    )}
+                  </small>
+                )}
               {!p.versions[p.index].recipe && (
                 <small>
                   {t(

@@ -8,7 +8,6 @@ export function VersionMenu({
   children,
   t,
   id,
-  choose,
   scene,
   download,
   rebuild,
@@ -19,8 +18,7 @@ export function VersionMenu({
   children?: ReactElement
   t: Translate
   id: number
-  choose: () => void
-  scene: () => void
+  scene?: () => void
   download: () => void
   rebuild?: () => void
   sheet: () => void
@@ -34,22 +32,18 @@ export function VersionMenu({
       {children ? (
         <Context.Trigger asChild>{children}</Context.Trigger>
       ) : (
-        <Menu.Trigger className="plain moreVersion" title={label} aria-label={label}>
+        <Menu.Trigger className="plain moreVersion" data-tip={label} aria-label={label}>
           <Ellipsis />
         </Menu.Trigger>
       )}
       <Portal>
         <Content className="versionMenu" collisionPadding={8}>
-          {children && (
-            <Item onSelect={choose}>
-              <SquareMousePointer />
-              {t('Select version', 'Sélectionner la version')}
+          {scene && (
+            <Item onSelect={scene} disabled={locked}>
+              <Wallpaper />
+              {t('Change background', 'Changer le décor')}
             </Item>
           )}
-          <Item onSelect={scene} disabled={locked}>
-            <Wallpaper />
-            {t('Change background', 'Changer le décor')}
-          </Item>
           {rebuild && (
             <Item disabled={locked} onSelect={rebuild}>
               <SquareMousePointer />

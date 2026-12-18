@@ -3,13 +3,14 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Brush, PanelTop, ArrowLeftRight, ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LockKeyhole, LoaderCircle, ShieldAlert } from 'lucide-react'
-import { canvas, drawMask, picture, type Stroke } from './images'
+import { canvas, drawMask, picture, resize, type Stroke, type Matte } from './images'
 import type { Project } from './storage'
 import type { Translate } from './options'
 import './protection.css'
 
 type Draft = NonNullable<Project['draft']>
 type Shape = {
+  matte?: Matte
   left: number
   right: number
   top: number
@@ -33,7 +34,8 @@ type Zone =
   | 'rear'
   | 'bumper'
   | 'arches'
-const kits: Zone[] = ['arches', 'wing', 'splitter', 'sides', 'diffuser', 'bumper']
+  | 'flares'
+const kits: Zone[] = ['flares', 'wing', 'splitter', 'sides', 'diffuser', 'bumper']
 const parts: Record<number, Zone> = {
   1: 'arches',
   2: 'front',
@@ -55,10 +57,13 @@ const parts: Record<number, Zone> = {
 function silhouette(mask: HTMLCanvasElement): Shape {
   const { width: w, height: h } = mask
   const data = mask.getContext('2d')!.getImageData(0, 0, w, h).data
+  const runs: number[] = []
   const floor = Array<number>(w).fill(-1)
   const roof = Array<number>(w).fill(h)
   for (let k = 0; k < w * h; k++) {
     if (!data[k * 4 + 3]) continue
+    if (!k || !data[(k - 1) * 4 + 3]) runs.push(k, 1)
+    else runs[runs.length - 1]++
     const x = k % w,
       y = Math.floor(k / w)
     floor[x] = Math.max(floor[x], y)
@@ -80,6 +85,7 @@ function silhouette(mask: HTMLCanvasElement): Shape {
     return Math.max(...floor.slice(Math.max(0, x - r), x + r + 1)) / h
   })
   return {
+    matte: { width: w, height: h, runs },
     left: left / w,
     right: right / w,
     top: top / h,
@@ -130,6 +136,7 @@ function region(s: Shape, zone: Zone, flip: boolean): Stroke {
     rear: 0.52,
     bumper: 0.53,
     arches: 0.66,
+    flares: 0.66,
   }[zone]
   let start = -0.075,
     end = 1.075
@@ -155,6 +162,7 @@ function region(s: Shape, zone: Zone, flip: boolean): Stroke {
 }
 
 function plan({ mods, parts: refs, inspiration }: Draft) {
+  if (Object.keys(mods).some((k) => +k >= 19) || inspiration?.features.some((k) => k >= 19)) return ''
   const zones: Zone[] = []
   for (const key of Object.keys(mods)) {
     if (key === '2') zones.push('arches')
@@ -205,36 +213,111 @@ export function exclusions(areas: Areas): Stroke[] {
   }))
 }
 function automatic(shape: Shape, key: string, flipped: boolean, areas: Areas) {
-  return [...(key.split(',') as Zone[]).map((z) => region(shape, z, flipped)), ...exclusions(areas)]
+  // Paint, glazing and wheel finishes stay inside the original silhouette. Apply geometry
+  // edits after the intersection so a new spoiler or wider fender can cross that edge.
+  const surfaces: Zone[] = ['body', 'roof', 'glass', 'lights', 'hood', 'arches']
+  const zones = key.split(',') as Zone[]
+  const fixed = zones.filter((z) => surfaces.includes(z)).map((z) => region(shape, z, flipped))
+  if (fixed.length && shape.matte)
+    fixed.push({ intersect: shape.matte, width: 0, points: [], erase: false })
+  const geometry = zones.filter((z) => !surfaces.includes(z)).map((z) => region(shape, z, flipped))
+  return [...fixed, ...geometry, ...exclusions(areas)]
+}
+// Do not reuse a source outline just because its aspect ratio is unchanged.
+// Verify the background and visible detail on the vehicle before using a parent.
+async function aligned(current: string, parent: string, shape: Shape) {
+  const [a, b] = await Promise.all([resize(current, 128), resize(parent, 128)])
+  if (a.width !== b.width || a.height !== b.height) return false
+  const pixels = (c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+  const x = pixels(a),
+    y = pixels(b)
+  let inside = 0,
+    outside = 0,
+    sameInside = 0,
+    sameOutside = 0
+  for (let k = 0; k < a.width * a.height; k++) {
+    const col = (k % a.width) / a.width,
+      row = Math.floor(k / a.width) / a.height,
+      i = k * 4
+    const near =
+      Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i + 1] - y[i + 1]), Math.abs(x[i + 2] - y[i + 2])) < 18
+    if (col > shape.left && col < shape.right && row > shape.top && row < shape.bottom) {
+      inside++
+      if (near) sameInside++
+    } else {
+      outside++
+      if (near) sameOutside++
+    }
+  }
+  return outside > 0 && sameOutside / outside > 0.94 && sameInside / inside > 0.42
+}
+export async function sceneOutline(src: string, parent?: string) {
+  const { detect } = await import('./detect')
+  try {
+    return await detect(src)
+  } catch (e) {
+    if ((e as Error).message === 'Ambiguous car') throw e
+    try {
+      return await detect(src, 321)
+    } catch (error) {
+      if (!parent || (error as Error).message === 'Ambiguous car') throw error
+      const original = await detect(parent).catch(() => detect(parent, 321))
+      if (await aligned(src, parent, silhouette(original))) return original
+      throw error
+    }
+  }
+}
+async function locate(src: string, parent?: string, prior?: Shape) {
+  const { detect } = await import('./detect')
+  try {
+    return { shape: silhouette(await detect(src, 321)) }
+  } catch (error) {
+    if ((error as Error).message === 'Ambiguous car') throw error
+    if (parent && prior && (await aligned(src, parent, prior).catch(() => false)))
+      return { shape: prior, inherited: true }
+    return { shape: silhouette(await detect(src, 513)) }
+  }
+}
+function presetFor(src?: string) {
+  return src && Object.hasOwn(demoShapes, src) ? demoShapes[src as keyof typeof demoShapes] : undefined
 }
 export async function batchAreas(src: string, areas: Areas) {
-  const shape = Object.hasOwn(demoShapes, src)
-    ? demoShapes[src as keyof typeof demoShapes]
-    : silhouette(await (await import('./detect')).detect(src, 321))
+  const shape = presetFor(src) ?? (await locate(src)).shape
   return (draft: Draft) => automatic(shape, plan(draft), false, areas)
 }
-export function useProtection(src: string, draft: Draft, areas?: Areas) {
+export function useProtection(src: string, draft: Draft, areas?: Areas, parent?: string) {
   const recipe = plan(draft)
-  const preset = Object.hasOwn(demoShapes, src) ? demoShapes[src as keyof typeof demoShapes] : undefined
+  const preset = presetFor(src)
   const manual = !!draft.lines.length
   const enabled = !!recipe && !manual && !draft.unrestricted
-  const [result, setResult] = useState<{ src: string; shape?: Shape }>()
-  const cache = useRef<{ src: string; task: Promise<Shape> } | null>(null)
+  type Located = { shape: Shape; inherited?: boolean }
+  const [result, setResult] = useState<{
+    src: string
+    shape?: Shape
+    inherited?: boolean
+    reason?: string
+  }>()
+  const previous = useRef<{ src: string; shape: Shape } | undefined>(undefined)
+  const cache = useRef<{ src: string; task: Promise<Located> } | null>(null)
+  const retry = () => {
+    cache.current = null
+    setResult(undefined)
+  }
   useEffect(() => {
     if (!enabled || preset || result?.src === src) return
     let active = true
     const timer = setTimeout(() => {
-      if (cache.current?.src !== src)
-        cache.current = {
-          src,
-          task: import('./detect').then((m) => m.detect(src, 321)).then(silhouette),
-        }
+      if (cache.current?.src !== src) {
+        const prior =
+          presetFor(parent) ?? (previous.current?.src === parent ? previous.current?.shape : undefined)
+        cache.current = { src, task: locate(src, parent, prior) }
+      }
       cache.current.task.then(
-        (shape) => {
-          if (active) setResult({ src, shape })
+        (data) => {
+          if (active) setResult({ src, ...data })
         },
-        () => {
-          if (active) setResult({ src })
+        (e) => {
+          if (active) setResult({ src, reason: e.message })
         },
       )
     }, 120)
@@ -242,7 +325,10 @@ export function useProtection(src: string, draft: Draft, areas?: Areas) {
       active = false
       clearTimeout(timer)
     }
-  }, [enabled, src, result, preset])
+  }, [enabled, src, parent, result, preset])
+  useEffect(() => {
+    if (result?.shape && !result.inherited) previous.current = { src: result.src, shape: result.shape }
+  }, [result])
   const shape = enabled ? (preset ?? (result?.src === src ? result.shape : undefined)) : undefined
   const lines = useMemo(
     () => (shape ? automatic(shape, recipe, !!draft.flipSide, areas) : draft.lines),
@@ -256,6 +342,9 @@ export function useProtection(src: string, draft: Draft, areas?: Areas) {
     pending,
     automatic: !!shape,
     available: !!recipe,
+    retry,
+    reason: result?.reason,
+    inherited: result?.src === src && result.inherited,
     failed: enabled && !shape && !pending,
     canFlip:
       !!shape &&
@@ -320,13 +409,13 @@ export function Protection({
   const controls = (
     <Menu.Root>
       <Menu.Trigger
-        aria-label={review ? t('Adjust', 'Ajuster') : label}
+        aria-label={review ? (failed ? 'Options' : t('Adjust', 'Ajuster')) : label}
         title={label}
         className={review ? 'adjustArea' : 'glass protectionTrigger ' + (lines.length ? 'sel' : '')}
       >
         {review ? (
           <>
-            {t('Adjust', 'Ajuster')}
+            {failed ? t('Options', 'Options') : t('Adjust', 'Ajuster')}
             <ChevronDown />
           </>
         ) : (
@@ -339,13 +428,18 @@ export function Protection({
                   ? t('Custom', 'Manuel')
                   : pending
                     ? t('Locating…', 'Repérage…')
-                    : t('Full image', 'Image entière')}
+                    : failed
+                      ? t('Retry', 'Réessayer')
+                      : t('Full image', 'Image entière')}
             </span>
           </>
         )}
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="versionMenu areaMenu" side="top" sideOffset={6} collisionPadding={8}>
+          {failed && !review && (
+            <Menu.Item onSelect={area.retry}>{t('Retry detection', 'Relancer la détection')}</Menu.Item>
+          )}
           {available && !automatic && !pending && !failed && (
             <Menu.Item onSelect={reset}>
               <LockKeyhole />
@@ -358,11 +452,13 @@ export function Protection({
               {t('Flip side', 'Inverser')}
             </Menu.Item>
           )}
-          <Menu.Item onSelect={edit}>
-            <Brush />
-            {t('Edit area', 'Zone à modifier')}
-          </Menu.Item>
-          {(pending || automatic || manual) && (
+          {!failed && (
+            <Menu.Item onSelect={edit}>
+              <Brush />
+              {t('Edit area', 'Zone à modifier')}
+            </Menu.Item>
+          )}
+          {(failed || pending || automatic || manual) && (
             <Menu.Item onSelect={disable}>
               <PanelTop />
               {t('Full image', 'Image entière')}
@@ -396,19 +492,44 @@ export function Protection({
             {pending
               ? t('On this device, no credits used.', 'Sur cet appareil, sans crédits.')
               : automatic
-                ? t('Estimated area. Only blue can change.', 'Zone estimée. Seul le bleu peut changer.')
+                ? area.inherited
+                  ? t(
+                      'Source outline reused. Check the blue area.',
+                      'Contour de la source repris. Vérifiez la zone bleue.',
+                    )
+                  : t(
+                      'Estimated area. Only blue can change.',
+                      'Zone estimée. Seul le bleu peut changer.',
+                    )
                 : manual
                   ? t('Everything outside the blue area is locked.', 'Tout est verrouillé hors du bleu.')
                   : failed
-                    ? t(
-                        'No reliable cutout. The entire image can change.',
-                        'Détourage incertain. Toute la photo peut changer.',
-                      )
+                    ? area.reason === 'Detector unavailable' || area.reason === 'Detection timeout'
+                      ? t(
+                          'Detector unavailable. No photo sent. Retry on this device.',
+                          'Détecteur indisponible. Aucun envoi. Réessayez sur cet appareil.',
+                        )
+                      : area.reason === 'Ambiguous car'
+                        ? t(
+                            'Several possible vehicles. Use a photo of one car. No photo sent.',
+                            'Plusieurs véhicules possibles. Cadrez une seule voiture. Aucun envoi.',
+                          )
+                        : t(
+                            'Could not isolate one car. Retry or use another photo. No photo sent.',
+                            'Voiture non isolée. Réessayez ou changez de photo. Aucun envoi.',
+                          )
                     : t('The entire image can change.', 'Toute la photo peut changer.')}
           </small>
         </div>
       </div>
-      {controls}
+      {failed ? (
+        <div className="areaRecovery">
+          <button onClick={area.retry}>{t('Retry', 'Réessayer')}</button>
+          {controls}
+        </div>
+      ) : (
+        controls
+      )}
     </div>
   )
 }

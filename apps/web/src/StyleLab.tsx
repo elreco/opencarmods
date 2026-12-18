@@ -1,3 +1,4 @@
+import { cabinBuild, cabinStyles } from './interior'
 import { useState, useRef } from 'react'
 import { ArrowUpRight, Download, Upload, Plus, Trash2, ArrowRight } from 'lucide-react'
 import { builtins, contributed, recommend, fromStyle, personal, styleKey, type Style } from './styles'
@@ -96,8 +97,8 @@ export function StyleLab({
             {s.name}
             <ArrowRight />
           </strong>
-          <small>{s.author || (mode === 'looks' ? captions[i] : desc)}</small>
-          {mode === 'looks' && p.vehicle && pick.indices.includes(i) && (
+          <small>{s.author || (mode === 'looks' && !p.interior ? captions[i] : desc)}</small>
+          {mode === 'looks' && !p.interior && p.vehicle && pick.indices.includes(i) && (
             <em>{t('Suggested', 'Suggéré')}</em>
           )}
         </button>
@@ -148,21 +149,25 @@ export function StyleLab({
       </div>
       {mode === 'looks' && (
         <>
-          {p.vehicle && (
+          {!p.interior && p.vehicle && (
             <strong>
               {p.vehicle.make} {p.vehicle.model} · {pick.reason}
             </strong>
           )}
           <p>
             {t(
-              'Pick a style to replace the draft. Customize every setting before rendering.',
-              'Un style remplace le brouillon. Chaque réglage reste modifiable avant le rendu.',
+              'A style replaces your draft. With Auto on, your connected model renders it after a pause and may charge credits.',
+              'Le style remplace le brouillon. En mode Auto, le modèle connecté lance le rendu après une pause et peut facturer des crédits.',
             )}
           </p>
-          <div className="lookGrid">{builtins.map((s, i) => card(s, i))}</div>
+          <div className="lookGrid">
+            {(p.interior ? cabinStyles : builtins).map((s, i) => card(s, i))}
+          </div>
         </>
       )}
-      {mode === 'inspiration' && <Inspiration draft={draft} src={src} t={t} apply={apply} />}
+      {mode === 'inspiration' && (
+        <Inspiration interior={!!p.interior} draft={draft} src={src} t={t} apply={apply} />
+      )}
       {mode === 'explore' && <Explore {...props} />}
       {mode === 'community' && (
         <>
@@ -192,13 +197,15 @@ export function StyleLab({
           {notice && <p role="status">{notice}</p>}
           <small>
             {t(
-              'Choose a style to replace the draft. Review settings and instructions before rendering.',
-              'Un style remplace le brouillon. Vérifiez les réglages et la consigne avant le rendu.',
+              'A style replaces your draft. With Auto on, your connected model renders it after a pause and may charge credits.',
+              'Le style remplace le brouillon. En mode Auto, le modèle connecté lance le rendu après une pause et peut facturer des crédits.',
             )}
           </small>
           <div className="lookGrid">
-            {contributed.map((s, i) => card(s, i))}
-            {saved.map((s, i) => card(s, i + contributed.length, true))}
+            {!p.interior && contributed.map((s, i) => card(s, i))}
+            {saved.map(
+              (s, i) => cabinBuild(s) === !!p.interior && card(s, i + contributed.length, true),
+            )}
           </div>
           <b>{t('Save the current settings', 'Sauvegarder les réglages actuels')}</b>
           {hasMods ? (

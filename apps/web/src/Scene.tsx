@@ -1,8 +1,10 @@
+import { ProviderMark } from './ProviderMark'
+import { sceneOutline } from './Protection'
 import { useEffect, useRef, useState } from 'react'
 import { Brush, Eraser, Undo2, RefreshCw, LoaderCircle, ArrowRight } from 'lucide-react'
 import { Choice } from './Choice'
 import { canvas, resize, drawMask, type Stroke } from './images'
-import { generate, models, providers, keys, type Choice as Model, type Provider } from './ai'
+import { hasKey, generate, models, providers, type Choice as Model, type Provider } from './ai'
 import type { Translate } from './options'
 import './scene.css'
 
@@ -30,6 +32,7 @@ export function scenes(t: Translate) {
 export function Scene({
   t,
   src,
+  parent,
   project,
   id,
   setId,
@@ -42,6 +45,7 @@ export function Scene({
 }: {
   t: Translate
   src: string
+  parent?: string
   project: string
   id: number
   setId: (n: number) => void
@@ -62,6 +66,8 @@ export function Scene({
   const stroke = useRef<Stroke | null>(null)
   const [base, setBase] = useState<HTMLCanvasElement>()
   const [loading, setLoading] = useState(true)
+  const [attempt, retry] = useState(0)
+  const [reason, fail] = useState('')
   const [lines, setLines] = useState<Stroke[]>(() => {
     try {
       const data = JSON.parse(sessionStorage.getItem('sceneEdit') || 'null')
@@ -90,12 +96,14 @@ export function Scene({
     setLoading(true)
     setBase(undefined)
     validate(false)
-    import('./detect')
-      .then((module) => module.detect(src).catch(() => module.detect(src, 321)))
+    fail('')
+    sceneOutline(src, parent)
       .then((mask) => {
         if (!stale) setBase(mask)
       })
-      .catch(() => {})
+      .catch((e) => {
+        if (!stale) fail(e.message)
+      })
       .finally(() => {
         if (!stale) setLoading(false)
       })
@@ -103,7 +111,7 @@ export function Scene({
       stale = true
       active.current?.abort()
     }
-  }, [src])
+  }, [src, parent, attempt])
   function paint(all: Stroke[]) {
     const c = ref.current!
     drawMask(c, all, base)
@@ -117,14 +125,14 @@ export function Scene({
     const pixels = ctx.getImageData(0, 0, 96, 96).data
     let n = 0
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 127) n++
-    validate(n > 30 && n < 96 * 96 * 0.99)
+    validate(!!base && n > 30 && n < 96 * 96 * 0.99)
   }, [lines, base, loading, decoded])
   function position(e: React.PointerEvent<HTMLCanvasElement>): [number, number] {
     const r = e.currentTarget.getBoundingClientRect()
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
   }
   async function run() {
-    if (!keys[provider]) return connect()
+    if (!hasKey(provider)) return connect()
     if (!valid || active.current || !ref.current || loading) return
     const ctrl = new AbortController()
     active.current = ctrl
@@ -232,29 +240,46 @@ export function Scene({
           {!loading && (
             <div className="sceneStatus">
               <p role="status">
-                {!valid
-                  ? t(
-                      'No reliable outline. Try a closer photo of one car or adjust the outline.',
-                      'Contour incertain. Essayez une photo plus proche d’une seule voiture ou ajustez le contour.',
-                    )
-                  : editing
-                    ? t('The area in green stays unchanged.', 'La zone verte reste intacte.')
-                    : lines.length
-                      ? t(
-                          'Custom protection · The green area stays unchanged.',
-                          'Protection ajustée · La zone verte reste intacte.',
-                        )
-                      : t(
-                          'Auto protection · The car in green stays unchanged.',
-                          'Protection auto · La voiture en vert reste intacte.',
-                        )}
+                {!base
+                  ? reason === 'Detector unavailable' || reason === 'Detection timeout'
+                    ? t(
+                        'Detector unavailable. Retry without using credits.',
+                        'Détecteur indisponible. Réessayez sans frais.',
+                      )
+                    : t(
+                        'Could not isolate one car. Retry or use another photo.',
+                        'Impossible d’isoler une voiture. Réessayez ou changez de photo.',
+                      )
+                  : !valid
+                    ? t(
+                        'Reset the adjustments to restore the outline.',
+                        'Réinitialisez les retouches pour restaurer le contour.',
+                      )
+                    : editing
+                      ? t('The area in green stays unchanged.', 'La zone verte reste intacte.')
+                      : lines.length
+                        ? t(
+                            'Custom protection · The green area stays unchanged.',
+                            'Protection ajustée · La zone verte reste intacte.',
+                          )
+                        : t(
+                            'Auto protection · The car in green stays unchanged.',
+                            'Protection auto · La voiture en vert reste intacte.',
+                          )}
               </p>
-              <button aria-expanded={editing} onClick={() => adjust(!editing)}>
-                {editing ? t('Done', 'Terminer') : t('Adjust', 'Ajuster')}
-              </button>
+              {!base ? (
+                <button onClick={() => retry((n) => n + 1)}>
+                  <RefreshCw />
+                  {t('Retry', 'Réessayer')}
+                </button>
+              ) : (
+                <button aria-expanded={editing} onClick={() => adjust(!editing)}>
+                  {editing ? t('Done', 'Terminer') : t('Adjust', 'Ajuster')}
+                </button>
+              )}
             </div>
           )}
-          {editing && (
+          {base && editing && (
             <div className="sceneTools row gap-2">
               <button
                 disabled={loading}
@@ -299,7 +324,8 @@ export function Scene({
             </div>
           )}
           <small>
-            {keys[provider]
+            {hasKey(provider) && <ProviderMark id={provider} />}
+            {hasKey(provider)
               ? providers[provider] +
                 ' · ' +
                 (model?.name && provider === 'openrouter' ? model.name : models[provider]) +
@@ -312,7 +338,7 @@ export function Scene({
           </small>
           {message && <p role="alert">{message}</p>}
           <button className="primary" disabled={!valid || loading} onClick={run}>
-            {!keys[provider]
+            {!hasKey(provider)
               ? t('Connect AI', 'Connecter une IA')
               : t('Generate background', 'Générer le décor')}
             <ArrowRight />

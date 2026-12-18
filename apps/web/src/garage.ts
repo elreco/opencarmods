@@ -1,3 +1,5 @@
+import { wordmark, brandMark } from './branding'
+import { cabinBuild } from './interior'
 import type { Project } from './storage'
 import {
   controls,
@@ -21,7 +23,7 @@ export function replay(p: Project, index: number, extra?: Build) {
   while (index > 0) {
     const v = p.versions[index]
     if (!v) break
-    if (v.recipe) stack.push(v.recipe)
+    if (v.recipe && cabinBuild(v.recipe) === !!p.interior) stack.push(v.recipe)
     else gap = true
     if (v.sourceIndex === undefined || v.sourceIndex >= index) break
     index = v.sourceIndex
@@ -99,7 +101,10 @@ export async function sheet(p: Project, index: number, t: Translate) {
     g.fillStyle = color
     g.fillText(s, x, y, max)
   }
-  text('OpenCarMods   /   ' + t('BUILD SHEET', 'FICHE DE PRÉPARATION'), 72, 24, '#ff8551')
+  wordmark(g, await brandMark(), 62, 65, 34)
+  g.textAlign = 'right'
+  text(t('BUILD SHEET', 'FICHE DE PRÉPARATION'), 74, 22, '#ff8551', 1336)
+  g.textAlign = 'left'
   text(p.title, 152, 56)
   text(
     [v.name, p.vehicle?.generation, p.vehicle?.trim, p.vehicle?.year].filter(Boolean).join('   ·   '),
@@ -130,6 +135,8 @@ export async function sheet(p: Project, index: number, t: Translate) {
     20,
     '#a1a5ac',
   )
+  g.textAlign = 'right'
+  text('opencarmods.fly.dev', c.height - 48, 22, '#e1e4eb', 1336)
   const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'))
   if (!blob) throw Error()
   save(blob, 'OpenCarMods-' + index + '.png')

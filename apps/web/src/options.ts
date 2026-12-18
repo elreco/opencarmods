@@ -1,3 +1,4 @@
+import { cabinControls, cabinBrief, cabinBuild, cabinParent, cabinColors, cabinNames } from './interior'
 import { features } from './styles'
 import type { Product } from './storage'
 import { Rim, Aero, Spring, Lamp, Wrap } from './Automotive'
@@ -136,7 +137,8 @@ export const categories = (t: Translate) => [
   { name: t('Parts', 'Pièces'), heading: t('Custom parts', 'Pièces réelles'), icon: Box, options: [] },
 ]
 // 7 and 8 are reserved for imported parts and inspiration in the build summary.
-export const parentTool = (id: number) => (id < 9 ? id : id < 15 ? 6 : id < 17 ? 2 : 3)
+export const parentTool = (id: number) =>
+  id >= 19 ? cabinParent(id) : id < 9 ? id : id < 15 ? 6 : id < 17 ? 2 : 3
 export const targetFor: Record<number, number> = { 12: 12, 13: 9, 17: 10, 18: 11 }
 export function normalized(mods: Build['mods']) {
   if (!mods[6]) return mods
@@ -195,6 +197,7 @@ export function controls(t: Translate) {
       options: choices[i],
       icon: groups[parentTool(9 + i)].icon,
     })),
+    ...cabinControls(t),
   ]
 }
 export type Settings = { option?: number; hex?: string; amount?: number; camber?: number }
@@ -240,8 +243,12 @@ export function selections({ mods, parts, inspiration }: Build, t: Translate) {
     const group = groups[index]
     const values = [
       option !== undefined ? group.options[option] : index === 1 && t('Solid', 'Uni'),
-      hex && (names[colors.indexOf(hex)] || hex),
-      amount !== undefined && (index === 2 ? amount + '″' : amount + ' mm'),
+      hex &&
+        (index >= 19
+          ? cabinNames(t)[cabinColors.indexOf(hex)] || hex
+          : names[colors.indexOf(hex)] || hex),
+      amount !== undefined &&
+        (index === 23 ? amount + '%' : index === 2 ? amount + '″' : amount + ' mm'),
       camber !== undefined && camber + '°',
     ]
     return { index, hex, description: values.filter(Boolean).join(' · ') }
@@ -256,7 +263,9 @@ export function selections({ mods, parts, inspiration }: Build, t: Translate) {
     items.push({
       index: 8,
       hex: undefined,
-      description: inspiration.features.map((i) => features(t)[i]).join(' · '),
+      description: inspiration.features
+        .map((i) => (i >= 19 ? groups[i].name : features(t)[i]))
+        .join(' · '),
     })
   return items
 }
@@ -296,6 +305,11 @@ export function brief({
   inspiration,
   lines,
 }: Build & { lines?: import('./images').Stroke[] }) {
+  if (cabinBuild({ mods, inspiration }))
+    return (
+      cabinBrief({ mods, inspiration, refinements, parts }) +
+      (lines?.length ? '\nEdit only inside ' + bounds(lines) : '')
+    )
   const english = (en: string) => en
   const copy = (i: number) => inspiration?.features.includes(5) || inspiration?.features.includes(i)
   const groups = controls(english)

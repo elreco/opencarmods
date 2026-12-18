@@ -1,3 +1,4 @@
+import { PhotoType } from './PhotoType'
 import { isMovie } from './viewVideo'
 import { Choice } from './Choice'
 import { scenes } from './Scene'
@@ -23,6 +24,7 @@ import type { Translate } from './options'
 import './import.css'
 
 type Selection = {
+  interior: boolean
   image: string
   name: string
   size: string
@@ -118,6 +120,7 @@ export function usePhotoImport(
         const name = f.name.replace(/\.[^.]*$/, '').slice(0, 100)
         if (seq === serial.current)
           select({
+            interior: !!first.interior,
             extras,
             image,
             name:
@@ -169,6 +172,7 @@ export function usePhotoImport(
             id: uid(),
             title: picked.name.trim() || t('My car', 'Ma voiture'),
             others: picked.extras,
+            interior: picked.interior,
             versions: [{ image, name: 'Original' }],
             index: 0,
           },
@@ -308,36 +312,51 @@ export function PhotoImport({ t, source }: { t: Translate; source: ReturnType<ty
                     )}
                   </small>
                   <div>
-                    {[newView(picked.image), ...picked.extras].map((v, i) => (
-                      <button
-                        key={i}
-                        aria-pressed={!i}
-                        aria-label={t('View ', 'Vue ') + (i + 1)}
-                        onClick={async () => {
-                          if (!i) return
-                          const others = picked.extras.slice()
-                          others[i - 1] = newView(await rotated(picked))
-                          const image = v.versions[0].image
-                          const img = await picture(image)
-                          select((current) =>
-                            current !== picked
-                              ? current
-                              : {
-                                  ...picked,
-                                  image,
-                                  size: img.width + ' × ' + img.height,
-                                  extras: others,
-                                  turns: 0,
-                                },
-                          )
-                        }}
-                      >
-                        <img alt="" src={v.versions[0].image} />
-                      </button>
-                    ))}
+                    {[{ ...newView(picked.image), interior: picked.interior }, ...picked.extras].map(
+                      (v, i) => (
+                        <button
+                          key={i}
+                          aria-pressed={!i}
+                          aria-label={t('View ', 'Vue ') + (i + 1)}
+                          onClick={async () => {
+                            if (!i) return
+                            const others = picked.extras.slice()
+                            others[i - 1] = {
+                              ...newView(await rotated(picked)),
+                              interior: picked.interior,
+                            }
+                            const image = v.versions[0].image
+                            const img = await picture(image)
+                            select((current) =>
+                              current !== picked
+                                ? current
+                                : {
+                                    ...picked,
+                                    interior: !!v.interior,
+                                    scene: 0,
+                                    image,
+                                    size: img.width + ' × ' + img.height,
+                                    extras: others,
+                                    turns: 0,
+                                  },
+                            )
+                          }}
+                        >
+                          <img alt="" src={v.versions[0].image} />
+                          {v.interior && (
+                            <small className="insideTag">{t('Interior', 'Habitacle')}</small>
+                          )}
+                        </button>
+                      ),
+                    )}
                   </div>
                 </div>
               )}
+              <PhotoType
+                t={t}
+                interior={picked.interior}
+                change={(interior) => select({ ...picked, interior, scene: 0 })}
+              />
               <label>
                 {t('Project name', 'Nom du projet')}
                 <input
@@ -347,18 +366,20 @@ export function PhotoImport({ t, source }: { t: Translate; source: ReturnType<ty
                   onChange={(e) => select({ ...picked, name: e.target.value })}
                 />
               </label>
-              <label>
-                {t('Background', 'Décor')}
-                <Choice value={picked.scene} onValueChange={(v) => select({ ...picked, scene: +v })}>
-                  {scenes(t).map(([name], i) => (
-                    <option key={i} value={i}>
-                      {name}
-                      {i ? ' · ' + t('AI', 'IA') : ''}
-                    </option>
-                  ))}
-                </Choice>
-              </label>
-              {!picked.scene && (
+              {!picked.interior && (
+                <label>
+                  {t('Background', 'Décor')}
+                  <Choice value={picked.scene} onValueChange={(v) => select({ ...picked, scene: +v })}>
+                    {scenes(t).map(([name], i) => (
+                      <option key={i} value={i}>
+                        {name}
+                        {i ? ' · ' + t('AI', 'IA') : ''}
+                      </option>
+                    ))}
+                  </Choice>
+                </label>
+              )}
+              {!picked.interior && !picked.scene && (
                 <button type="button" className="identifyUpload" onClick={() => accept(true)}>
                   {t('Use photo & identify vehicle', 'Importer et identifier le véhicule')}{' '}
                   <ArrowRight />

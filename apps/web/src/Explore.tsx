@@ -1,12 +1,14 @@
+import { cabinStyles } from './interior'
+import { ProviderMark } from './ProviderMark'
 import { useEffect, useRef, useState } from 'react'
 import { Check, LoaderCircle, ArrowRight } from 'lucide-react'
 import type { Translate } from './options'
 import { brief, references, selections } from './options'
 import { batchAreas } from './Protection'
-import { generate, keys, models, providers, typicalTime, type Provider, type Choice } from './ai'
+import { hasKey, generate, models, providers, typicalTime, type Provider, type Choice } from './ai'
 import { composite, hasSelection } from './images'
 import { type Project, type Version } from './storage'
-import { builtins, fromStyle, recommend } from './styles'
+import { builtins as exteriorStyles, fromStyle, recommend } from './styles'
 import { snapshot } from './garage'
 import { Tile } from './Tile'
 
@@ -32,6 +34,7 @@ export function Explore({
   commit: (v: Version) => void
   choose: (version: Version) => void
 }) {
+  const builtins = p.interior ? cabinStyles : exteriorStyles
   const draft = p.draft
   const canVary = !!draft && !!selections(draft, t).length
   const [vary, setVary] = useState(canVary)
@@ -54,7 +57,7 @@ export function Explore({
       'Give only these changes a bold concept-car character with striking sculptural details.',
     ],
   ]
-  const [selected, set] = useState(() => recommend(p.vehicle, t).indices)
+  const [selected, set] = useState(() => (p.interior ? [0, 1, 2] : recommend(p.vehicle, t).indices))
   const [jobs, show] = useState<Job[]>([])
   const [error, warn] = useState('')
   const source = p.versions[p.index].image
@@ -68,7 +71,7 @@ export function Explore({
   const empty = useDraft && draft.lines.length > 0 && !hasSelection(draft.lines)
   const full = p.versions.length + n > 100
   async function run() {
-    if (!keys[provider]) return connect()
+    if (!hasKey(provider)) return connect()
     if (active.current || busy || n < 3 || n > 4 || full || empty || unsupported || jobs.length) return
     const ctrl = new AbortController()
     active.current = ctrl
@@ -104,7 +107,7 @@ export function Explore({
             model,
           )
           ctrl.signal.throwIfAborted()
-          const image = await composite(source, result.image, lines)
+          const image = await composite(source, result.image, lines, false, p.interior)
           ctrl.signal.throwIfAborted()
           job.result = {
             name: useDraft ? variations[job.id][0] : style.name,
@@ -139,8 +142,9 @@ export function Explore({
       }
     }
     try {
-      const masks =
-        useDraft && (draft.lines.length || draft.unrestricted)
+      const masks = p.interior
+        ? () => (useDraft ? draft.lines : [])
+        : useDraft && (draft.lines.length || draft.unrestricted)
           ? () => draft.lines
           : await batchAreas(
               source,
@@ -273,7 +277,8 @@ export function Explore({
           {empty && <p role="alert">{t('Empty selection', 'Sélection vide')}</p>}
           <div className="labFooter">
             <small>
-              {keys[provider] ? providers[provider] + ' · ' + models[provider] + ' · ' : ''}
+              {hasKey(provider) && <ProviderMark id={provider} />}
+              {hasKey(provider) ? providers[provider] + ' · ' + models[provider] + ' · ' : ''}
               {n}{' '}
               {t(
                 'separate generations. Each can cost credits.',
@@ -289,7 +294,7 @@ export function Explore({
               className="primary"
               onClick={run}
             >
-              {keys[provider]
+              {hasKey(provider)
                 ? t('Generate ', 'Générer ') + n + t(' variants', ' variantes')
                 : t('Connect AI', 'Connecter une IA')}
               <ArrowRight />
