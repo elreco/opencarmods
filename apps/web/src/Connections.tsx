@@ -2,6 +2,7 @@ import { Choice as ChoiceField } from './Choice'
 import { useEffect, useState } from 'react'
 import { Check, KeyRound, ExternalLink } from 'lucide-react'
 import {
+  desktop,
   keys,
   saveAccess,
   forgetAccess,
@@ -140,7 +141,7 @@ export function Connections({
       </p>
       <div className="providers">
         {(Object.keys(providers) as Provider[])
-          .filter((p) => p !== 'custom' || custom)
+          .filter((p) => (p !== 'codex' || !!desktop) && (p !== 'custom' || custom))
           .map((p) => (
             <button
               key={p}
@@ -161,7 +162,7 @@ export function Connections({
             </button>
           ))}
       </div>
-      {id === 'openrouter' && (
+      {id === 'openrouter' && !desktop && (
         <>
           <button
             className="wide primary"
@@ -180,13 +181,7 @@ export function Connections({
         </>
       )}
       {id === 'codex' ? (
-        <CodexConnect
-          t={t}
-          close={close}
-          finish={() => {
-            selectProviderCodex()
-          }}
-        />
+        <CodexConnect t={t} close={close} finish={selectProviderCodex} />
       ) : (
         <>
           <div className="modelPicker">
@@ -215,7 +210,7 @@ export function Connections({
               {modelNote()}
             </small>
           </div>
-          {id === 'claude' && (
+          {id === 'claude' && (!desktop || !!keys.openrouter) && (
             <>
               <button
                 className="wide routerClaude"
@@ -291,6 +286,17 @@ export function Connections({
             </button>
           </div>
         </>
+      )}
+      {!desktop && (
+        <small>
+          {t(
+            'Using ChatGPT? Open Review changes to transfer photos manually. For automatic Codex rendering, use ',
+            'Avec ChatGPT, utilisez le transfert manuel dans le récapitulatif. Pour un rendu automatique avec Codex, utilisez ',
+          )}
+          <a target="_blank" rel="noreferrer" href="https://github.com/elreco/opencarmods#chatgpt">
+            OpenCarMods PC ↗
+          </a>
+        </small>
       )}
     </div>
   )

@@ -73,6 +73,7 @@ export function Scene({
       /* Storage is optional for cutout recovery. */
     }
   }, [project, id, lines])
+  const [editing, adjust] = useState(false)
   const [erase, setErase] = useState(false)
   const [width, size] = useState(3)
   const [message, error] = useState('')
@@ -81,8 +82,11 @@ export function Scene({
   const names = scenes(t)
   useEffect(() => {
     let stale = false
+    setLoading(true)
+    setBase(undefined)
+    validate(false)
     import('./detect')
-      .then((module) => module.detect(src))
+      .then((module) => module.detect(src).catch(() => module.detect(src, 321)))
       .then((mask) => {
         if (!stale) setBase(mask)
       })
@@ -184,9 +188,10 @@ export function Scene({
         />
         <canvas
           ref={ref}
-          style={{ opacity: busy ? 0 : 0.46 }}
+          className={editing ? 'adjusting' : ''}
+          style={{ opacity: busy ? 0 : editing ? 0.46 : 0.26 }}
           onPointerDown={(e) => {
-            if (loading || busy || !e.isPrimary) return
+            if (!editing || loading || busy || !e.isPrimary) return
             e.currentTarget.setPointerCapture(e.pointerId)
             stroke.current = { points: [position(e)], width: width / 100, erase }
             paint([...lines, stroke.current])
@@ -219,59 +224,75 @@ export function Scene({
         <button onClick={() => active.current?.abort()}>{t('Cancel', 'Annuler')}</button>
       ) : (
         <>
-          <p>
-            {!base && !loading
-              ? t(
-                  'Car not detected. Paint the entire car in green.',
-                  'Voiture non détectée. Peignez toute la voiture en vert.',
-                )
-              : t(
-                  'Green keeps the original pixels. Check wheels, windows, mirrors and spoilers. Brush in missing areas or erase excess green.',
-                  'Le vert conserve les pixels d’origine. Vérifiez les roues, vitres, rétros et ailerons. Complétez au pinceau ou gommez le surplus.',
-                )}
-          </p>
-          <div className="sceneTools row gap-2">
-            <button
-              disabled={loading}
-              className={!erase ? 'sel' : ''}
-              title={t('Protect', 'Protéger')}
-              onClick={() => setErase(false)}
-            >
-              <Brush />
-              {t('Protect', 'Protéger')}
-            </button>
-            <button
-              disabled={loading}
-              className={erase ? 'sel' : ''}
-              title={t('Erase', 'Gommer')}
-              onClick={() => setErase(true)}
-            >
-              <Eraser />
-            </button>
-            <input
-              type="range"
-              min=".5"
-              step=".5"
-              max="18"
-              aria-label={t('Brush size', 'Taille du pinceau')}
-              value={width}
-              onChange={(e) => size(+e.target.value)}
-            />
-            <button
-              disabled={!lines.length}
-              onClick={() => setLines(lines.slice(0, -1))}
-              title={t('Undo', 'Annuler')}
-            >
-              <Undo2 />
-            </button>
-            <button
-              disabled={!lines.length}
-              onClick={() => setLines([])}
-              title={t('Reset selection', 'Réinitialiser la sélection')}
-            >
-              <RefreshCw />
-            </button>
-          </div>
+          {!loading && (
+            <div className="sceneStatus">
+              <p role="status">
+                {!valid
+                  ? t(
+                      'No reliable outline. Try a closer photo of one car or adjust the outline.',
+                      'Contour incertain. Essayez une photo plus proche d’une seule voiture ou ajustez le contour.',
+                    )
+                  : editing
+                    ? t('The area in green stays unchanged.', 'La zone verte reste intacte.')
+                    : lines.length
+                      ? t(
+                          'Custom protection · The green area stays unchanged.',
+                          'Protection ajustée · La zone verte reste intacte.',
+                        )
+                      : t(
+                          'Auto protection · The car in green stays unchanged.',
+                          'Protection auto · La voiture en vert reste intacte.',
+                        )}
+              </p>
+              <button aria-expanded={editing} onClick={() => adjust(!editing)}>
+                {editing ? t('Done', 'Terminer') : t('Adjust', 'Ajuster')}
+              </button>
+            </div>
+          )}
+          {editing && (
+            <div className="sceneTools row gap-2">
+              <button
+                disabled={loading}
+                className={!erase ? 'sel' : ''}
+                title={t('Protect', 'Protéger')}
+                onClick={() => setErase(false)}
+              >
+                <Brush />
+                {t('Protect', 'Protéger')}
+              </button>
+              <button
+                disabled={loading}
+                className={erase ? 'sel' : ''}
+                title={t('Erase', 'Gommer')}
+                onClick={() => setErase(true)}
+              >
+                <Eraser />
+              </button>
+              <input
+                type="range"
+                min=".5"
+                step=".5"
+                max="18"
+                aria-label={t('Brush size', 'Taille du pinceau')}
+                value={width}
+                onChange={(e) => size(+e.target.value)}
+              />
+              <button
+                disabled={!lines.length}
+                onClick={() => setLines(lines.slice(0, -1))}
+                title={t('Undo', 'Annuler')}
+              >
+                <Undo2 />
+              </button>
+              <button
+                disabled={!lines.length}
+                onClick={() => setLines([])}
+                title={t('Reset selection', 'Réinitialiser la sélection')}
+              >
+                <RefreshCw />
+              </button>
+            </div>
+          )}
           <small>
             {keys[provider]
               ? providers[provider] +
@@ -285,7 +306,7 @@ export function Scene({
             )}
           </small>
           {message && <p role="alert">{message}</p>}
-          <button className="primary" disabled={!!keys[provider] && (!valid || loading)} onClick={run}>
+          <button className="primary" disabled={!valid || loading} onClick={run}>
             {!keys[provider]
               ? t('Connect AI', 'Connecter une IA')
               : t('Generate background', 'Générer le décor')}

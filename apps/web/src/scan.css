@@ -148,21 +148,6 @@
     line-height: 1.28;
   }
 }
-.lockTools {
-  display: grid;
-  gap: 6px;
-}
-.lockTools small {
-  color: var(--sub);
-  font-size: 11px;
-  line-height: 1.45;
-}
-.lockTools button {
-  justify-content: flex-start;
-}
-.lockTools button svg {
-  color: var(--accent-text);
-}
 .painting:has(canvas:active) .brushHelp {
   visibility: hidden;
 }

@@ -1,0 +1,12 @@
+{
+  "name": "opencarmods-desktop",
+  "productName": "OpenCarMods",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "main.mjs",
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

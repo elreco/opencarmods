@@ -20,7 +20,7 @@ export function productURL(input) {
   }
   throw Error('Unsupported store')
 }
-async function read(transport, url, signal, limit, types) {
+export async function read(transport, url, signal, limit, types) {
   const res = await transport(url, { signal, redirect: 'error' })
   const type = res.headers.get('content-type')?.split(';')[0]
   if (!res.ok || !types.includes(type) || Number(res.headers.get('content-length')) > limit) {
@@ -34,7 +34,7 @@ async function read(transport, url, signal, limit, types) {
     if (size > limit) throw Error('Size')
     chunks.push(chunk)
   }
-  return { data: Buffer.concat(chunks), type }
+  return { data: Buffer.concat(chunks), type, headers: res.headers }
 }
 function tags(html) {
   const result = new Map()

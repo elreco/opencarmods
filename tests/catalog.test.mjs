@@ -104,3 +104,54 @@ test('Identification accepts only structured vehicle fields and uses fixed visio
     assert.deepEqual(result, car)
   }
 })
+test('Store API search validates the shop, product and photo paths, currency and pagination', async () => {
+  const calls = []
+  const app = await server(async (url, options) => {
+    calls.push(url)
+    assert.equal(options.redirect, 'error')
+    if (url.endsWith('.jpg'))
+      return new Response('reference', { headers: { 'content-type': 'image/jpeg' } })
+    const part = {
+      id: 123,
+      name: 'OZ RACING 7.00&#215;15.00',
+      sku: 'ABC',
+      permalink: 'https://dkperformance.co.uk/shop/wheel/oz/',
+      is_purchasable: true,
+      prices: { price: '24998', currency_minor_unit: 2, currency_code: 'GBP' },
+      images: [{ src: 'https://cdn.boughtofeed.co.uk/images/wheels/brands/oz/1.jpg' }],
+    }
+    return Response.json(
+      [
+        part,
+        { ...part, id: 124, images: [{ src: 'https://elsewhere.test/img.jpg' }], prices: {} },
+        { ...part, id: 125, permalink: 'https://other.invalid/' },
+      ],
+      { headers: { 'x-wp-totalpages': '5' } },
+    )
+  })
+  try {
+    const post = (payload) => app.inject({ method: 'POST', url: '/api/catalog', payload })
+    for (const store of ['__proto__', 'https://other.invalid', 'constructor'])
+      assert.equal((await post({ store })).statusCode, 400)
+    for (const path of ['../foo.jpg', 'https://host/foo.jpg', 'abc.svg', 'a%2fb.png'])
+      assert.equal(
+        (await app.inject('/api/part-photo?store=dk&path=' + encodeURIComponent(path))).statusCode,
+        400,
+      )
+    assert.equal(calls.length, 0)
+    const r = await post({ store: 'dk', q: 'oz & racing', page: 2 })
+    assert.equal(r.statusCode, 200)
+    const { results, more } = r.json()
+    assert.equal(results.length, 2)
+    assert.equal(more, true)
+    assert.equal(results[0].item.price, 249.98)
+    assert.equal(results[0].item.diameter, 15)
+    assert.equal(results[1].image, undefined)
+    assert.equal(results[1].item.price, undefined)
+    assert.equal(new URL(calls[0]).searchParams.get('search'), 'oz & racing')
+    assert.equal((await app.inject(results[0].image)).body, 'reference')
+    assert.equal(calls[1], 'https://cdn.boughtofeed.co.uk/images/wheels/brands/oz/1.jpg')
+  } finally {
+    await app.close()
+  }
+})

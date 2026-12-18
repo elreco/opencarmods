@@ -1,3 +1,4 @@
+import { registerStores } from './stores.mjs'
 import { Readable } from 'node:stream'
 import { frames } from './frames.mjs'
 import { productURL, fetchProduct } from './product.mjs'
@@ -17,9 +18,9 @@ export async function server(transport = fetch) {
         upgradeInsecureRequests: null,
         defaultSrc: ["'self'"],
         imgSrc: ["'self'", 'data:', 'blob:'],
-        fontSrc: ["'self'"],
+        fontSrc: ["'self'", 'data:'],
         workerSrc: ["'self'", 'blob:'],
-        connectSrc: ["'self'", 'https://openrouter.ai', 'http://127.0.0.1:49381'],
+        connectSrc: ["'self'", 'https://openrouter.ai'],
         frameAncestors: ["'none'"],
       },
     },
@@ -31,6 +32,7 @@ export async function server(transport = fetch) {
     timeWindow: 60000,
     keyGenerator: (req) => (process.env.FLY_APP_NAME ? req.headers['fly-client-ip'] || req.ip : req.ip),
   })
+  registerStores(app, transport)
   const custom = process.env.OCM_IMAGE_ENDPOINT
   app.get('/health', () => ({ ok: true, version: process.env.REVISION || 'dev' }))
   app.get('/api/providers', () => ({
@@ -118,6 +120,15 @@ export async function server(transport = fetch) {
   app.setErrorHandler((err, req, res) =>
     res.code(err.statusCode || 500).send({ error: 'Request failed' }),
   )
+  // Only the isolated car detector worker needs to compile the local inference runtime.
+  app.addHook('onSend', async (req, res, payload) => {
+    if (/^\/assets\/car\.worker-[\w-]+\.js$/.test(req.url))
+      res.header(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self' blob:",
+      )
+    return payload
+  })
   const root = fileURLToPath(new URL('../web/dist', import.meta.url))
   if (existsSync(root)) await app.register(serve, { root })
   return app

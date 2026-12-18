@@ -1,11 +1,11 @@
 # Architecture
 
-The browser owns the project. A stateless Fastify process serves the built Vite application and forwards selected API calls. A separately launched connector handles ChatGPT access on the visitor's computer. No server database, cloud photo storage or GPU worker is required.
+The browser owns the project. A stateless Fastify process serves the built Vite application and forwards selected API calls. The optional Windows build bundles the web UI and communicates with Codex over stdio through isolated Electron IPC. The website supports manual ChatGPT transfer. No server database, cloud photo storage or GPU worker is required.
 
 ## Photo pipeline
 
 1. Inspect the file signature, decode through the browser and re-encode on a canvas, dropping metadata. Keep the working copy in IndexedDB. AVIF requires a compatible decoder. Limit each upload to 25 MB and 55 million decoded pixels.
-2. Collect normalized brush points and eraser strokes for optional compositing or local redaction. Each project keeps a browser-only draft with a selection per category, part photos and mask strokes. Changing the source version clears its mask. Export validation strips the draft.
+2. Estimate edit areas from local DeepLab segmentation in a Web Worker. Use precomputed profiles for the three demo images. For background replacement, retain the dominant car and restore its protected pixels after generation. Collect normalized brush points and eraser strokes for optional compositing or local redaction. Each project keeps a browser-only draft with a selection per category, part photos and mask strokes. Changing the source version clears its mask. Export validation strips the draft.
 3. Build the English edit brief from the selected settings and reference locations. Display the exact read-only instructions for review. Claude can refine them on a separate opt-in request. Confirm once to send all edits to the image provider. A synchronous in-flight guard blocks duplicate submissions. Cancellation and errors preserve the draft without automatic retries. A successful render appends one version and clears the draft.
 4. Send JPEGs up to 1800 pixels for the source and 1024 for each reference. A provider receives the entire working frame. The mask stays on the client. The provider can change areas outside the mask in its intermediate output.
 5. Fit the returned image to the working canvas. Composite only the selected area when a mask exists. Export the version in PNG internally. For large changes in aspect ratio, inspect alignment before saving or sharing.
@@ -13,7 +13,7 @@ The browser owns the project. A stateless Fastify process serves the built Vite 
 
 ## Preview lifecycle
 
-The browser builds the same edit brief from controls, optional details and reference locations for both quality levels. Preview inputs are limited to a 960 px long edge for the vehicle and 640 px for parts. OpenRouter receives the direct request. The relay translates the optional `quick` flag into provider-specific image settings for OpenAI and Gemini. The browser composites the result locally and keeps up to four JPEG previews in memory per active input set.
+The browser builds the same edit brief from controls, optional details and reference locations for both quality levels. Preview inputs are limited to a 960 px long edge for the vehicle and 640 px for parts. OpenRouter receives the direct request. The relay translates the optional `quick` flag into provider-specific image settings for OpenAI and Gemini. The browser composites the result locally and keeps up to four previews in memory per active input set.
 
 The opt-in automatic mode waits 1.2 seconds after the last selection and allows one in-flight request. It pauses for dialogs, mask editing and text entry. Only the current brief can display an image. A source, mask, reference or connection change invalidates both the cache and automatic consent. Cancellation and errors disable automatic requests. Keeping a preview adds a version without a model call.
 
@@ -26,14 +26,14 @@ The opt-in automatic mode waits 1.2 seconds after the last selection and allows 
 | POST /api/product | Supported HTTPS product URL | Product metadata and an optional raster reference via a fixed manufacturer connector |
 | POST /api/identify | Provider, session key and JPEG photo | Validated vehicle suggestion for review |
 | POST /api/edit | JSON with provider, model, key, prompt and an array of 1–4 JPEG, WebP or PNG data URLs | image as a data URL or prompt for Claude |
-| POST /pair on loopback | One-time pairing code in pin | Ephemeral bearer token |
-| POST /edit on loopback | Paired bearer, prompt and images | Image data URL from the local CLI |
+| POST /api/catalog | Allowed store ID, search term and page | Public WooCommerce product cards |
+| GET /api/part-photo | Allowed store ID and constrained media path | Size-limited raster photo |
 
 The public relay has a 16 MiB request cap, per-IP limits, a concurrency cap of three provider calls and a 210-second upstream timeout. Cancellation does not guarantee a refund. Never pass a destination URL in request data. Only administrators set OCM_IMAGE_ENDPOINT.
 
 ## Adding a provider
 
-Start with the validation, request builder and response normalizer in `packages/core/providers.mjs`. Supply a fixed endpoint and avoid redirects. Add the user-visible model ID, transport and credential help in the web client. Include a test fixture for rejection, empty results and multiple references. Keep credentials out of browser storage and projects. Do not retry a billable generation against a different provider automatically.
+Start with the validation, request builder and response normalizer in `packages/core/providers.mjs`. Supply a fixed endpoint and avoid redirects. Add the user-visible model ID, transport and credential help in the web client. Include a test fixture for rejection, empty results and multiple references. Use the existing credential vault and never include credentials in projects. Do not retry a billable generation against a different provider automatically.
 
 ## Operations
 

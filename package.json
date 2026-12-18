@@ -9,9 +9,10 @@
   },
   "scripts": {
     "dev": "concurrently -k \"node --watch apps/server/index.mjs\" \"vite apps/web\"",
-    "build": "tsc --noEmit && vite build apps/web && node apps/connector/build.mjs",
+    "build": "tsc --noEmit && vite build apps/web",
     "start": "node apps/server/index.mjs",
-    "connector": "node apps/connector/index.mjs",
+    "desktop:build": "npm run build && npm ci --prefix apps/desktop --no-audit --no-fund && node apps/desktop/build.mjs",
+    "desktop:test": "node apps/desktop/smoke.mjs",
     "test": "node --test tests/*.test.mjs",
     "e2e": "playwright test"
   },
@@ -26,7 +27,7 @@
     "@radix-ui/react-dropdown-menu": "^2.3.1",
     "@radix-ui/react-select": "^2.5.1",
     "@tensorflow/tfjs-backend-cpu": "^4.22.0",
-    "@tensorflow/tfjs-backend-webgl": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@tensorflow/tfjs-converter": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
     "dexie": "^4.4.7",

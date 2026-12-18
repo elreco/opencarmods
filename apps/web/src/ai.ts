@@ -21,7 +21,8 @@ export async function saveAccess(id: Provider, viaRouter = false) {
     claudeRouter = viaRouter
     if (viaRouter) delete keys.claude
   }
-  if (id !== 'codex') {
+  if (id === 'codex') localStorage.removeItem('forgetCodex')
+  else {
     const token = viaRouter ? 'openrouter' : keys[id]
     if (!token) throw Error('Missing credential')
     await remember(id, token, models[id])
@@ -29,6 +30,7 @@ export async function saveAccess(id: Provider, viaRouter = false) {
   if (id !== 'claude') localStorage.setItem('imageProvider', id)
 }
 export async function forgetAccess(id: Provider) {
+  if (id === 'codex') localStorage.setItem('forgetCodex', '1')
   delete keys[id]
   if (id === 'claude' || (id === 'openrouter' && claudeRouter)) {
     claudeRouter = false
@@ -49,9 +51,33 @@ export async function restoreAccess() {
     }),
   )
   const last = localStorage.getItem('imageProvider') as Provider | null
+  if (last === 'codex' && !desktop) {
+    localStorage.removeItem('imageProvider')
+    return 'openrouter'
+  }
+  if (desktop && (!last || last === 'codex') && !localStorage.getItem('forgetCodex')) {
+    if (await connectCodex().catch(() => false)) return 'codex'
+  }
   return last && last !== 'claude' && Object.hasOwn(providers, last) ? last : 'openrouter'
 }
-export const bridge = 'http://127.0.0.1:49381'
+export const desktop = (
+  window as Window & {
+    openCarMods?: {
+      status: () => Promise<boolean>
+      login: () => Promise<boolean>
+      edit: (job: { prompt: string; images: string[] }) => Promise<{ image: string }>
+      cancel: () => void
+    }
+  }
+).openCarMods
+export async function connectCodex(login = false) {
+  if (!desktop) return false
+  if (login && !(await desktop.login())) return false
+  if (!(await desktop.status())) return false
+  keys.codex = 'desktop'
+  await saveAccess('codex')
+  return true
+}
 const root = 'https://openrouter.ai/api/v1'
 const binary = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -201,9 +227,15 @@ export async function generate(
     return { prompt: (await res.json()).choices?.[0]?.message?.content }
   }
   if (provider === 'codex') {
-    url = bridge + '/edit'
-    init.headers = { ...init.headers, authorization: 'Bearer ' + key }
-    init.body = JSON.stringify({ prompt, images })
+    if (!desktop || !key) throw Error('Codex unavailable')
+    const cancel = () => desktop.cancel()
+    signal.throwIfAborted()
+    signal.addEventListener('abort', cancel, { once: true })
+    try {
+      return await desktop.edit({ prompt, images })
+    } finally {
+      signal.removeEventListener('abort', cancel)
+    }
   } else if (provider === 'openrouter') {
     const [target, options] = buildRequest(body, undefined) as [string, RequestInit]
     url = target

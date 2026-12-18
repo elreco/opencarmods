@@ -8,7 +8,7 @@ Cliquez sur **EN** pour passer en français. Aucune inscription à OpenCarMods n
 
 Sur mobile, choisissez la caméra arrière ou la galerie. Sur ordinateur, glissez la photo dans le studio, collez-la avec Ctrl/⌘ + V ou ouvrez le sélecteur. Vérifiez l’orientation et le nom du projet.
 
-Gardez le décor d’origine ou choisissez le garage, le studio, la ville ou la montagne. Le studio repère la voiture dans le navigateur. **Le vert conserve les pixels de la voiture.** Vérifiez surtout les roues, les vitres, les rétros et l’aileron. Complétez au pinceau si nécessaire. Après confirmation, le studio envoie la photo entière au modèle, replace la partie protégée sur le résultat et garde l’original dans les versions. Un contour imprécis peut laisser un raccord visible.
+Gardez le décor d’origine ou choisissez le garage, le studio, la ville ou la montagne. Le studio repère la voiture dans le navigateur. **Le vert conserve les pixels de la voiture.** Le détourage est automatique. **Ajuster** permet de le corriger. Si la détection échoue, choisissez une photo plus rapprochée ou corrigez le contour. Après confirmation, le studio envoie la photo entière au modèle, replace la partie protégée sur le résultat et garde l’original dans les versions. Un contour imprécis peut laisser un raccord visible.
 
 Pour changer le décor plus tard, sélectionnez une version et ouvrez **⋯ → Changer le décor**. Le même menu permet de télécharger le PNG et de supprimer une version après confirmation. Sur ordinateur, le clic droit ouvre aussi le menu. L’original est protégé.
 
@@ -22,6 +22,7 @@ Dans **Pièces**, ajoutez jusqu’à trois photos de référence et sélectionne
 
 Ouvrez le sac à côté de **Versions** ou choisissez **Catalogue** dans les outils Jantes, Covering, Kit carrosserie ou Pièces. Le catalogue indépendant contient quatre jantes OZ Racing, huit teintes 3M et deux lames Maxton Design. Les teintes à l’écran sont indicatives.
 
+- **Catalogue → Boutiques en ligne** interroge cinq boutiques via l’API publique de WooCommerce. Choisissez une boutique et recherchez une pièce par son nom. La boutique reçoit la recherche, sans la photo de la voiture. La fiche récupère la photo, la référence et le prix disponibles. Vérifiez la variante, le tarif et la compatibilité auprès du vendeur.
 - **Importer** récupère les informations disponibles sur les fiches compatibles OZ Racing et Maxton Design via le relais. Les variantes et les tarifs doivent être vérifiés. Pour les autres sites, conservez le lien HTTPS, ajoutez une photo et complétez la fiche. Vous pouvez aussi charger un [catalogue JSON](catalog.md).
 - **Véhicule** permet une saisie manuelle ou une reconnaissance facultative. L’analyse transmet la photo entière au modèle affiché après confirmation et peut coûter des crédits. Corrigez la génération, la phase, l’année et la finition avant de valider. Seules les deux lames pour Golf 8 ont des règles de correspondance. Vérifiez le montage avec un professionnel.
 - **Essayer sur ma voiture** ajoute le produit au brouillon sans lancer de génération. Le contrôle générique correspondant peut remplacer cette sélection.
@@ -31,11 +32,11 @@ Ouvrez le sac à côté de **Versions** ou choisissez **Catalogue** dans les out
 
 Pour essayer un kit sur un covering, enregistrez le covering comme rendu ou utilisez **Figer comme base** avant de choisir la pièce. Les choix en attente sont régénérés ensemble.
 
-**Protection auto** s’active sans tracé quand le brouillon contient uniquement des jantes, des éléments de kit ou des références compatibles (jantes, pare-chocs, aileron, bas de caisse, diffuseur, échappement). Le navigateur repère la silhouette puis estime une zone d’après la pièce. Cette étape utilise le processeur ou le GPU de votre appareil, sans requête d’image payante. Le même détourage sert pour les autres pièces de la photo en cours.
+**Protection auto** s’active dès le premier choix. Peinture, covering, jantes, carrosserie, hauteur, éclairage, détails et pièces importées peuvent se combiner. Le navigateur repère la silhouette puis estime les zones nécessaires aux changements demandés. Il réutilise le résultat pour la photo en cours. Aucun envoi de photo ni crédit IA pour cette étape.
 
-**Seule la zone bleue est modifiable.** Vérifiez sa position sur la miniature. **Inverser** change de côté si le studio a confondu l’avant et l’arrière. **Ajuster** permet une retouche facultative au pinceau. **Image entière** désactive la protection. Hors du bleu, le studio reprend les pixels de la version de départ. Le modèle reçoit la photo complète.
+**Seule la zone bleue est modifiable.** Elle apparaît brièvement sur la photo, puis dans le récapitulatif. Vous pouvez confirmer directement. Pour corriger une estimation, ouvrez **Ajuster** ou le cadenas sur la photo. **Inverser** change de côté pour les pièces concernées, **Zone à modifier** permet de retoucher la sélection et **Image entière** désactive la protection. Hors du bleu, le studio reprend les pixels de la version de départ. Le modèle reçoit la photo complète.
 
-Si la voiture est mal détectée ou si le brouillon mélange un kit avec une modification globale comme une peinture, le rendu peut concerner la photo entière. Le studio ne détermine pas les contours exacts de chaque pièce. Une sélection manuelle reste prioritaire.
+La zone bleue est une estimation. Une peinture ou une modification de hauteur nécessite une zone plus large qu’une lame avant. Une sélection manuelle reste prioritaire. Si le repérage échoue, un avertissement précise que toute la photo peut changer.
 
 Le balayage et le chronomètre indiquent que la génération est en cours. Les aperçus OpenAI peuvent afficher jusqu’à deux images intermédiaires pendant le même appel.
 
@@ -56,25 +57,17 @@ Dans **Connecter une IA**, choisissez le fournisseur puis le modèle dans la lis
 - **OpenRouter** charge son catalogue en direct et propose une liste de secours si le chargement échoue. La connexion par redirection conserve votre choix. Vous pouvez aussi utiliser une clé personnelle.
 - **OpenAI et Gemini** utilisent une clé API personnelle. Le relais du site transmet la clé et les images sans les conserver.
 - **Claude**, avec une clé Anthropic ou via OpenRouter, aide à préciser les instructions. Le rendu nécessite un fournisseur d’images.
-- **ChatGPT via Codex** utilise un connecteur facultatif sur le même ordinateur. La génération dépend des droits du compte. Le transfert manuel reste possible.
+- **ChatGPT** fonctionne par transfert manuel sur le site et via Codex dans la version Windows facultative.
 
 Les clés et les modèles sont enregistrés automatiquement dans ce navigateur. Les clés chiffrées dans IndexedDB sont exclues des exports. Toute personne utilisant ce profil peut se servir des connexions. Sur un appareil partagé, utilisez **Oublier** puis fermez les autres onglets du studio. Les fournisseurs peuvent facturer les requêtes. La sélection ne cache pas la photo envoyée. Pour masquer une plaque avant envoi, utilisez **Zone à modifier → Occulter** puis vérifiez la nouvelle version.
 
 ## Connecter ChatGPT
 
-Installez Node.js 22.16 ou supérieur et connectez-vous à ChatGPT dans Codex. [Téléchargez le connecteur](https://opencarmods.fly.dev/OpenCarMods-Connector.zip), décompressez-le puis ouvrez **OpenCarMods.cmd** sous Windows ou lancez `sh OpenCarMods.command` sous macOS ou Linux. Le studio s’ouvre automatiquement. Autorisez l’accès au réseau local si le navigateur le demande et gardez le connecteur ouvert. Le même navigateur peut se reconnecter après actualisation.
+Sur le site, ouvrez **Transfert manuel vers ChatGPT** dans le récapitulatif. Copiez la consigne et téléchargez la source. Joignez la photo et vos références dans ChatGPT puis réimportez le résultat.
 
-Pour un jumelage manuel avec la CLI Codex, ouvrez un terminal à la racine du dépôt.
+Sous Windows, le studio facultatif détecte la session ChatGPT de Codex sur le PC. Installez Codex et connectez-vous. Pour compiler le studio avec Node.js 22.16 ou supérieur, lancez `npm ci` puis `npm run desktop:build`. Ouvrez ensuite **OpenCarMods.cmd**. Aucun jumelage à faire. La génération dépend des droits du compte. Codex peut conserver les images. Les autres fournisseurs utilisent le relais public Fly.io, sauf OpenRouter qui reçoit les requêtes directement.
 
-```sh
-npm ci
-codex login
-npm run connector
-```
-
-Si Codex est déjà connecté à ChatGPT, ignorez la deuxième commande. Sous Windows, pour conserver les rendus sur le disque D, lancez plutôt `./apps/connector/start.ps1` dans PowerShell à la place de la dernière commande.
-
-Dans **Connecter une IA → ChatGPT · Codex**, saisissez le code à usage unique du terminal. Autorisez l’accès au réseau local. Utilisez Ctrl+C pour arrêter le connecteur. Pour une autre adresse du studio, définissez la variable d’environnement `OCM_ORIGIN` avant le démarrage.
+Chaque version conserve son garage et ses clés séparément. Utilisez un fichier .opencarmods pour transférer un projet. Les clés restent sur l’appareil.
 
 ## Sauvegarde et partage
 

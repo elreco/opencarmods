@@ -1,3 +1,4 @@
+import { OnlineParts } from './OnlineParts'
 import { Choice } from './Choice'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -91,6 +92,7 @@ export function PartsStudio({
   notify: (msg: string) => void
 }) {
   const pane = useRef<HTMLDivElement>(null)
+  const [online, setOnline] = useState(false)
   const [section, tab] = useState(initial)
   const [entry, edit] = useState<Listing>()
   const [pack, setPack] = useState(localPack)
@@ -143,7 +145,7 @@ export function PartsStudio({
   useEffect(() => () => active.current?.abort(), [])
   // Only the six built-in manufacturer pages are fetched for card photos.
   useEffect(() => {
-    if (section !== 'catalog') return
+    if (section !== 'catalog' || online) return
     let current = true
     for (const item of pilot.filter((x) => !x.color && (!group || group === x.target))) {
       catalogPhoto(item)
@@ -158,7 +160,7 @@ export function PartsStudio({
     return () => {
       current = false
     }
-  }, [section, group])
+  }, [section, group, online])
   function move(to: Section) {
     active.current?.abort()
     active.current = null
@@ -172,6 +174,7 @@ export function PartsStudio({
     if (entry) edit({ ...entry, item: { ...entry.item, ...patch } })
   }
   function reset(next = 0) {
+    setOnline(false)
     filter(next)
     search('')
     setBrand('')
@@ -379,6 +382,47 @@ export function PartsStudio({
           <span>{carName}</span>
           <ChevronRight />
         </button>
+      )}
+      {section === 'catalog' && !entry && (
+        <div className="storeSwitch">
+          <button
+            aria-pressed={!online}
+            onClick={() => {
+              setOnline(false)
+              warn('')
+            }}
+          >
+            {t('My catalog', 'Mon catalogue')}
+          </button>
+          <button
+            aria-pressed={online}
+            onClick={() => {
+              setOnline(true)
+              warn('')
+            }}
+          >
+            {t('Online stores', 'Boutiques en ligne')}
+          </button>
+        </div>
+      )}
+      {section === 'catalog' && online && (
+        <div className="storeBrowse" hidden={!!entry}>
+          <OnlineParts
+            category={category}
+            t={t}
+            select={(value, failed) => {
+              edit(value)
+              warn(
+                failed
+                  ? t(
+                      'Photo unavailable. Add your own reference.',
+                      'Photo indisponible. Ajoutez votre référence.',
+                    )
+                  : '',
+              )
+            }}
+          />
+        </div>
       )}
       {error && <small role="alert">{error}</small>}
       {entry && selected ? (
@@ -721,7 +765,7 @@ export function PartsStudio({
             {t('Browse parts', 'Parcourir les pièces')}
           </button>
         </>
-      ) : (
+      ) : online ? null : (
         <>
           <div className="shopFilters">
             <input

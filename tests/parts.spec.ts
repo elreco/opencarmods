@@ -167,3 +167,37 @@ test('Wrap swatches and community packs provide text references without uploadin
   await page.getByText('Add to list').click()
   await expect(page.locator('.budgetLine')).toHaveCount(1)
 })
+test('Online stores search and apply the actual product image without a key', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const requests: any[] = []
+  await page.route('**/api/catalog', (route) => {
+    const query = route.request().postDataJSON()
+    requests.push(query)
+    return route.fulfill({
+      json: {
+        results: [
+          {
+            item: { id: 'woo-rota-1583', name: 'Sprint', brand: 'ROTA', target: 1, quantity: 4 },
+            thumbnail: '/wheels.webp',
+            image: '/wheels.webp',
+          },
+        ],
+        more: false,
+      },
+    })
+  })
+  await page.locator('.listLink').click()
+  const drawer = page.locator('.partsStudio')
+  await drawer.getByText('Online stores').click()
+  await expect(drawer.locator('.productCard')).toHaveCount(1)
+  await pick(drawer.getByLabel('Store', { exact: true }), 'rota')
+  await drawer.getByLabel('Search store').fill('Sprint')
+  await drawer.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect.poll(() => requests.length).toBe(3)
+  expect(requests[2]).toEqual({ store: 'rota', q: 'Sprint', page: 1 })
+  expect(await drawer.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(3)
+  await drawer.locator('.productCard').click()
+  await expect(drawer.locator('.productEditor .productArt img')).toHaveAttribute('src', /^data:image/)
+  await drawer.getByText('Try on my car').click()
+  await expect(page.locator('.chip')).toContainText('Sprint')
+})

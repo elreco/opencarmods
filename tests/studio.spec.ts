@@ -181,8 +181,9 @@ test('Cancel a render and preserve the selection without retrying', async ({ pag
   expect(calls).toBe(1)
 })
 test('An empty mask blocks a useless render', async ({ page }) => {
-  await page.getByTitle('GT Silver').click()
   await page.getByText('Edit area', { exact: true }).click()
+  await page.getByTitle('GT Silver').click()
+  await page.getByTitle('Clear', { exact: true }).click()
   await page.getByTitle('Erase', { exact: true }).click()
   await page.locator('.picture canvas').click()
   await page.getByTitle('OK', { exact: true }).click()
@@ -260,7 +261,7 @@ test('Quick preview requires consent, reuses results and preserves the final sou
   await page.getByText('Generate preview', { exact: true }).click()
   await expect(page.getByText('Keep preview')).toBeVisible()
   expect(requests[0].quick).toBe(true)
-  await expect(page.locator('.picture img').first()).toHaveAttribute('src', /^data:image\/jpeg/)
+  await expect(page.locator('.picture img').first()).toHaveAttribute('src', /^data:image\/(png|jpeg)/)
   await page.locator('.modes').getByText('Original').click()
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/gt3.webp')
   await preview.click()
@@ -509,6 +510,10 @@ test('Body kit edits preserve original pixels outside the locked rectangle', asy
     return route.fulfill({ json: { image: '/silver.webp' } })
   })
   await connect(page)
+  await page.locator('.bar .upload').click()
+  await page.locator('input[capture=environment]').setInputFiles('apps/web/public/gt3.webp')
+  await page.getByText('Use photo', { exact: true }).click()
+  await expect(page.locator('.picture img').first()).toHaveAttribute('src', /^data:image/)
   const sample = () =>
     page
       .locator('.picture img')
@@ -560,9 +565,24 @@ test('Camera, photo import, local car cutout and AI scene create a distinct vers
   await expect(page.locator('input[capture=environment]')).toHaveCount(1)
   await page.locator('input[capture=environment]').setInputFiles('apps/web/public/gt3.webp')
   await pick(page.getByRole('combobox', { name: 'Background' }), '1')
-  await page.getByText('Check cutout').click()
+  await page.getByText('Prepare scene').click()
   await expect(page.locator('.scenePhoto .previewProcess')).toHaveCount(0, { timeout: 25000 })
-  await expect(page.locator('.sceneFlow p')).toContainText('Green keeps')
+  await expect(page.locator('.sceneStatus p')).toContainText('Auto protection')
+  await expect(page.locator('.sceneTools')).toHaveCount(0)
+  const sample = () =>
+    page
+      .locator('.scenePhoto img, .picture img')
+      .last()
+      .evaluate(async (el: HTMLImageElement) => {
+        await el.decode()
+        const c = document.createElement('canvas')
+        c.width = el.naturalWidth
+        c.height = el.naturalHeight
+        const g = c.getContext('2d')!
+        g.drawImage(el, 0, 0)
+        return [0.5, 0.07].map((y) => Array.from(g.getImageData(c.width * 0.5, c.height * y, 8, 8).data))
+      })
+  const before = await sample()
   await page.route('https://openrouter.ai/**', (route) => route.abort())
   await page.locator('.sceneFlow .primary').click()
   await page.getByText('OpenAI', { exact: true }).click()
@@ -572,6 +592,9 @@ test('Camera, photo import, local car cutout and AI scene create a distinct vers
   await page.getByText('Generate background').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Private garage')
   expect(calls).toBe(1)
+  const after = await sample()
+  expect(after[0]).toEqual(before[0])
+  expect(after[1]).not.toEqual(before[1])
   await expect(page.locator('.strip button').first()).toHaveText('Original')
 })
 test('Claude via OpenRouter only analyzes after confirmation and preserves the image connection', async ({
@@ -636,23 +659,38 @@ test('Automatic kit protection follows the selected part, requires no tracing an
   const [roof, lower] = await sample()
   await page.locator('aside button').nth(3).click()
   await page.getByText('Rear wing', { exact: true }).click()
-  await expect(page.getByText('Auto protection')).toBeVisible({ timeout: 20000 })
-  const thumb = page.locator('.protection canvas')
-  await expect.poll(() => thumb.evaluate((c) => (c as HTMLCanvasElement).width)).toBe(480)
-  const wing = await thumb.evaluate((c) => (c as HTMLCanvasElement).toDataURL())
+  const controls = page.locator('.protectionTrigger')
+  await expect(controls).toHaveAttribute('aria-label', 'Auto protection', { timeout: 20000 })
+  const thumb = page.locator('.picture canvas')
+  await expect(thumb).toHaveCount(1)
+  const wing = await thumb.evaluate((c) => (c as HTMLCanvasElement).toDataURL('image/webp', 0.3))
   const flip = page.getByText('Flip side', { exact: true })
+  await controls.click()
   await flip.click()
   await expect
-    .poll(() => thumb.evaluate((c, previous) => (c as HTMLCanvasElement).toDataURL() !== previous, wing))
+    .poll(() =>
+      thumb.evaluate(
+        (c, previous) => (c as HTMLCanvasElement).toDataURL('image/webp', 0.3) !== previous,
+        wing,
+      ),
+    )
     .toBeTruthy()
+  await controls.click()
   await flip.click()
   await page.getByText('Side skirts', { exact: true }).click()
   await expect
-    .poll(() => thumb.evaluate((c, previous) => (c as HTMLCanvasElement).toDataURL() !== previous, wing))
+    .poll(() =>
+      thumb.evaluate(
+        (c, previous) => (c as HTMLCanvasElement).toDataURL('image/webp', 0.3) !== previous,
+        wing,
+      ),
+    )
     .toBeTruthy()
-  await page.getByText('Full image', { exact: true }).click()
+  await controls.click()
+  await page.getByRole('menuitem', { name: 'Full image' }).click()
   await expect(thumb).toHaveCount(0)
-  await page.getByText('Auto', { exact: true }).click()
+  await controls.click()
+  await page.getByRole('menuitem', { name: 'Auto protection' }).click()
   await page.locator('.generate .primary').click()
   await expect(page.locator('.review .checkArea canvas')).toBeVisible()
   expect(calls).toBe(0)

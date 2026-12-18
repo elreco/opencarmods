@@ -3,7 +3,6 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY apps/web apps/web
-COPY apps/connector apps/connector
 COPY LICENSE ./
 COPY packages packages
 COPY tsconfig.json .

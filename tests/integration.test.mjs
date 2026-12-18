@@ -106,36 +106,3 @@ test('OpenAI streams two sanitized preview frames then the final image in one re
     await app.close()
   }
 })
-test('Codex reconnect needs a fresh proof from the paired browser', async () => {
-  const { connector } = await import('../apps/connector/bridge.mjs')
-  const { generateKeyPairSync, sign } = await import('node:crypto')
-  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
-  const origin = 'https://studio.example'
-  const { app, pin } = connector(origin, async () => ({}))
-  const post = (url, payload, headers = {}) =>
-    app.inject({
-      method: 'POST',
-      url,
-      payload,
-      headers: { host: '127.0.0.1:49381', origin, ...headers },
-    })
-  try {
-    const data = { pin, publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }
-    assert.equal((await post('/pair', data, { origin: 'https://other.example' })).statusCode, 403)
-    const { token } = (await post('/pair', data)).json()
-    assert.ok(token)
-    assert.equal((await post('/pair', data)).statusCode, 403)
-    const { nonce } = (await post('/challenge', {})).json()
-    const signature = sign('sha256', Buffer.from(nonce), {
-      key: privateKey,
-      dsaEncoding: 'ieee-p1363',
-    }).toString('base64')
-    assert.equal((await post('/resume', { signature })).json().token, token)
-    assert.equal((await post('/resume', { signature })).statusCode, 403)
-    const headers = { authorization: 'Bearer ' + token }
-    assert.equal((await post('/forget', {}, headers)).statusCode, 200)
-    assert.equal((await post('/edit', {}, headers)).statusCode, 401)
-  } finally {
-    await app.close()
-  }
-})

@@ -2,6 +2,8 @@
 
 ## Historical live image edits
 
+These runs predate the Windows studio. The former pairing service has been removed.
+
 These runs predate the switch to grouped selections and read-only instructions.
 
 The Windows test computer ran Codex CLI 0.178.0-alpha.5 signed in with ChatGPT. We paired a Chromium session with a loopback connector, sent the displayed brief and verified the resulting image appeared in version history. These examples used the demo photos. Visitors' images are never used as test inputs.
@@ -23,6 +25,8 @@ The public site connected to the companion on the same PC. The Prompt tool recei
 The demo colors were also generated via the connector. See [asset notes](assets.md). Generative editing can change the appearance, framing and scale of real components. A visual match does not establish a physical fit.
 
 ## Local checks
+
+- On Windows, run `npm run desktop:test` after `npm run desktop:build` to check isolated startup, reload, photo detection and invalid input rejection. The smoke test does not send an image to Codex.
 
 - Playwright covers grouped settings, double submission, cancellation, error recovery, part references, persistence, the comparison slider, side-by-side mode, export, reimport, mobile layout, language switching, masking, redaction and undo on Chromium, Firefox and WebKit. It intercepts paid edit requests.
 - A separate Chromium test takes the first visit offline after service worker installation and checks that changes can be queued without rendering. AI services require connectivity.

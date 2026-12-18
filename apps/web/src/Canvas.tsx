@@ -51,6 +51,8 @@ export function Canvas({
   review,
   lines,
   automaticZone,
+  areaControl,
+  findingArea,
   setLines,
   paint,
   setPaint,
@@ -69,6 +71,8 @@ export function Canvas({
   original: string
   rendered: boolean
   review: () => void
+  areaControl: React.ReactNode
+  findingArea: boolean
   automaticZone: boolean
   lines: Stroke[]
   setLines: (v: Stroke[]) => void
@@ -465,7 +469,7 @@ export function Canvas({
                 <Trash2 />
               </button>
               <button
-                disabled={!lines.length}
+                disabled={!lines.length || automaticZone}
                 onClick={hide}
                 title={t('Black out selection before upload', 'Occulter la sélection avant envoi')}
               >
@@ -485,19 +489,21 @@ export function Canvas({
             <>
               <div className="row edits">
                 {historyControls}
-                <button
-                  title={t('Edit area', 'Zone à modifier')}
-                  className={'glass ' + (lines.length ? 'sel' : '')}
-                  disabled={quick.loading}
-                  onClick={() => setPaint(true)}
-                >
-                  {lines.length ? <LockKeyhole /> : <Brush />}
-                  <span>
-                    {lines.length
-                      ? t('Area locked', 'Zone verrouillée')
-                      : t('Edit area', 'Zone à modifier')}
-                  </span>
-                </button>
+                {areaControl ?? (
+                  <button
+                    title={t('Edit area', 'Zone à modifier')}
+                    className={'glass ' + (lines.length ? 'sel' : '')}
+                    disabled={quick.loading}
+                    onClick={() => setPaint(true)}
+                  >
+                    {lines.length ? <LockKeyhole /> : <Brush />}
+                    <span>
+                      {lines.length
+                        ? t('Area locked', 'Zone verrouillée')
+                        : t('Edit area', 'Zone à modifier')}
+                    </span>
+                  </button>
+                )}
               </div>
               {modeSwitch && (
                 <div className="modes glass row" role="group" aria-label={t('View', 'Affichage')}>
@@ -509,14 +515,14 @@ export function Canvas({
                   </button>
                   <button
                     aria-pressed={live}
-                    disabled={!pending || quick.loading}
+                    disabled={!pending || quick.loading || findingArea}
                     onClick={() => (quick.image ? setSource(false) : openQuick())}
                   >
                     <i />
                     {t('AI preview', 'Aperçu IA')}
                   </button>
                   <button
-                    disabled={quick.loading || (!pending && !rendered)}
+                    disabled={quick.loading || findingArea || (!pending && !rendered)}
                     aria-pressed={!pending && rendered && !showSource}
                     onClick={() => (pending ? review() : setSource(false))}
                   >

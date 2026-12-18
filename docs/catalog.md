@@ -1,5 +1,13 @@
 # Parts & budget
 
+## Online stores
+
+**Catalog → Online stores** uses the [public WooCommerce Store API](https://developer.woocommerce.com/docs/apis/store-api/resources-endpoints/products/). The relay queries one store per search with a term and page number. It accepts only configured product and media origins. [DK Performance](https://dkperformance.co.uk/), [ROTA](https://www.rotawheels.com/) and [3SDM](https://www.3sdm.co.uk/) supply wheel listings. [XUK](https://www.xukltd.com/) supplies styling parts. [Covering.fr](https://www.covering.fr/) supplies films. These independent sellers may change or restrict their feeds.
+
+Results include only available metadata. Price and stock are snapshots. Variable products may show a starting price for a different length or finish. Check the linked product page. Online listings do not assert vehicle compatibility. Check image rights before uploading or sharing a photo. Choosing a product loads its reference if available. Adding it to a build or shopping list retains a local copy. No store account, AI generation or partnership is involved.
+
+To extend the list, add a fixed store and optional category to [stores.mjs](../apps/server/stores.mjs), update the selector in [OnlineParts.tsx](../apps/web/src/OnlineParts.tsx), and add tests for the source and its images. Avoid accepting arbitrary URLs or following redirects.
+
 ## Pilot sources
 
 The catalog is independent. Product names and images belong to the respective brands. No endorsement is implied. The repository includes metadata and approximate swatches. Opening the catalog can load the six manufacturer photos through the host's relay. The browser keeps these results in memory for the session. Photos added to the draft or shopping list are saved locally. Check usage rights before publishing third-party content.

@@ -1,12 +1,21 @@
 import * as tf from '@tensorflow/tfjs-core'
 import { loadGraphModel } from '@tensorflow/tfjs-converter'
-import '@tensorflow/tfjs-backend-webgl'
+import { setWasmPaths } from '@tensorflow/tfjs-backend-wasm'
+import base from '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm.wasm?url'
+import simd from '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm-simd.wasm?url'
+import threaded from '@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm-threaded-simd.wasm?url'
+setWasmPaths({
+  'tfjs-backend-wasm.wasm': new URL(base, self.location.href).href,
+  'tfjs-backend-wasm-simd.wasm': new URL(simd, self.location.href).href,
+  'tfjs-backend-wasm-threaded-simd.wasm': new URL(threaded, self.location.href).href,
+})
 import '@tensorflow/tfjs-backend-cpu'
 
 // An isolated worker keeps even the CPU fallback off the editor's UI thread.
 // The caller terminates the worker (including the graph and tensors) after one inference.
 self.onmessage = async ({ data: input }: MessageEvent<ImageData>) => {
   try {
+    if (!(await tf.setBackend('wasm').catch(() => false))) await tf.setBackend('cpu')
     await tf.ready()
     const model = await loadGraphModel('/car-segmentation/model.json')
     const result = tf.tidy(

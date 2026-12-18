@@ -25,8 +25,8 @@ OpenAI previews request up to two partial frames with [streamed image edits](htt
 
 ### Keep the car or the finish
 
-- To place the car in a different setting, choose **Background** during import or **Versions → … → Change background**. The browser finds cars locally with [DeepLab v3 Pascal VOC](https://www.kaggle.com/models/tensorflow/deeplab/TfJs/pascal-1-quantized). Green marks pixels to keep. Correct edges, spoilers, glass and mirrors with the brush. If detection fails, brush in the car manually. One confirmed edit sends the full photo. The studio restores the protected region over the result and saves a separate version. Incorrect cutouts can leave seams or missing details.
-- To try a body kit over a wrap, first save the wrap as a full render or freeze its preview with **Keep preview as base**. Other pending edits are regenerated together. **Auto protection** estimates an editable area when your pending changes are limited to wheels, body kits or supported references (wheels, bumpers, spoiler, side skirts, diffuser and exhaust). The browser finds the car silhouette locally in a worker and estimates the region from the requested part. No additional generation request is made. Check the blue area before sending. Use **Flip side** if the orientation is wrong, **Adjust** for optional corrections, or **Full image** to turn protection off. Manual edits take precedence. Blue marks the only editable area. Detection can be imprecise. Global changes like paint and unsuccessful cutouts can leave the entire photo editable. The studio takes all pixels outside the selection from the working photo, including for masked previews. A text request alone cannot guarantee preservation.
+- To place the car in a different setting, choose **Background** during import or **Versions → … → Change background**. The browser finds cars locally with [DeepLab v3 Pascal VOC](https://www.kaggle.com/models/tensorflow/deeplab/TfJs/pascal-1-quantized). Green marks the area automatically protected. **Adjust** opens optional corrections. If detection is ambiguous, choose a clearer photo or refine the outline before generating. One confirmed edit sends the full photo. The studio restores the protected region over the result and saves a separate version. Incorrect cutouts can leave seams or missing details.
+- To try a body kit over a wrap, first save the wrap as a full render or freeze its preview with **Keep preview as base**. Other pending edits are regenerated together. **Auto protection** finds the car in a local browser worker, then estimates and combines the regions needed for your edits. No extra generation request is made. Blue briefly highlights the editable area and appears again before confirmation. No tracing is needed. Under **Adjust** or the photo lock, use **Flip side** if the orientation is wrong, **Edit area** for optional corrections, or **Full image** to turn protection off. Manual edits take precedence. Blue marks the only editable area. Detection can be imprecise. An unsuccessful cutout triggers a warning that the entire photo is editable. The studio takes all pixels outside the selection from the working photo, including for masked previews. A text request alone cannot guarantee preservation.
 - Right-click a version or select it and open **…** to download it, change the background or delete it after confirmation. The original is protected. Deleting a version leaves other renders intact.
 
 Preview size and stance are visual approximations. Check physical fitment independently. Models may change details or miss part geometry. The model still receives the full working photo.
@@ -35,6 +35,7 @@ Preview size and stance are visual approximations. Check physical fitment indepe
 
 Open the bag beside **Versions**, or choose **Browse catalog** in Wheels, Wrap, Body kit or Parts. Browse the independent pilot catalog, filter by diameter and finish, and save favorites. Choose **Try on my car** to stage a part for the next preview or render. This step does not contact an AI.
 
+- **Catalog → Online stores** searches the public WooCommerce Store API of five independent stores for wheels, wraps and bodywork. Pick a store and search by product name. Available photos, SKUs and prices come from that store. This search needs no AI key and sends no car photo. Verify compatibility and usage rights with the seller.
 - **Import** reads supported OZ Racing and Maxton Design product pages. For other stores, keep the HTTPS link and add a reference photo or product details. Check variants and prices before saving.
 - **Vehicle** accepts manual details or a separately confirmed, potentially billable image analysis. Review the suggestion before saving. Only the two documented Golf splitter applications have match rules. A match is not a mechanical guarantee.
 - **Shopping list** lets you add products from the draft or current render, adjust quantities and prices, and download CSV subtotals by currency. Unknown prices remain visible.
@@ -50,28 +51,25 @@ Open **Connect AI**, choose a provider and select a model. The hint tells you wh
 | [OpenAI](https://developers.openai.com/api/reference/resources/images/methods/edit) | Personal API key and GPT Image edits via the server. API charges are separate from ChatGPT. |
 | [Gemini](https://ai.google.dev/gemini-api/docs/image-generation) | Google API key and an image-capable Gemini model via the server. |
 | [Claude](https://support.claude.com/en/articles/9002504-can-claude-produce-images) | Optional photo analysis and prompt refinement with an Anthropic key or via OpenRouter. This makes a separate request only after confirmation. Review the revised text and choose an image model for the render. |
-| ChatGPT | Pair the optional local Codex connector below. Availability depends on your CLI version, workspace and image quota. |
+| ChatGPT | Manual transfer on the web or an existing Codex session in the optional Windows studio. |
 | Custom | Self-hosters can set a fixed OpenAI-compatible image edit endpoint. |
 
 Connections and models are saved automatically in this browser profile. API keys are encrypted with AES-GCM in a separate IndexedDB database with non-extractable Web Crypto keys. Anyone using this profile or running scripts on this origin can use the stored connection. Choose **Forget** to remove a saved connection and close other open tabs on a shared device. Clear site data only after backing up projects. The relay processes keys, prompts and photos in memory without saving them. Only use a server you trust. External providers have their own retention policies.
 
 ## ChatGPT
 
-For the hosted studio, [download the connector](https://opencarmods.fly.dev/OpenCarMods-Connector.zip), extract the archive, and open **OpenCarMods.cmd** on Windows or run `sh OpenCarMods.command` on macOS/Linux. Sign in to Codex first and install Node.js 22.16+. The launcher opens the studio with a single-use code in the URL fragment. Allow local network access when prompted. Keep the connector open. Reloads reconnect with a browser signing key. Windows also checks the installed Codex app for the CLI.
+On the web, choose **Review changes → Manual transfer to ChatGPT**. Copy the brief, download the source and attach it and your references in ChatGPT. Import the result back into the studio. The web app never reads your local ChatGPT session.
 
-To run from source, use a computer with Node.js 22.16+ and the [Codex CLI](https://developers.openai.com/codex/cli) available on PATH. The connector uses the [Codex App Server](https://developers.openai.com/codex/app-server) over stdio. No local image model or dedicated GPU is needed.
+For direct rendering with Codex, build the optional Windows studio. Install [Codex](https://developers.openai.com/codex/) and sign in with ChatGPT. Use Node.js 22.16+ for the build.
 
 ```sh
-git clone https://github.com/elreco/opencarmods.git
-cd opencarmods
 npm ci
-codex login
-npm run connector
+npm run desktop:build
 ```
 
-If Codex is already signed in with ChatGPT, skip login. In the studio on the same computer, open **Connect AI → ChatGPT · Codex**. Enter the one-time pairing code printed in the terminal and allow local network access. The connector listens only on 127.0.0.1 port 49381. Stop it with Ctrl+C. Restart it to pair another browser. The repository also includes a Windows launcher at its root.
+Open `apps/desktop/dist/OpenCarMods/OpenCarMods.exe` or double-click `OpenCarMods.cmd`. Keep the executable with its adjacent files. The app detects your Codex session and runs the [Codex App Server](https://developers.openai.com/codex/app-server) over standard input and output. If needed, use **ChatGPT · Codex → Continue with ChatGPT**. Image availability depends on your plan, installed Codex version and quota. Codex may keep generated images. Set `CODEX_BIN` to override the executable and `OCM_RENDER_DIR` to choose a render location. Windows uses drive D when available.
 
-For a self-hosted site, set `OCM_ORIGIN` to its exact origin before starting the connector. Set `CODEX_BIN` to override the executable. Set `OCM_RENDER_DIR` to redirect new Codex image directories to another drive. The optional Windows launcher `apps/connector/start.ps1` uses D: when present. Codex may keep generated images on disk. Use manual transfer if your browser blocks local connections.
+The app and site have separate local garages and saved connections. Transfer projects with an exported .opencarmods file. The desktop app uses the public Fly.io relay for supported stores and API providers other than OpenRouter, which receives direct requests. Codex handles its own requests. The Windows build is unsigned. Rebuild from source to update.
 
 ## Self-host
 

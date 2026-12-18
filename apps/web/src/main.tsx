@@ -25,7 +25,6 @@ import {
   ImagePlus,
   Camera,
   Trash2,
-  LockKeyhole,
   Copy,
   Heart,
   CircleHelp,
@@ -55,7 +54,6 @@ import { useQuickPreview } from './useQuickPreview'
 import { Wheel } from './Automotive'
 import { Canvas } from './Canvas'
 import { PhotoImport, usePhotoImport } from './PhotoImport'
-import { launchCode, pair as pairCodex, reconnect } from './codex'
 import { Connections } from './Connections'
 import { modelName } from './modelOptions'
 import { PartsStudio, type Section } from './PartsStudio'
@@ -79,7 +77,7 @@ import {
   keys,
   providers,
   callback,
-  saveAccess,
+  desktop,
   restoreAccess,
   hasKey,
   claudeRouter,
@@ -389,35 +387,15 @@ function App() {
     document.documentElement.lang = fr ? 'fr' : 'en'
   }, [fr])
   useEffect(() => {
-    const code = launchCode()
     const access = restoreAccess()
       .then(async (last) => {
         try {
-          if (code) {
-            notify(t('Connecting to Codex…', 'Connexion à Codex…'))
-            await pairCodex(code)
-            await saveAccess('codex')
-            selectProvider('codex')
-            notify(t('Codex connected', 'Codex connecté'))
-            return
-          }
           if (await callback()) {
             selectProvider('openrouter')
             notify('OpenRouter ✓')
-          } else {
-            selectProvider(last)
-            if (last === 'codex' && (await reconnect(AbortSignal.timeout(3500))) !== 'connected')
-              throw Error()
-          }
+          } else selectProvider(last)
         } catch {
-          notify(
-            code || last === 'codex'
-              ? t(
-                  'Start the Codex connector to reconnect.',
-                  'Lancez le connecteur Codex pour vous reconnecter.',
-                )
-              : t('Connection unavailable', 'Connexion indisponible'),
-          )
+          notify(t('Connection unavailable', 'Connexion indisponible'))
         }
         if (keys.openrouter)
           catalog()
@@ -539,11 +517,20 @@ function App() {
         review={review}
         edit={adjustProtection}
         flip={() => {
+          quick.stop()
           if (dialog === 'review') setPrompt(brief({ ...working, lines: area.flipped() }))
           update({ flipSide: !draft.flipSide })
         }}
-        reset={() => update({ lines: [], unrestricted: false, flipSide: false })}
-        disable={() => update({ lines: [], unrestricted: true, flipSide: false })}
+        reset={() => {
+          quick.stop()
+          open('')
+          update({ lines: [], unrestricted: false, flipSide: false })
+        }}
+        disable={() => {
+          quick.stop()
+          if (dialog === 'review') setPrompt(brief(draft.lines.length ? { ...draft, lines: [] } : draft))
+          update({ lines: [], unrestricted: true, flipSide: false })
+        }}
       />
     )
   }
@@ -846,6 +833,8 @@ function App() {
               base={base}
               pending={count}
               demo={src.startsWith('/')}
+              areaControl={area.available || area.manual ? protection(false) : null}
+              findingArea={area.pending}
               automaticZone={area.automatic}
               lines={lines}
               setLines={(lines) => update({ lines, unrestricted: !lines.length })}
@@ -954,36 +943,6 @@ function App() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.18 }}
             >
-              {quick.image && [2, 3, 7].includes(cat) ? (
-                <div className="lockTools">
-                  <button onClick={keepPreview}>
-                    <LockKeyhole />
-                    {t('Lock in this preview', 'Figer cet aperçu')}
-                  </button>
-                  <small>
-                    {t(
-                      'Save the preview as your base before changing another part.',
-                      'Utilisez cet aperçu comme base avant de modifier une autre pièce.',
-                    )}
-                  </small>
-                </div>
-              ) : !quick.loading && (area.manual || area.available) ? (
-                protection(false)
-              ) : cat === 3 && !quick.loading ? (
-                <div className="lockTools">
-                  <small>
-                    {count
-                      ? t(
-                          'Combined changes can affect the entire photo. Save your finish first to use automatic kit protection.',
-                          'Ces choix peuvent modifier toute la photo. Figez d’abord la finition pour protéger automatiquement le reste.',
-                        )
-                      : t(
-                          'Select a kit. The studio will estimate the area to edit automatically.',
-                          'Choisissez un kit. Le studio estimera automatiquement la zone à modifier.',
-                        )}
-                  </small>
-                </div>
-              ) : null}
               {[1, 2, 3, 7].includes(cat) && (
                 <div className="browseRow">
                   <button
@@ -1894,8 +1853,16 @@ function App() {
                         }
                       >
                         <Copy />
-                        {t('Copy prompt', 'Copier')}
+                        {t('Copy prompt', 'Copier la consigne')}
                       </button>
+                      <a
+                        className="chatTransfer"
+                        href="https://chatgpt.com/"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t('Open ChatGPT', 'Ouvrir ChatGPT')} ↗
+                      </a>
                       <button
                         onClick={async () =>
                           save(await exported(src, undefined, 'image/png'), 'source.png')
@@ -1933,5 +1900,5 @@ function App() {
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)
-if (import.meta.env.PROD && 'serviceWorker' in navigator)
+if (import.meta.env.PROD && !desktop && 'serviceWorker' in navigator)
   navigator.serviceWorker.register('/sw.js').catch(() => {})

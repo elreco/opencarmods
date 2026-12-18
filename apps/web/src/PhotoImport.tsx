@@ -293,7 +293,7 @@ export function PhotoImport({ t, source }: { t: Translate; source: ReturnType<ty
                 <button className="primary grow" onClick={accept}>
                   <Check />
                   {picked.scene
-                    ? t('Check cutout', 'Vérifier le détourage')
+                    ? t('Prepare scene', 'Préparer le décor')
                     : t('Use photo', 'Utiliser la photo')}
                 </button>
               </div>

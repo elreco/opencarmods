@@ -206,22 +206,6 @@
   display: grid;
   gap: 14px;
 }
-.localStatus,
-.settings .getConnector {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  padding: 12px;
-  line-height: 1.55;
-  border-radius: 10px;
-  background: var(--bg);
-}
-.localStatus svg {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-.settings .getConnector,
 .settings .routerClaude {
   background: var(--accent);
   color: #151515;
@@ -232,8 +216,12 @@
 .settings small {
   line-height: 1.5;
 }
-.codexPane form {
-  padding: 10px 0;
+.chatTransfer {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--accent-text);
 }
 .codexPane a {
   font-size: 12px;
