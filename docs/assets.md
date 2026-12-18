@@ -24,7 +24,7 @@ The silver version is the baseline in the comparison UI. The wordmark and icon a
 
 ## BMW M4 Competition
 
-The [52-second demo](https://github.com/user-attachments/assets/5d2aa00b-6886-4ffb-9ca5-ca58558f6ed0) and the six images in [the gallery](demo/) use **BMW G82 M4 Competition Aventurin Red Metallic** photographs by **Damian B Oh**, taken on 25 May 2023 and published on Wikimedia Commons.
+The [52-second demo](https://github.com/elreco/opencarmods#readme) and the six images in [the gallery](demo/) use **BMW G82 M4 Competition Aventurin Red Metallic** photographs by **Damian B Oh**, taken on 25 May 2023 and published on Wikimedia Commons.
 
 | View | Original photograph | AI render |
 | --- | --- | --- |

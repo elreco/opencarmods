@@ -33,7 +33,7 @@ https://github.com/user-attachments/assets/5d2aa00b-6886-4ffb-9ca5-ca58558f6ed0
   <img src="docs/demo/rear-after.jpg" width="32%" alt="Bronze wheels and satin teal body viewed from the rear right">
 </p>
 
-[52-second demo](https://github.com/user-attachments/assets/5d2aa00b-6886-4ffb-9ca5-ca58558f6ed0) · BMW photos by Damian B Oh · [Media credits and CC BY-SA 4.0](docs/assets.md#bmw-m4-competition)
+BMW photos by Damian B Oh · [Video and gallery credits · CC BY-SA 4.0](docs/assets.md#bmw-m4-competition)
 
 ## Try it on your car
 
