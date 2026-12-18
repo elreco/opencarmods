@@ -40,11 +40,13 @@ test('Hovering the top edge of Open a saved project keeps the import dialog stil
   await expect(page.locator('.openArchive:hover')).toBeVisible()
 })
 test('Generate, save, reopen, compare and export', async ({ page }) => {
+  await page.locator('.autoToggle').click()
+  await expect(page.locator('.autoToggle')).toHaveAttribute('aria-checked', 'false')
   await page.route('**/api/edit', (route) => route.fulfill({ json: { image: '/wheels.webp' } }))
   await connect(page)
   await page.getByTitle('Emerald Green', { exact: true }).click()
-  await page.locator('.inspectRender').click()
-  await page.locator('.autoPreview input').uncheck()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.autoPreview input')).not.toBeChecked()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
   await expect(page.locator('.generate .primary')).toBeDisabled()
@@ -158,6 +160,8 @@ test('Mobile build combines independent settings in one confirmed render', async
   await expect(review).toHaveText('Vérifier les choix')
 })
 test('Part locations survive reload, errors without automatic retries', async ({ page }) => {
+  await page.locator('.autoToggle').click()
+  await expect(page.locator('.autoToggle')).toHaveAttribute('aria-checked', 'false')
   await page.locator('aside button').nth(7).click()
   await page.locator('input[type=file]').nth(1).setInputFiles('apps/web/public/silver.webp')
   await page.getByLabel('Location 1').click()
@@ -175,8 +179,8 @@ test('Part locations survive reload, errors without automatic retries', async ({
     if (++calls === 1) await route.fulfill({ status: 429 })
     else await route.abort()
   })
-  await page.locator('.inspectRender').click()
-  await page.locator('.autoPreview input').uncheck()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.autoPreview input')).not.toBeChecked()
   const send = page.getByText('Send & generate')
   await send.click()
   await expect(page.getByText('Rate limit reached')).toBeVisible()
@@ -188,6 +192,8 @@ test('Part locations survive reload, errors without automatic retries', async ({
   await expect(page.locator('.generate .primary')).toBeDisabled()
 })
 test('Cancel a render and preserve the selection without retrying', async ({ page }) => {
+  await page.locator('.autoToggle').click()
+  await expect(page.locator('.autoToggle')).toHaveAttribute('aria-checked', 'false')
   let calls = 0
   let release!: () => void
   const gate = new Promise<void>((resolve) => {
@@ -200,8 +206,8 @@ test('Cancel a render and preserve the selection without retrying', async ({ pag
   })
   await connect(page)
   await page.getByTitle('GT Silver').click()
-  await page.locator('.inspectRender').click()
-  await page.locator('.autoPreview input').uncheck()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.autoPreview input')).not.toBeChecked()
   await page.getByText('Send & generate').click()
   await expect.poll(() => calls).toBe(1)
   await page.getByText('Cancel', { exact: true }).click()
@@ -359,13 +365,12 @@ test('Preview preference and navigation do not trigger duplicate renders', async
     return route.fulfill({ json: { image: '/wheels.webp' } })
   })
   await connect(page)
+  const auto = page.locator('.autoToggle')
+  await expect(auto).toHaveAttribute('aria-checked', 'true')
+  await auto.click()
   await page.getByTitle('Guards Red', { exact: true }).click()
   const preview = page.locator('.modes').getByText('AI render')
-  await page.locator('.inspectRender').click()
   const box = page.getByRole('checkbox')
-  await expect(box).toBeChecked()
-  await box.uncheck()
-  await page.keyboard.press('Escape')
   await page.locator('.save[aria-busy=false]').waitFor()
   await page.reload()
   await preview.click()
@@ -461,6 +466,8 @@ test('Cancel an auto preview and ignore late results', async ({ page }) => {
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/gt3.webp')
 })
 test('Model picker stays usable offline and sends the selected model', async ({ page }) => {
+  await page.locator('.autoToggle').click()
+  await expect(page.locator('.autoToggle')).toHaveAttribute('aria-checked', 'false')
   await page.setViewportSize({ width: 375, height: 812 })
   await page.route('https://openrouter.ai/**', (route) => route.abort())
   await page.route('**/api/providers', (route) => route.fulfill({ json: { custom: 'private-editor' } }))
@@ -486,6 +493,8 @@ test('Model picker stays usable offline and sends the selected model', async ({ 
   await expect(page.locator('#modelNote')).toContainText('$0.134')
   await providers.getByText('OpenAI').click()
   await pick(picker, 'gpt-image-2.6-flare')
+  await expect(picker).toHaveAttribute('data-state', 'closed')
+  await page.locator('input[type=password]').click()
   await page.locator('input[type=password]').fill('test-only')
   await page.getByText('Use this connection').click()
   await expect(page.locator('.connect')).toContainText('GPT Image 2.6 Flare')
@@ -493,8 +502,8 @@ test('Model picker stays usable offline and sends the selected model', async ({ 
   await expect(picker).toHaveAttribute('data-value', 'gpt-image-2.6-flare')
   await page.getByText('Use this connection').click()
   await page.getByTitle('Emerald Green', { exact: true }).click()
-  await page.locator('.inspectRender').click()
-  await page.locator('.autoPreview input').uncheck()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.autoPreview input')).not.toBeChecked()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
   expect(calls).toEqual(['gpt-image-2.6-flare'])
@@ -586,6 +595,8 @@ test('Comparison divider and actual photo edge track the same point after resize
   }
 })
 test('Body kit edits preserve original pixels outside the locked rectangle', async ({ page }) => {
+  await page.locator('.autoToggle').click()
+  await expect(page.locator('.autoToggle')).toHaveAttribute('aria-checked', 'false')
   let prompt = ''
   await page.route('**/api/edit', (route) => {
     prompt = route.request().postDataJSON().prompt
@@ -622,8 +633,8 @@ test('Body kit edits preserve original pixels outside the locked rectangle', asy
   await page.mouse.up()
   await page.getByTitle('OK', { exact: true }).click()
   await page.getByText('Widebody', { exact: true }).click()
-  await page.locator('.inspectRender').click()
-  await page.locator('.autoPreview input').uncheck()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.autoPreview input')).not.toBeChecked()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Widebody')
   const [outside, inside] = await sample()
@@ -683,6 +694,8 @@ test('Camera, photo import, local car cutout and AI scene create a distinct vers
 test('Claude via OpenRouter only analyzes after confirmation and preserves the image connection', async ({
   page,
 }) => {
+  await page.locator('.autoToggle').click()
+  await expect(page.locator('.autoToggle')).toHaveAttribute('aria-checked', 'false')
   const requests: string[] = []
   await page.route('https://openrouter.ai/**', (route) => {
     if (route.request().url().endsWith('/chat/completions')) {
@@ -705,7 +718,7 @@ test('Claude via OpenRouter only analyzes after confirmation and preserves the i
   await expect(page.locator('.connect')).toHaveAttribute('title', 'OpenRouter')
   await page.locator('aside button').nth(3).click()
   await page.getByText('Rear wing', { exact: true }).click()
-  await page.locator('.inspectRender').click()
+  await page.locator('.generate .primary').click()
   await page.getByText('Optional analysis with Claude').click()
   expect(requests).toEqual([])
   await page.getByText('Refine prompt').click()
@@ -716,6 +729,8 @@ test('Automatic kit protection follows the selected part, requires no tracing an
   page,
   browserName,
 }) => {
+  await page.locator('.autoToggle').click()
+  await expect(page.locator('.autoToggle')).toHaveAttribute('aria-checked', 'false')
   test.skip(browserName !== 'chromium', 'Test the actual local detector once')
   let calls = 0
   await page.route('**/api/edit', (route) => {
@@ -778,10 +793,10 @@ test('Automatic kit protection follows the selected part, requires no tracing an
   await expect(thumb).toHaveCount(0)
   await controls.click()
   await page.getByRole('menuitem', { name: 'Auto protection' }).click()
-  await page.locator('.inspectRender').click()
+  await page.locator('.generate .primary').click()
   await expect(page.locator('.review .checkArea canvas')).toBeVisible()
   expect(calls).toBe(0)
-  await page.locator('.autoPreview input').uncheck()
+  await expect(page.locator('.autoPreview input')).not.toBeChecked()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Side skirts')
   expect(calls).toBe(1)
@@ -839,6 +854,8 @@ test('Masked final render compensates a known translation before compositing', a
   page,
   browserName,
 }) => {
+  await page.locator('.autoToggle').click()
+  await expect(page.locator('.autoToggle')).toHaveAttribute('aria-checked', 'false')
   test.skip(browserName !== 'chromium')
   const { shifted, anchor } = await page
     .locator('.picture img')
@@ -858,8 +875,8 @@ test('Masked final render compensates a known translation before compositing', a
   await page.route('**/api/edit', (route) => route.fulfill({ json: { image: shifted } }))
   await connect(page)
   await page.getByTitle('Emerald Green', { exact: true }).click()
-  await page.locator('.inspectRender').click()
-  await page.locator('.autoPreview input').uncheck()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.autoPreview input')).not.toBeChecked()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
   const result = await page
