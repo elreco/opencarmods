@@ -14,6 +14,9 @@ A pack uses `opencarmods.styles.v1` with 1–24 styles. The browser accepts file
 | 3 | Body kit | Part option |
 | 4 | Stance | Setup option, amount in mm and camber in degrees |
 | 5 | Lighting | Light option and hex |
-| 6 | Details | Detail option and hex |
+| 6 | Legacy detail | Migrated to keys 9–14 on load |
+| 9–14 | Tint, calipers, trim, exhaust, mirrors, roof | Each uses option 0–2 and optional hex |
+| 15 | Tires | Option 0–3 |
+| 16–18 | Discs, hood, grille | Each uses option 0–2 |
 
 Option numbers start at zero and follow [studio order](../options.ts). The shared [validator](../../../../packages/core/styles.mjs) rejects unknown settings, invalid options and remote image URLs. Never include API keys, scripts or project archives.

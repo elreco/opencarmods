@@ -1,5 +1,13 @@
 import type { Project } from './storage'
-import { categories, type Translate, type Build, selections, partName } from './options'
+import {
+  controls,
+  normalized,
+  targetFor,
+  type Translate,
+  type Build,
+  selections,
+  partName,
+} from './options'
 import { picture, canvas, save } from './images'
 
 export function snapshot(draft: Build): Build {
@@ -32,11 +40,13 @@ export function replay(p: Project, index: number, extra?: Build) {
       for (const k of chosen) delete mods[k]
       if (build.inspiration) gap = true
     }
-    for (const key of Object.keys(step.mods)) {
+    const options = normalized(step.mods)
+    for (const key of Object.keys(options)) {
       const k = +key
-      mods[k] = step.mods[k]
+      mods[k] = options[k]
       parts = parts.filter(
         (p) =>
+          p.target !== targetFor[k] &&
           !(k === 2 && p.target === 1) &&
           !((k === 0 || k === 1) && p.target === 13) &&
           !(k === 3 && p.target >= 2 && p.target <= 6),
@@ -52,6 +62,7 @@ export function replay(p: Project, index: number, extra?: Build) {
         delete mods[1]
       }
       if (part.target === 1) delete mods[2]
+      for (const key in targetFor) if (targetFor[key] === part.target) delete mods[+key]
       parts = [...parts.filter((p) => !part.target || p.target !== part.target), part]
     }
     const max = inspiration ? 2 : 3
@@ -73,7 +84,7 @@ export async function sheet(p: Project, index: number, t: Translate) {
   const v = p.versions[index]
   const img = await picture(v.image)
   const { build } = replay(p, index)
-  const labels = categories(t)
+  const labels = controls(t)
   const lines = selections(build, t)
     .filter((x) => x.index !== 7)
     .map((x) => (x.index === 8 ? 'Inspiration' : labels[x.index].name) + '   ·   ' + x.description)

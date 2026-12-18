@@ -1,6 +1,7 @@
 ---
 name: Bug report
-about: Report a reproducible studio or connector problem
+about: Report a reproducible issue in the studio, Windows app or a provider
+labels: bug
 ---
 
 ## What happened?
@@ -9,6 +10,8 @@ about: Report a reproducible studio or connector problem
 
 ## Steps to reproduce with the demo car
 
-## Browser, operating system, provider and version
+## Browser, operating system, provider, model and OpenCarMods version
 
-Remove keys, personal photos, pairing codes and license plates before posting.
+## Does it happen with one view or several?
+
+Remove keys, personal photos, project archives and license plates before posting.

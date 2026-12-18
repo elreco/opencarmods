@@ -22,6 +22,7 @@ import type { Translate } from './options'
 export function Connections({
   t,
   active,
+  manual,
   saving,
   setActive,
   close,
@@ -30,6 +31,7 @@ export function Connections({
   setList,
 }: {
   t: Translate
+  manual?: () => void
   active: Provider
   saving: boolean
   setActive: (v: Provider) => void
@@ -141,7 +143,7 @@ export function Connections({
       </p>
       <div className="providers">
         {(Object.keys(providers) as Provider[])
-          .filter((p) => (p !== 'codex' || !!desktop) && (p !== 'custom' || custom))
+          .filter((p) => p !== 'custom' || custom)
           .map((p) => (
             <button
               key={p}
@@ -157,7 +159,7 @@ export function Connections({
                 select(p)
               }}
             >
-              {providers[p]}
+              {p === 'codex' && !desktop ? 'ChatGPT' : providers[p]}
               {hasKey(p) && <Check />}
             </button>
           ))}
@@ -181,9 +183,44 @@ export function Connections({
         </>
       )}
       {id === 'codex' ? (
-        <CodexConnect t={t} close={close} finish={selectProviderCodex} />
+        desktop ? (
+          <CodexConnect t={t} close={close} finish={selectProviderCodex} />
+        ) : (
+          <div className="codexPane">
+            <b>{t('ChatGPT on the web · Manual transfer', 'ChatGPT sur le web · Transfert manuel')}</b>
+            <p>
+              {t(
+                'Use your ChatGPT account in a separate tab. After choosing changes, copy the brief, attach your photos in ChatGPT and import the result here. No API key required.',
+                'Utilisez votre compte ChatGPT dans un autre onglet. Après vos choix, copiez la consigne, joignez les photos dans ChatGPT et importez le résultat ici. Aucune clé API nécessaire.',
+              )}
+            </p>
+            <button className="primary" onClick={manual ?? close}>
+              {manual
+                ? t('Prepare transfer', 'Préparer le transfert')
+                : t('Back to my project', 'Retour au projet')}
+            </button>
+            <b>{t('Automatic renders on Windows', 'Rendu automatique sur Windows')}</b>
+            <p>
+              {t(
+                'The optional Windows app connects to the ChatGPT account signed into Codex on that PC. Your plan and limits apply.',
+                'L’application Windows utilise le compte ChatGPT connecté à Codex sur ce PC, selon votre forfait et vos limites.',
+              )}
+            </p>
+            <a target="_blank" rel="noreferrer" href="https://github.com/elreco/opencarmods#chatgpt">
+              {t('Windows setup', 'Installation sous Windows')} ↗
+            </a>
+          </div>
+        )
       ) : (
         <>
+          {id === 'openai' && (
+            <small>
+              {t(
+                'OpenAI API key · API usage is billed separately from ChatGPT. For your ChatGPT account, choose the ChatGPT tab.',
+                'Clé API OpenAI · Facturation distincte de ChatGPT. Pour utiliser votre compte ChatGPT, choisissez l’onglet ChatGPT.',
+              )}
+            </small>
+          )}
           <div className="modelPicker">
             <label htmlFor="connectionModel">{t('Model', 'Modèle')}</label>
             <div className="modelSelect">
@@ -286,17 +323,6 @@ export function Connections({
             </button>
           </div>
         </>
-      )}
-      {!desktop && (
-        <small>
-          {t(
-            'Using ChatGPT? Open Review changes to transfer photos manually. For automatic Codex rendering, use ',
-            'Avec ChatGPT, utilisez le transfert manuel dans le récapitulatif. Pour un rendu automatique avec Codex, utilisez ',
-          )}
-          <a target="_blank" rel="noreferrer" href="https://github.com/elreco/opencarmods#chatgpt">
-            OpenCarMods PC ↗
-          </a>
-        </small>
       )}
     </div>
   )

@@ -4,6 +4,16 @@
 
 Cliquez sur **EN** pour passer en français. Aucune inscription à OpenCarMods n’est nécessaire.
 
+## Une voiture, plusieurs vues
+
+Une seule photo suffit. Vous pouvez aussi en sélectionner jusqu’à 12. Dans **Vues**, ajoutez des angles, suivez le guide de prise de vue ou réorganisez les photos. Une vidéo lisible de 2 à 120 secondes (250 Mo maximum) permet d’extraire jusqu’à huit vues sur votre appareil. Chaque vue garde son original, son brouillon, son historique et son avant/après.
+
+- Combinez vitres, étriers, baguettes, échappement, rétroviseurs et toit avec des couleurs indépendantes. Les pneus et disques rejoignent les jantes. Le capot et la calandre rejoignent le kit carrosserie.
+- Après un rendu, ouvrez **Vues → Appliquer aux vues**. Sélectionnez les originaux à envoyer et vérifiez les références et le nombre de rendus. Chaque nouvel angle peut coûter une génération. Le studio réutilise les résultats déjà liés et joint la photo validée si le modèle le permet. Certains détails peuvent varier.
+- Dans **Showroom**, parcourez les résultats ou exportez un diaporama sans son en MP4 ou WebM selon le navigateur. L’étude 3D expérimentale estime un volume brut sans texture à partir d’une vue de face et d’un profil strict. Jugez les finitions sur les photos.
+
+Enregistrez les préparations avant d’exporter le projet. L’archive inclut les originaux de toutes les vues.
+
 ## Styles et inspiration
 
 Dans **Styles**, un clic applique une des neuf préparations au brouillon. Tous les réglages restent modifiables. Sauvegardez le brouillon actuel dans le garage avant de le remplacer.
@@ -75,7 +85,11 @@ Les clés et les modèles sont enregistrés automatiquement dans ce navigateur. 
 
 Sur le site, ouvrez **Transfert manuel vers ChatGPT** dans le récapitulatif. Copiez la consigne et téléchargez la source. Joignez la photo et vos références dans ChatGPT puis réimportez le résultat.
 
-Sous Windows, le studio facultatif détecte la session ChatGPT de Codex sur le PC. Installez Codex et connectez-vous. Pour compiler le studio avec Node.js 22.16 ou supérieur, lancez `npm ci` puis `npm run desktop:build`. Ouvrez ensuite **OpenCarMods.cmd**. Aucun jumelage à faire. La génération dépend des droits du compte. Codex peut conserver les images. Les autres fournisseurs utilisent le relais public Fly.io, sauf OpenRouter qui reçoit les requêtes directement.
+Sur le web, après vos modifications, ouvrez **ChatGPT → Préparer le transfert**. Copiez la consigne et joignez les images dans ChatGPT. Réimportez ensuite le résultat. Cette méthode ne demande aucune clé API. La facturation de l’API OpenAI est distincte.
+
+Sous Windows, téléchargez le [ZIP x64 non signé](https://github.com/elreco/opencarmods/releases/latest), comparez son empreinte SHA-256 avec `SHA256SUMS.txt` via `Get-FileHash` dans PowerShell, décompressez tout le dossier et lancez `OpenCarMods.exe`.
+
+Le studio facultatif détecte la session ChatGPT de Codex sur le PC. Installez Codex et connectez-vous. Pour compiler le studio avec Node.js 22.16 ou supérieur, lancez `npm ci` puis `npm run desktop:build`. Ouvrez ensuite **OpenCarMods.cmd**. Aucun jumelage à faire. La génération dépend des droits du compte. Codex peut conserver les images. Les autres fournisseurs utilisent le relais public Fly.io, sauf OpenRouter qui reçoit les requêtes directement.
 
 Chaque version conserve son garage et ses clés séparément. Utilisez un fichier .opencarmods pour transférer un projet. Les clés restent sur l’appareil.
 

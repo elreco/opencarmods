@@ -1,6 +1,6 @@
 # Roadmap
 
-The first release focuses on single-photo customization, user-selected providers, private browser projects, sharing and self-hosting.
+The studio supports one or multiple photos per project, guided capture, independent controls, cross-view rendering and local slideshow export. The experimental silhouette study is an early approximation of vehicle volume.
 
 ## Available in the studio
 

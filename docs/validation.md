@@ -37,3 +37,7 @@ The demo colors were also generated via the connector. See [asset notes](assets.
 ## Reproduce
 
 Run `npm run build`, `npm test`, `npx playwright install` and `npm run e2e`. Point BASE_URL at an existing HTTPS deployment to repeat the browser tests there. No credentials are required for these tests. To reproduce the live generation checks, connect an eligible Codex session and review each generation request before sending it.
+
+## Multi-view checks
+
+Run `npx playwright test tests/views.spec.ts --project=chromium` for the multi-view regression suite. Provider responses are simulated. Test real cameras, local codecs and provider access separately. Validate the experimental volume with level front and side shots of the same car. It cannot establish physical fitment.

@@ -1,6 +1,7 @@
 ---
 name: Feature request
 about: Propose a customization, workflow or provider
+labels: enhancement
 ---
 
 ## What are you trying to visualize?

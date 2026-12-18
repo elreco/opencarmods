@@ -1,0 +1,42 @@
+name: Prepare Windows release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: windows-release
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:build
+      - run: npm run desktop:test
+      - name: Package clean build and create draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable version' }
+          if ($version -ne (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version) { throw 'Version mismatch' }
+          $section = ((Get-Content CHANGELOG.md -Raw) -split '(?m)^## ')[1]
+          if (!$section.StartsWith("$version ")) { throw 'Missing changelog entry' }
+          ($section -split '\n',2)[1] | Set-Content -Encoding utf8 notes.md
+          $zip = "OpenCarMods-$version-windows-x64.zip"
+          tar.exe -a -cf $zip -C apps/desktop/dist OpenCarMods
+          if ($LASTEXITCODE) { throw 'Archive failed' }
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content -Encoding ascii SHA256SUMS.txt
+          gh release create "v$version" $zip SHA256SUMS.txt --draft --target "$env:GITHUB_SHA" --title "OpenCarMods $version" --notes-file notes.md

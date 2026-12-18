@@ -44,3 +44,11 @@ Start with the validation, request builder and response normalizer in `packages/
 ## Operations
 
 Node.js 22, Docker, a single Fly Machine with 512 MB in cdg and automatic stop/start. The health endpoint reports the deployed code revision. The CI workflow tests pull requests with read-only permissions. On application changes to the main branch it deploys after verification with an app-scoped Fly token stored as FLY_API_TOKEN in GitHub Actions. Documentation-only commits skip deployment. Replace the token before expiry. For rollback, select the last tested image from Fly releases and redeploy that image. Check the revision and the studio with an empty browser profile.
+
+## Multiple views
+
+The active view occupies the existing project fields. `views.ts` inserts it at `activeView` for display and swaps complete histories, drafts, saved builds and protected areas on navigation. A missing list of other views means a single image. The garage uses IndexedDB. Export strips working drafts.
+
+`SyncViews.tsx` replays saved settings on each selected original sequentially. A local mask is computed independently for every angle. A successful response commits a linked version before the next request. Reopening a linked look can reuse the previous output. Provider image capacity determines whether the source render accompanies the settings.
+
+`viewVideo.ts` samples frames with the browser video decoder and exports a canvas stream with MediaRecorder. The optional 3D study intersects side and front silhouette projections locally. It cannot infer accurate dimensions or recover hidden surfaces.

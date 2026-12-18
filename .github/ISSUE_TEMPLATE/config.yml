@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and build ideas
+    url: https://github.com/elreco/opencarmods/discussions
+    about: Get help, share a build or talk about a proposed style.
+  - name: Report a security vulnerability privately
+    url: https://github.com/elreco/opencarmods/security/advisories/new
+    about: Never post keys, private photos or project archives in public issues.

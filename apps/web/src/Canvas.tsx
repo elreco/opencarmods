@@ -39,6 +39,7 @@ export function Canvas({
   t,
   src,
   titleButton,
+  viewControl,
   historyControls,
   base,
   demo,
@@ -60,6 +61,7 @@ export function Canvas({
 }: {
   t: Translate
   titleButton: React.ReactNode
+  viewControl: React.ReactNode
   historyControls: React.ReactNode
   src: string
   base: string
@@ -363,6 +365,7 @@ export function Canvas({
           </div>
         )}
         <div className="row gap-2">
+          {!paint && !before && !quick.loading && viewControl}
           {!paint && !quick.loading && (live || display !== base) && (
             <button
               className={'glass ' + (before ? 'sel' : '')}

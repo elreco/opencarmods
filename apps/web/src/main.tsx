@@ -1,3 +1,5 @@
+import { ViewStudio, ViewControl, type ViewMode } from './ViewStudio'
+import { photoAccept, viewsOf, withViews } from './views'
 import { GarageDetails } from './GarageDetails'
 import { sheet, replay, snapshot } from './garage'
 import { StyleLab, type Mode } from './StyleLab'
@@ -71,6 +73,10 @@ import {
   references,
   partName,
   categories,
+  controls,
+  normalized,
+  parentTool,
+  targetFor,
   colors,
   names,
   targets,
@@ -94,6 +100,7 @@ import {
   type Choice,
 } from './ai'
 
+import './views.css'
 const bodyTargets = [0, 4, 2, 5, 6, 2]
 const emptyDraft: NonNullable<Project['draft']> = { mods: {}, parts: [], lines: [] }
 const github = 'https://github.com/elreco/opencarmods'
@@ -115,6 +122,14 @@ function App() {
   }
   const [mode, tabMode] = useState<Mode>('looks')
   const [collection, inspect] = useState<Project>()
+  const [viewMode, showViewMode] = useState<ViewMode>('grid')
+  function openViews(mode: ViewMode = 'grid') {
+    if (quick.loading || busy) return
+    quick.stop()
+    showViewMode(mode)
+    open('views')
+  }
+  const [manual, transfer] = useState(false)
   const [dialog, open] = useState(''),
     [msg, show] = useState(''),
     timer = useRef<number>(0)
@@ -165,7 +180,9 @@ function App() {
   )
   const { lines } = area
   const working = { ...draft, lines }
-  const { mods, parts: photos } = draft
+  const { parts: photos } = draft
+  const mods = normalized(draft.mods),
+    fields = controls(t)
   const refs = references(draft)
   const maxParts = draft.inspiration ? 2 : 3
   const inspTool = { name: 'Inspiration', heading: 'Inspiration', icon: Images }
@@ -180,7 +197,7 @@ function App() {
     setDetails(false)
     setPaint(false)
     setP({ ...p, draft: { ...value, lines: [] }, updated: Date.now() })
-    switchTool(+Object.keys(value.mods)[0] || 0)
+    switchTool(parentTool(+Object.keys(value.mods)[0] || 0))
     open('')
     show('')
   }
@@ -241,6 +258,7 @@ function App() {
     }
     const next = { ...mods }
     if (item.target === 1) delete next[2]
+    for (const key in targetFor) if (targetFor[key] === item.target) delete next[+key]
     if (item.target === 13) {
       delete next[0]
       delete next[1]
@@ -291,12 +309,17 @@ function App() {
         )
     }
   }
-  function remove(i: number) {
+  function setExtra(key: number, settings: Settings) {
+    const keep = photos.filter((part) => part.target !== targetFor[key] || !part.product)
+    update({ mods: { ...mods, [key]: settings }, ...(keep.length !== photos.length && { parts: keep }) })
+  }
+  function remove(i: number, group = false) {
     if (i === 8) update({ inspiration: undefined })
     else if (i === 7) update({ parts: [] })
     else {
       const next = { ...mods }
       delete next[i]
+      if (group) for (const k in next) if (parentTool(+k) === i) delete next[+k]
       update({ mods: next })
     }
   }
@@ -483,7 +506,10 @@ function App() {
           setP(v)
           try {
             const lastScene = JSON.parse(sessionStorage.getItem('sceneEdit') || 'null')
-            if (lastScene?.project === v.id + ':' + v.index && [1, 2, 3, 4].includes(lastScene.id)) {
+            if (
+              lastScene?.project === v.id + ':' + (v.activeView ?? 0) + ':' + v.index &&
+              [1, 2, 3, 4].includes(lastScene.id)
+            ) {
               setScene(lastScene.id)
               open('scene')
             }
@@ -623,7 +649,8 @@ function App() {
       />
     )
   }
-  function review(preview = false) {
+  function review(preview = false, chat = false) {
+    transfer(chat)
     if (area.pending) {
       notify(t('Finding the car on this device…', 'Repérage de la voiture en cours…'))
       return
@@ -706,6 +733,7 @@ function App() {
     }
   }
   const headings: Record<string, string> = {
+    views: t('My views', 'Mes vues'),
     styling: t('Style studio', 'Studio de styles'),
     scene: t('Change background', 'Changer le décor'),
     deleteVersion: t('Delete version?', 'Supprimer la version ?'),
@@ -749,7 +777,8 @@ function App() {
         hidden
         ref={source.file}
         type="file"
-        accept="image/jpeg,image/webp,image/png,image/avif,image/heic,image/heif,.heic,.heif,.opencarmods"
+        multiple
+        accept={photoAccept + ',.opencarmods'}
         onChange={source.choose}
       />
       <input
@@ -876,7 +905,7 @@ function App() {
                 onClick={() => switchTool(i)}
               >
                 <Icon />
-                {changes.some((item) => item.index === i) && <i className="picked" />}
+                {changes.some((item) => parentTool(item.index) === i) && <i className="picked" />}
                 <span>{name}</span>
               </button>
             ))}
@@ -891,7 +920,15 @@ function App() {
           </aside>
           <section className="center">
             <Canvas
-              key={p.id}
+              key={p.id + ':' + (p.activeView ?? 0)}
+              viewControl={
+                <ViewControl
+                  p={p}
+                  t={t}
+                  open={() => openViews()}
+                  move={(idx) => go(withViews(p, viewsOf(p), idx))}
+                />
+              }
               quick={quick}
               openQuick={() => review(true)}
               saveQuick={keepPreview}
@@ -1031,8 +1068,8 @@ function App() {
               <button
                 className="plain"
                 title={t('Reset settings', 'Réinitialiser')}
-                disabled={!mods[cat] && !(cat === 7 && photos.length)}
-                onClick={() => remove(cat)}
+                disabled={!changes.some((x) => parentTool(x.index) === cat)}
+                onClick={() => remove(cat, true)}
               >
                 <RotateCcw />
                 {t('Reset', 'Réinitialiser')}
@@ -1061,7 +1098,7 @@ function App() {
                   </button>
                 </div>
               )}
-              {cat !== 0 && tool.options.length > 0 && (
+              {cat !== 0 && cat !== 6 && tool.options.length > 0 && (
                 <div className="options">
                   {tool.options.map((o, i) => (
                     <button
@@ -1078,7 +1115,7 @@ function App() {
                   ))}
                 </div>
               )}
-              {([0, 1, 2].includes(cat) || ((cat === 5 || cat === 6) && option !== undefined)) && (
+              {([0, 1, 2].includes(cat) || (cat === 5 && option !== undefined)) && (
                 <div>
                   <div className="row field">
                     <b>{t('Color palette', 'Nuancier')}</b>
@@ -1190,6 +1227,53 @@ function App() {
                     onChange={(e) => change({ amount: +e.target.value })}
                   />
                 </label>
+              )}
+              {[2, 3, 6].includes(cat) && (
+                <div className="extraFields">
+                  {fields.map((field, k) => {
+                    if (k < 9 || parentTool(k) !== cat) return null
+                    const value = mods[k]
+                    return (
+                      <div key={k} className="extraField">
+                        <b>{field.name}</b>
+                        <ChoiceField
+                          aria-label={field.name}
+                          value={value?.option ?? ''}
+                          onValueChange={(n) =>
+                            n === '' ? remove(k) : setExtra(k, { ...value, option: +n })
+                          }
+                        >
+                          <option value="">{t('Original', 'Origine')}</option>
+                          {field.options.map((name, i) => (
+                            <option key={i} value={i}>
+                              {name}
+                            </option>
+                          ))}
+                        </ChoiceField>
+                        {cat === 6 && (
+                          <label
+                            className="extraColor"
+                            title={value?.hex ?? t('Custom color', 'Couleur personnalisée')}
+                            style={{ backgroundColor: value?.hex }}
+                          >
+                            {!value?.hex && <Pipette />}
+                            <input
+                              type="color"
+                              aria-label={field.name + t(' color', ' · couleur')}
+                              value={value?.hex ?? '#202020'}
+                              onChange={(e) =>
+                                setExtra(k, {
+                                  option: value?.option ?? 0,
+                                  hex: e.target.value.toUpperCase(),
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
               )}
               {cat === 4 && (
                 <label>
@@ -1342,12 +1426,18 @@ function App() {
                   </p>
                 )}
                 {changes.map(({ index, hex, description }) => {
-                  const section = index === 8 ? inspTool : all[index]
+                  const section = index === 8 ? inspTool : fields[index]
                   return (
-                    <div key={index} ref={index === cat ? selectedRow : undefined} className="chip">
+                    <div
+                      key={index}
+                      ref={parentTool(index) === cat ? selectedRow : undefined}
+                      className="chip"
+                    >
                       <button
                         className="plain"
-                        onClick={() => (index === 8 ? styles('inspiration') : switchTool(index))}
+                        onClick={() =>
+                          index === 8 ? styles('inspiration') : switchTool(parentTool(index))
+                        }
                         title={section.heading + ' · ' + description}
                       >
                         {hex ? <i style={{ background: hex }} /> : <section.icon />}
@@ -1440,6 +1530,24 @@ function App() {
                 <X />
               </Dialog.Close>
             </div>
+            {(dialog === 'views' || (dialog === 'ai' && returnDialog === 'views')) && (
+              <div hidden={dialog !== 'views'}>
+                <ViewStudio
+                  {...{ p, t, provider, busy, wait, go }}
+                  model={choice}
+                  start={viewMode}
+                  update={(v) => {
+                    setP(v)
+                    baseSelect(0)
+                    setPaint(false)
+                  }}
+                  connect={() => {
+                    resume('views')
+                    open('ai')
+                  }}
+                />
+              </div>
+            )}
             {(dialog === 'styling' || (dialog === 'ai' && returnDialog === 'styling')) && (
               <div hidden={dialog !== 'styling'}>
                 <StyleLab
@@ -1491,7 +1599,7 @@ function App() {
                 <Scene
                   t={t}
                   src={src}
-                  project={p.id + ':' + p.index}
+                  project={p.id + ':' + (p.activeView ?? 0) + ':' + p.index}
                   id={sceneId}
                   setId={setScene}
                   provider={provider}
@@ -1538,6 +1646,16 @@ function App() {
             )}
             {dialog === 'ai' && (
               <Connections
+                manual={
+                  count && !area.pending && !quick.loading && ['', 'review'].includes(returnDialog)
+                    ? () => {
+                        if (returnDialog === 'review') {
+                          transfer(true)
+                          open('review')
+                        } else review(false, true)
+                      }
+                    : undefined
+                }
                 {...{
                   t,
                   active: assistant && returnDialog === 'review' ? 'claude' : provider,
@@ -1649,7 +1767,10 @@ function App() {
                       </button>
                       <div className="row">
                         <button className="viewHistory" onClick={() => inspect(v)}>
-                          {v.versions.length} versions · {t('Builds', 'Préparations')}
+                          {v.others?.length
+                            ? v.others.length + 1 + t(' views', ' vues')
+                            : v.versions.length + ' versions'}{' '}
+                          · {t('Builds', 'Préparations')}
                           <ChevronRight />
                         </button>
                         <span className="grow" />
@@ -1724,6 +1845,12 @@ function App() {
             )}
             {dialog === 'export' && (
               <>
+                {!!p.others?.length && (
+                  <button onClick={() => openViews('show')}>
+                    <Images />
+                    {t('Showroom & video', 'Showroom et vidéo')}
+                  </button>
+                )}
                 <button onClick={versionActions(p.index).sheet}>
                   <Download />
                   {t('Download build sheet', 'Télécharger la fiche de préparation')}
@@ -1783,8 +1910,8 @@ function App() {
                 </button>
                 <small>
                   {t(
-                    'Project files include photos, saved settings, reference photos, prompts, vehicle and shopping links. Share images only to keep the original private.',
-                    'Le projet inclut les photos, réglages sauvegardés, références, consignes, le véhicule et la liste d’achat. Partagez uniquement l’image pour conserver l’original privé.',
+                    'Project files include all views, photos, saved settings, reference photos, prompts, vehicle and shopping links. Share images only to keep the original private.',
+                    'Le projet inclut toutes les vues, les photos, réglages sauvegardés, références, consignes, le véhicule et la liste d’achat. Partagez uniquement l’image pour conserver l’original privé.',
                   )}
                 </small>
               </>
@@ -1934,7 +2061,7 @@ function App() {
                     <div className="reviewList">
                       {changes.map(({ index, description }) => (
                         <div key={index} className="row">
-                          <b>{index === 8 ? 'Inspiration' : all[index].name}</b>
+                          <b>{index === 8 ? 'Inspiration' : fields[index].name}</b>
                           <span>
                             {index === 7
                               ? photos.map((p, i) => i + 1 + ' · ' + partName(p, t)).join(', ')
@@ -2043,7 +2170,13 @@ function App() {
                         {t('Optional analysis with Claude', 'Analyse facultative avec Claude')}
                       </button>
                     )}
-                    <details>
+                    <details
+                      open={manual}
+                      onToggle={(e) => transfer(e.currentTarget.open)}
+                      ref={(e) => {
+                        if (e && manual) e.scrollIntoView({ block: 'nearest' })
+                      }}
+                    >
                       <summary>
                         {t('Manual transfer to ChatGPT', 'Transfert manuel vers ChatGPT')}
                       </summary>
@@ -2080,6 +2213,21 @@ function App() {
                         <Download />
                         {t('Source image', 'Photo source')}
                       </button>
+                      {refs.map((ref, i) => (
+                        <button
+                          key={i}
+                          onClick={async () =>
+                            save(
+                              await exported(ref, undefined, 'image/png'),
+                              'reference-' + (i + 1) + '.png',
+                            )
+                          }
+                        >
+                          <Download />
+                          {t('Reference ', 'Référence ')}
+                          {i + 1}
+                        </button>
+                      ))}
                       <button onClick={() => edited.current?.click()}>
                         <Upload />
                         {t('Import result', 'Importer le rendu')}

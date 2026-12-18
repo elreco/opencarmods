@@ -17,6 +17,7 @@ export async function server(transport = fetch) {
       directives: {
         upgradeInsecureRequests: null,
         defaultSrc: ["'self'"],
+        mediaSrc: ["'self'", 'blob:'],
         imgSrc: ["'self'", 'data:', 'blob:'],
         fontSrc: ["'self'", 'data:'],
         workerSrc: ["'self'", 'blob:'],

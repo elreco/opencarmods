@@ -135,6 +135,72 @@ export const categories = (t: Translate) => [
   },
   { name: t('Parts', 'Pièces'), heading: t('Custom parts', 'Pièces réelles'), icon: Box, options: [] },
 ]
+// 7 and 8 are reserved for imported parts and inspiration in the build summary.
+export const parentTool = (id: number) => (id < 9 ? id : id < 15 ? 6 : id < 17 ? 2 : 3)
+export const targetFor: Record<number, number> = { 12: 12, 13: 9, 17: 10, 18: 11 }
+export function normalized(mods: Build['mods']) {
+  if (!mods[6]) return mods
+  const { 6: legacy, ...rest } = mods
+  const id = 9 + (legacy.option ?? 2)
+  return { [id]: { option: 0, ...(legacy.hex && { hex: legacy.hex }) }, ...rest }
+}
+export function controls(t: Translate) {
+  const groups = categories(t)
+  const names = [
+    ...groups[6].options,
+    t('Tires', 'Pneus'),
+    t('Brake discs', 'Disques'),
+    t('Hood', 'Capot'),
+    t('Grille', 'Calandre'),
+  ]
+  const choices = [
+    [t('Tinted', 'Teintées'), t('Light smoke', 'Fumé clair'), t('Dark smoke', 'Fumé foncé')],
+    [t('Sport', 'Sport'), t('Six piston', 'Six pistons'), t('Monoblock', 'Monobloc')],
+    [
+      t('Gloss black', 'Noir brillant'),
+      t('Satin black', 'Noir satiné'),
+      t('Brushed metal', 'Métal brossé'),
+    ],
+    [
+      t('Sport tips', 'Embouts sport'),
+      t('Dual tips', 'Sortie double'),
+      t('Quad tips', 'Quadruple sortie'),
+    ],
+    [
+      t('Painted caps', 'Coques peintes'),
+      t('Carbon caps', 'Coques carbone'),
+      t('Aero mirrors', 'Rétros aéro'),
+    ],
+    [
+      t('Contrast roof', 'Toit contrasté'),
+      t('Carbon roof', 'Toit carbone'),
+      t('Glass roof', 'Toit vitré'),
+    ],
+    [
+      t('Low profile', 'Taille basse'),
+      t('Semi-slick', 'Semi-slick'),
+      t('All-terrain', 'Tout-terrain'),
+      t('White lettering', 'Lettrage blanc'),
+    ],
+    [t('Drilled', 'Percés'), t('Slotted', 'Rainurés'), t('Carbon ceramic', 'Carbone-céramique')],
+    [t('Vented', 'Ventilé'), t('Carbon fiber', 'Carbone'), t('Air scoop', 'Prise d’air')],
+    [
+      t('Honeycomb', 'Nid d’abeille'),
+      t('Vertical slats', 'Lames verticales'),
+      t('Black mesh', 'Grille noire'),
+    ],
+  ]
+  return [
+    ...groups,
+    groups[7],
+    ...names.map((name, i) => ({
+      name,
+      heading: name,
+      options: choices[i],
+      icon: groups[parentTool(9 + i)].icon,
+    })),
+  ]
+}
 export type Settings = { option?: number; hex?: string; amount?: number; camber?: number }
 export type Part = { image?: string; target: number; product?: Product }
 export const references = ({ parts, inspiration }: Build) => [
@@ -172,8 +238,8 @@ export const targets = (t: Translate) => [
 ]
 
 export function selections({ mods, parts, inspiration }: Build, t: Translate) {
-  const groups = categories(t)
-  const items = Object.entries(mods).map(([key, { option, hex, amount, camber }]) => {
+  const groups = controls(t)
+  const items = Object.entries(normalized(mods)).map(([key, { option, hex, amount, camber }]) => {
     const index = Number(key)
     const group = groups[index]
     const values = [
@@ -236,7 +302,8 @@ export function brief({
 }: Build & { lines?: import('./images').Stroke[] }) {
   const english = (en: string) => en
   const copy = (i: number) => inspiration?.features.includes(5) || inspiration?.features.includes(i)
-  const groups = categories(english)
+  const groups = controls(english)
+  mods = normalized(mods)
   const edits = Object.entries(mods).map(([key, { option, hex, amount, camber }]) => {
     const i = Number(key)
     const style = option === undefined ? '' : groups[i].options[option]
@@ -262,7 +329,8 @@ export function brief({
           style,
           amount !== undefined ? amount + ' inch' : '',
           'rims' + color,
-          'with matching tires, preserve the brakes',
+          !mods[15] && 'with matching tires',
+          !mods[16] && !mods[10] && 'preserve the brakes',
         ]
           .filter(Boolean)
           .join(' ')
@@ -285,8 +353,23 @@ export function brief({
           .join(' ')
       case 5:
         return 'Lighting: ' + style + color
-      case 6:
-        return 'Details: ' + style + color
+      default:
+        return (
+          groups[i].name +
+          ': ' +
+          style +
+          color +
+          '. Modify only this component where visible. ' +
+          (i === 15
+            ? 'Keep rim design unless separately selected.'
+            : i === 16
+              ? 'Show brake rotors behind the spokes.'
+              : i === 11
+                ? 'Treat only the exterior trim, keep the body color.'
+                : i === 17
+                  ? 'Preserve hood shape except the chosen detail.'
+                  : '')
+        )
     }
   })
   let imageIndex = 1
@@ -313,7 +396,8 @@ export function brief({
     !copy(2) &&
       !mods[2] &&
       !parts.some((p) => p.target === 1) &&
-      'Keep the existing rims, tire profile and wheel positions unless suspension changes require moving them.',
+      'Keep the existing rim design and wheel positions unless suspension changes require moving them.',
+    !mods[15] && !mods[2] && !copy(2) && !parts.some((p) => p.target === 1) && 'Preserve tire profile.',
     lines?.length &&
       'Only change the selected region. Frame coordinates are percentages from top left (x right, y down). ' +
         bounds(lines),

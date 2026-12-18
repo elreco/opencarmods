@@ -17,39 +17,60 @@ const version = z.object({
   name: z.string().max(120),
   favorite: z.boolean().optional(),
   recipe: recipe.optional(),
+  lookId: z.string().uuid().optional(),
   timing: z.object({ model: z.string().max(130), seconds: z.number().positive().max(86400) }).optional(),
   products: z.array(productSchema).max(3).optional(),
   sourceIndex: z.number().int().nonnegative().optional(),
   prompt: z.string().max(6000).optional(),
 })
-const schema = z
-  .object({
+export const maxViews = 12
+const view = z.object({
+  angle: z.number().int().min(0).max(7).optional(),
+  protectedIndex: z.number().int().min(0).max(99).optional(),
+  configurations: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(64),
+        source: z.number().int().min(0).max(99),
+        build: recipe,
+      }),
+    )
+    .max(32)
+    .optional(),
+  versions: z.array(version).min(1).max(100),
+  index: z.number().int().nonnegative(),
+})
+const otherView = view
+  .extend({ areas: vehicleSchema.shape.protectedAreas })
+  .refine((v) => v.index < v.versions.length)
+const schema = view
+  .extend({
     format: z.literal(1),
-    protectedIndex: z.number().int().min(0).max(99).optional(),
-    configurations: z
-      .array(
-        z.object({
-          name: z.string().min(1).max(64),
-          source: z.number().int().min(0).max(99),
-          build: recipe,
-        }),
-      )
-      .max(32)
+    activeView: z
+      .number()
+      .int()
+      .min(0)
+      .max(maxViews - 1)
+      .optional(),
+    others: z
+      .array(otherView)
+      .max(maxViews - 1)
       .optional(),
     vehicle: vehicleSchema.optional(),
     shopping: z.array(productSchema).max(200).optional(),
     title: z.string().max(128),
-    versions: z.array(version).min(1).max(100),
-    index: z.number().int().nonnegative(),
   })
-  .refine((v) => v.index < v.versions.length)
+  .refine((v) => v.index < v.versions.length && (v.activeView ?? 0) <= (v.others?.length ?? 0))
 export type Version = z.infer<typeof version>
-export type Project = z.infer<typeof schema> & {
+type Draft = Build & { lines: Stroke[]; unrestricted?: boolean; flipSide?: boolean }
+export type View = z.infer<typeof otherView> & { draft?: Draft }
+export type Project = Omit<z.infer<typeof schema>, 'others'> & {
+  others?: View[]
   id: string
   favorite: boolean
   updated: number
   partPhotos?: Record<string, string>
-  draft?: Build & { lines: Stroke[]; unrestricted?: boolean; flipSide?: boolean }
+  draft?: Draft
 }
 export const demo = (): Project => ({
   format: 1,

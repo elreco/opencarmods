@@ -63,7 +63,7 @@ const api = new Set([
   '/api/part-photo',
 ])
 const policy =
-  "default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://openrouter.ai; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'"
+  "default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://openrouter.ai; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'"
 async function local(req) {
   const u = new URL(req.url)
   if (u.host !== 'studio') return new Response(null, { status: 403 })

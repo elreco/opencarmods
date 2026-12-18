@@ -165,6 +165,23 @@ function plan({ mods, parts: refs, inspiration }: Draft) {
       zones.push(
         (['glass', 'arches', 'body', 'diffuser', 'glass', 'roof'] as Zone[])[mods[6].option ?? 2],
       )
+    else if (+key >= 9)
+      zones.push(
+        (
+          [
+            'glass',
+            'arches',
+            'body',
+            'diffuser',
+            'glass',
+            'roof',
+            'arches',
+            'arches',
+            'hood',
+            'front',
+          ] as Zone[]
+        )[+key - 9],
+      )
     else zones.push('body')
   }
   for (const i of inspiration?.features ?? [])

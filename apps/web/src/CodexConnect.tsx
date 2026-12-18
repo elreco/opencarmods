@@ -26,10 +26,15 @@ export function CodexConnect({
   }
   return (
     <div className="codexPane">
+      <b>
+        {keys.codex
+          ? t('ChatGPT connected via Codex', 'ChatGPT connecté via Codex')
+          : t('Sign in with ChatGPT through Codex', 'Connexion à ChatGPT via Codex')}
+      </b>
       <p>
         {t(
-          'Use the ChatGPT session in Codex on this PC. Codex may save generated images. Your account limits apply.',
-          'Utilisez la session ChatGPT de Codex sur ce PC. Codex peut conserver les images générées. Les limites de votre compte s’appliquent.',
+          'This uses Codex on this PC without an API key. Codex may save generated images. Your account limits apply.',
+          'Le rendu passe par Codex sur ce PC, sans clé API. Codex peut conserver les images générées. Les limites de votre compte s’appliquent.',
         )}
       </p>
       {failed && (
@@ -56,7 +61,7 @@ export function CodexConnect({
           {pending
             ? t('Connecting…', 'Connexion…')
             : keys.codex
-              ? t('Use Codex', 'Utiliser Codex')
+              ? t('Use ChatGPT', 'Utiliser ChatGPT')
               : t('Continue with ChatGPT', 'Continuer avec ChatGPT')}
         </button>
       </div>

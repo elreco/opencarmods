@@ -13,3 +13,7 @@ The desktop app exposes only status, sign-in, edit and cancellation to its main 
 If a key is exposed, revoke it with the provider and terminate the session. Rotate deployment credentials through the operator's secret store. For security reports include your version, browser, impact, and steps using synthetic data.
 
 Named configurations and saved versions can include inspiration and part photos. A project export may contain those references and the unredacted original. Export a single image when sharing a result. Downloaded community styles include the current thumbnail and optional styling notes. Inspect them before publishing. Protection boxes preserve source pixels and do not anonymize plates.
+
+## Multi-view projects
+
+Original photos in an archive can reveal locations and plates even after a later edit. Review every angle before sharing. Cross-view rendering sends the selected original photos, the build instructions and the displayed references to your provider. Redactions on one photo do not protect other views. Video sampling, slideshow export and the experimental volume study run on your device.

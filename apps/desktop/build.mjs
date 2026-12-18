@@ -24,7 +24,7 @@ await writeFile(
     name: 'opencarmods',
     productName: 'OpenCarMods',
     type: 'module',
-    version: '1.0.0',
+    version: require('./package.json').version,
     main: 'main.mjs',
   }),
 )

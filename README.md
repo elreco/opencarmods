@@ -1,12 +1,22 @@
-# OpenCarMods
+# OpenCarMods · AI car customization studio
 
-**Preview car mods on your own photo with AI.**
+**Preview car mods on your own photos with AI.** Open-source virtual tuning for the web and Windows.
 
-[Open the studio](https://opencarmods.fly.dev) · [Français](docs/fr.md) · [Self-host](#self-host) · [Contribute](CONTRIBUTING.md) · [Discuss a build](https://github.com/elreco/opencarmods/discussions)
+[Open the studio](https://opencarmods.fly.dev) · [Français](docs/fr.md) · [Self-host](#self-host) · [Windows download](https://github.com/elreco/opencarmods/releases/latest) · [Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Discuss a build](https://github.com/elreco/opencarmods/discussions)
 
 ![The OpenCarMods studio with paint samples, an orange 911 and three versions](docs/studio.jpg)
 
 Try a different finish, swap a wheel design, lower the ride height or bring in a photo of a real part. OpenCarMods is an English and French web app. It works without an OpenCarMods account. Planning a build is free. Rendering the changes uses your own image provider and may cost credits.
+
+## One car, multiple views
+
+Start with one photo or select up to 12 angles together. **Views** lets you add more photos, follow the camera guide, label angles and reorder shots. Import one playable video (2–120 seconds, up to 250 MB) to extract up to eight frames locally. Each view keeps its own original, edits, drafts and comparison.
+
+1. Choose a look on one photo. Combine window tint, calipers, trim, exhaust, mirrors and roof independently. Find tires and discs under Wheels, hood and grille under Body kit.
+2. After rendering, open **Views → Apply to other views**. Choose the originals to send, check the references and confirm the count. Each new angle uses one potentially billable generation. The studio reuses linked results and includes the approved image when the model has room. Details can vary between angles.
+3. Open **Showroom** to browse the selected versions or export a silent slideshow locally. MP4 or WebM support varies by browser. The experimental 3D study estimates a rough, untextured volume from straight front and side views. Use photos to judge finishes and fit.
+
+Save named configurations before exporting a project. A project includes saved views and originals. Use a single exported image to share a redacted result.
 
 ## Find a direction
 
@@ -68,9 +78,11 @@ Connections and models are saved automatically in this browser profile. API keys
 
 ## ChatGPT
 
-On the web, choose **Review changes → Manual transfer to ChatGPT**. Copy the brief, download the source and attach it and your references in ChatGPT. Import the result back into the studio. The web app never reads your local ChatGPT session.
+On the web, choose your changes, then **Connect AI → ChatGPT → Prepare transfer**. Copy the brief, download the source and attach it and your references in ChatGPT. Import the result back into the studio. The web app never reads your local ChatGPT session.
 
-For direct rendering with Codex, build the optional Windows studio. Install [Codex](https://developers.openai.com/codex/) and sign in with ChatGPT. Use Node.js 22.16+ for the build.
+For direct rendering, install [Codex](https://developers.openai.com/codex/auth/) and sign in with ChatGPT. Download the [portable Windows x64 ZIP](https://github.com/elreco/opencarmods/releases/latest), compare the PowerShell `Get-FileHash` SHA-256 value with `SHA256SUMS.txt`, extract the entire folder and start `OpenCarMods.exe`. The app is unsigned.
+
+To build from source instead, use Node.js 22.16+.
 
 ```sh
 npm ci
@@ -79,7 +91,7 @@ npm run desktop:build
 
 Open `apps/desktop/dist/OpenCarMods/OpenCarMods.exe` or double-click `OpenCarMods.cmd`. Keep the executable with its adjacent files. The app detects your Codex session and runs the [Codex App Server](https://developers.openai.com/codex/app-server) over standard input and output. If needed, use **ChatGPT · Codex → Continue with ChatGPT**. Image availability depends on your plan, installed Codex version and quota. Codex may keep generated images. Set `CODEX_BIN` to override the executable and `OCM_RENDER_DIR` to choose a render location. Windows uses drive D when available.
 
-The app and site have separate local garages and saved connections. Transfer projects with an exported .opencarmods file. The desktop app uses the public Fly.io relay for supported stores and API providers other than OpenRouter, which receives direct requests. Codex handles its own requests. The Windows build is unsigned. Rebuild from source to update.
+The app and site have separate local garages and saved connections. Transfer projects with an exported .opencarmods file. The desktop app uses the public Fly.io relay for supported stores and API providers other than OpenRouter, which receives direct requests. Codex handles its own requests. Download a newer release or rebuild from source to update.
 
 ## Self-host
 

@@ -1,3 +1,4 @@
+import { isMovie } from './viewVideo'
 import { Choice } from './Choice'
 import { scenes } from './Scene'
 import { useEffect, useRef, useState } from 'react'
@@ -14,13 +15,34 @@ import {
   RotateCw,
   Upload,
 } from 'lucide-react'
-import { canvas, picture, readPhoto } from './images'
+import { photoAccept, collect, newView, viewsOf } from './views'
+import { maxViews, type View } from './storage'
+import { canvas, picture } from './images'
 import { demo, restore, uid, type Project } from './storage'
 import type { Translate } from './options'
 import './import.css'
 
-type Selection = { image: string; name: string; size: string; turns: number; scene: number }
-const photoAccept = 'image/jpeg,image/webp,image/png,image/avif,image/heic,image/heif,.heic,.heif'
+type Selection = {
+  image: string
+  name: string
+  size: string
+  turns: number
+  scene: number
+  extras: View[]
+}
+async function rotated(picked: Selection) {
+  let image = picked.image
+  if (picked.turns) {
+    const src = await picture(image)
+    const c = picked.turns % 2 ? canvas(src.height, src.width) : canvas(src.width, src.height)
+    const ctx = c.getContext('2d')!
+    ctx.translate(c.width / 2, c.height / 2)
+    ctx.rotate((picked.turns * Math.PI) / 2)
+    ctx.drawImage(src, -src.width / 2, -src.height / 2)
+    image = c.toDataURL('image/webp', 0.94)
+  }
+  return image
+}
 function editable(el: EventTarget | null) {
   return (
     el instanceof HTMLElement &&
@@ -38,11 +60,13 @@ export function usePhotoImport(
   const [message, error] = useState('')
   const [working, wait] = useState(false)
   const [dragging, drag] = useState(false)
+  const reading = useRef<AbortController | null>(null)
   const serial = useRef(0)
   const file = useRef<HTMLInputElement>(null)
   const allowed = enabled && (!dialog || dialog === 'importPhoto' || dialog === 'garage')
   useEffect(() => {
     if (dialog !== 'importPhoto') {
+      reading.current?.abort()
       serial.current++
       select(undefined)
       error('')
@@ -58,12 +82,19 @@ export function usePhotoImport(
     show()
     const seq = ++serial.current
     error('')
-    if (list.length !== 1) {
+    reading.current?.abort()
+    const controller = new AbortController()
+    reading.current = controller
+    const files = Array.from(list)
+    if (
+      list.length > maxViews ||
+      (list.length > 1 && files.some((f) => /\.opencarmods$/i.test(f.name)))
+    ) {
       wait(false)
       error(
         t(
-          'Choose one photo or project at a time.',
-          'Choisissez une seule photo ou un projet à la fois.',
+          'Choose up to 12 photos, one video or one project.',
+          'Choisissez jusqu’à 12 photos, une vidéo ou un projet.',
         ),
       )
       return
@@ -74,17 +105,20 @@ export function usePhotoImport(
     try {
       if (archive) {
         const project = await restore(f)
-        for (const v of project.versions) {
-          if (seq !== serial.current) return
-          await picture(v.image)
-        }
+        for (const view of viewsOf(project))
+          for (const v of view.versions) {
+            if (seq !== serial.current) return
+            await picture(v.image)
+          }
         if (seq === serial.current) go(project)
       } else {
-        const image = await readPhoto(f)
+        const [first, ...extras] = await collect(files, maxViews, controller.signal)
+        const image = first.versions[0].image
         const img = await picture(image)
         const name = f.name.replace(/\.[^.]*$/, '').slice(0, 100)
         if (seq === serial.current)
           select({
+            extras,
             image,
             name:
               /^(image|blob|pasted-image|camera)$/i.test(name) || !name
@@ -103,15 +137,20 @@ export function usePhotoImport(
                 'Invalid project. Choose an OpenCarMods file under 100 MB.',
                 'Projet illisible. Choisissez un fichier OpenCarMods de moins de 100 Mo.',
               )
-            : f.size > 25000000
+            : isMovie(f)
               ? t(
-                  'This photo exceeds 25 MB. Choose a smaller file.',
-                  'Cette photo dépasse 25 Mo. Choisissez un fichier plus léger.',
+                  'Use a playable 2–120 second video up to 250 MB.',
+                  'Choisissez une vidéo lisible de 2 à 120 s et de 250 Mo maximum.',
                 )
-              : t(
-                  'Cannot read this photo. Try a JPEG, PNG or WebP under 55 megapixels.',
-                  'Photo illisible. Essayez un JPEG, PNG ou WebP de moins de 55 mégapixels.',
-                ),
+              : f.size > 25000000
+                ? t(
+                    'This photo exceeds 25 MB. Choose a smaller file.',
+                    'Cette photo dépasse 25 Mo. Choisissez un fichier plus léger.',
+                  )
+                : t(
+                    'Cannot read this photo. Try a JPEG, PNG or WebP under 55 megapixels.',
+                    'Photo illisible. Essayez un JPEG, PNG ou WebP de moins de 55 mégapixels.',
+                  ),
         )
     } finally {
       if (seq === serial.current) wait(false)
@@ -122,22 +161,14 @@ export function usePhotoImport(
     const seq = ++serial.current
     wait(true)
     try {
-      let image = picked.image
-      if (picked.turns) {
-        const src = await picture(image)
-        const c = picked.turns % 2 ? canvas(src.height, src.width) : canvas(src.width, src.height)
-        const ctx = c.getContext('2d')!
-        ctx.translate(c.width / 2, c.height / 2)
-        ctx.rotate((picked.turns * Math.PI) / 2)
-        ctx.drawImage(src, -src.width / 2, -src.height / 2)
-        image = c.toDataURL('image/webp', 0.94)
-      }
+      const image = await rotated(picked)
       if (seq === serial.current)
         go(
           {
             ...demo(),
             id: uid(),
             title: picked.name.trim() || t('My car', 'Ma voiture'),
+            others: picked.extras,
             versions: [{ image, name: 'Original' }],
             index: 0,
           },
@@ -231,7 +262,7 @@ export function PhotoImport({ t, source }: { t: Translate; source: ReturnType<ty
   return (
     <div className="importFlow">
       <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={choose} />
-      <input ref={gallery} type="file" hidden accept={photoAccept} onChange={choose} />
+      <input ref={gallery} type="file" hidden multiple accept={photoAccept} onChange={choose} />
       {working ? (
         <div className="photoWait" role="status">
           <LoaderCircle className="rotor" />
@@ -267,6 +298,46 @@ export function PhotoImport({ t, source }: { t: Translate; source: ReturnType<ty
                   <RotateCw />
                 </button>
               </div>
+              {!!picked.extras.length && (
+                <div className="importSet">
+                  <small>
+                    {picked.extras.length + 1}{' '}
+                    {t(
+                      'views · Tap to choose the first photo. Background and analysis apply only to this view.',
+                      'vues · Touchez la photo de départ. Le décor et l’analyse concernent cette vue uniquement.',
+                    )}
+                  </small>
+                  <div>
+                    {[newView(picked.image), ...picked.extras].map((v, i) => (
+                      <button
+                        key={i}
+                        aria-pressed={!i}
+                        aria-label={t('View ', 'Vue ') + (i + 1)}
+                        onClick={async () => {
+                          if (!i) return
+                          const others = picked.extras.slice()
+                          others[i - 1] = newView(await rotated(picked))
+                          const image = v.versions[0].image
+                          const img = await picture(image)
+                          select((current) =>
+                            current !== picked
+                              ? current
+                              : {
+                                  ...picked,
+                                  image,
+                                  size: img.width + ' × ' + img.height,
+                                  extras: others,
+                                  turns: 0,
+                                },
+                          )
+                        }}
+                      >
+                        <img alt="" src={v.versions[0].image} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <label>
                 {t('Project name', 'Nom du projet')}
                 <input
@@ -301,7 +372,9 @@ export function PhotoImport({ t, source }: { t: Translate; source: ReturnType<ty
                   <Check />
                   {picked.scene
                     ? t('Prepare scene', 'Préparer le décor')
-                    : t('Use photo', 'Utiliser la photo')}
+                    : picked.extras.length
+                      ? t('Use views', 'Importer les vues')
+                      : t('Use photo', 'Utiliser la photo')}
                 </button>
               </div>
             </>
@@ -341,8 +414,8 @@ export function PhotoImport({ t, source }: { t: Translate; source: ReturnType<ty
               </div>
               <p>
                 {t(
-                  'For best results, keep the full car and both wheels in frame.',
-                  'Pour un meilleur résultat, cadrez la voiture entière avec les deux roues visibles.',
+                  'Keep the whole car in frame. One photo is enough, or select up to 12 angles or a walkaround video.',
+                  'Cadrez la voiture entière. Une photo suffit. Vous pouvez aussi choisir jusqu’à 12 angles ou une vidéo du tour de la voiture.',
                 )}
               </p>
               <button className="plain openArchive" onClick={browse}>

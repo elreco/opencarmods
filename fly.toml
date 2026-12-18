@@ -6,6 +6,9 @@ kill_timeout = 30
 [build]
   dockerfile = "Dockerfile"
 
+[build.args]
+  OCM_PUBLIC_ORIGIN = "https://opencarmods.fly.dev"
+
 [http_service]
   internal_port = 8080
   force_https = true

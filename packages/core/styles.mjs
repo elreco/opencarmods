@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { productSchema } from './parts.mjs'
-const optionCounts = [6, 6, 6, 6, 4, 6, 6]
+const optionCounts = [6, 6, 6, 6, 4, 6, 6, 0, 0, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3]
 const settings = z
   .object({
     option: z.number().int().nonnegative().optional(),
@@ -13,11 +13,13 @@ const settings = z
   })
   .strict()
 const mods = z
-  .record(z.string().regex(/^[0-6]$/), settings)
+  .record(z.string().regex(/^(?:[0-6]|9|1[0-8])$/), settings)
   .refine((m) =>
     Object.entries(m).every(
       ([k, v]) =>
         Object.keys(v).length > 0 &&
+        (+k < 9 || v.option !== undefined) &&
+        (+k < 15 || v.hex === undefined) &&
         (v.option === undefined || v.option < optionCounts[+k]) &&
         (v.amount === undefined || k === '4' || (k === '2' && v.amount >= 10 && v.amount <= 32)) &&
         (v.camber === undefined || k === '4'),
