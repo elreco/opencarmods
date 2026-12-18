@@ -149,7 +149,8 @@ export function GarageDetails({
               </button>
               <div className="garageTools">
                 <button
-                  title={t('Favorite version', 'Version favorite')}
+                  aria-label={t('Favorite version', 'Version favorite')}
+                  data-tip={t('Favorite version', 'Version favorite')}
                   aria-pressed={!!item.favorite}
                   onClick={() =>
                     change({
@@ -163,7 +164,8 @@ export function GarageDetails({
                   <Heart fill={item.favorite ? 'currentColor' : 'none'} />
                 </button>
                 <button
-                  title={t('Include in comparison', 'Ajouter au comparatif')}
+                  aria-label={t('Include in comparison', 'Ajouter au comparatif')}
+                  data-tip={t('Include in comparison', 'Ajouter au comparatif')}
                   aria-pressed={picks.includes(i)}
                   disabled={!picks.includes(i) && picks.length >= 4}
                   onClick={() => {
@@ -214,20 +216,22 @@ export function GarageDetails({
         <div className="garageTools" key={i}>
           <button
             className="config"
-            title={c.name}
+            data-tip={c.name}
             onClick={() => open(p.versions[c.source] ? c.source : 0, c.build)}
           >
             {c.name}
           </button>
           <button
-            title={t('Duplicate settings', 'Dupliquer les réglages')}
+            aria-label={t('Duplicate settings', 'Dupliquer les réglages')}
+            data-tip={t('Duplicate settings', 'Dupliquer les réglages')}
             disabled={configs.length >= 32}
             onClick={() => cfg([...configs, { ...c, name: c.name.slice(0, 56) + t(' copy', ' copie') }])}
           >
             <Copy />
           </button>
           <button
-            title={t('Delete settings', 'Supprimer les réglages')}
+            aria-label={t('Delete settings', 'Supprimer les réglages')}
+            data-tip={t('Delete settings', 'Supprimer les réglages')}
             onClick={() => {
               if (confirm(t('Delete this configuration?', 'Supprimer cette configuration ?')))
                 cfg(configs.filter((_, k) => k !== i))

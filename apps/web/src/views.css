@@ -393,7 +393,7 @@
     font-size: 11px;
     min-height: 36px;
   }
-  .viewsPanel .playback button[title] {
+  .viewsPanel .playback button[data-tip] {
     min-width: 34px;
   }
   .viewActions {

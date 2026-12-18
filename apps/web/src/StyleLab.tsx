@@ -91,7 +91,7 @@ export function StyleLab({
       .join(' · ')
     return (
       <article key={i}>
-        <button className="look" title={desc} onClick={() => apply(fromStyle(s))}>
+        <button className="look" data-tip={desc} onClick={() => apply(fromStyle(s))}>
           <Tile style={s} />
           <strong>
             {s.name}
@@ -105,7 +105,8 @@ export function StyleLab({
         {mode === 'community' && (
           <div className="lookOps">
             <button
-              title={t('Export style', 'Exporter le style')}
+              aria-label={t('Export style', 'Exporter le style')}
+              data-tip={t('Export style', 'Exporter le style')}
               onClick={() =>
                 save(
                   new Blob([JSON.stringify({ format: styleKey, styles: [s] }, null, 2)], {
@@ -119,7 +120,8 @@ export function StyleLab({
             </button>
             {custom && (
               <button
-                title={t('Remove style', 'Retirer le style')}
+                aria-label={t('Remove style', 'Retirer le style')}
+                data-tip={t('Remove style', 'Retirer le style')}
                 onClick={() => persist(saved.filter((x) => x !== s))}
               >
                 <Trash2 />

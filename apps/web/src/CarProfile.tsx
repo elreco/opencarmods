@@ -116,7 +116,7 @@ export function CarProfile({
             {car.protectedAreas.map((b, i) => (
               <button
                 key={i}
-                title={t('Remove protected area', 'Retirer la zone protégée')}
+                data-tip={t('Remove protected area', 'Retirer la zone protégée')}
                 aria-label={t('Remove protected area ', 'Retirer la zone protégée ') + (i + 1)}
                 style={{
                   left: b.x * 100 + '%',

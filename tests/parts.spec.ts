@@ -61,9 +61,9 @@ test('Catalog filters, favorites, totals, CSV, shopping list and photo render', 
   await pick(drawer.getByLabel('Filter diameter'), '18')
   await pick(drawer.getByLabel('Filter finish'), 'Matt Bronze')
   await expect(page.locator('.productCard')).toHaveCount(1)
-  await drawer.getByTitle('Favorites').click()
+  await drawer.getByRole('button', { name: 'Favorites', exact: true }).click()
   await expect(page.locator('.productCard')).toHaveCount(0)
-  await drawer.getByTitle('Favorites').click()
+  await drawer.getByRole('button', { name: 'Favorites', exact: true }).click()
   await drawer.getByLabel('Favorite Ultraleggera').click()
   await page.locator('.productCard').first().click()
   await expect(drawer.locator('.productArt img')).toBeVisible()
@@ -135,7 +135,7 @@ test('Mobile URL import and manual fallback keep photos, prices and links indepe
 }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.locator('aside button').nth(7).click()
-  await page.getByTitle('Import link').click()
+  await page.getByRole('button', { name: 'Import link', exact: true }).click()
   const drawer = page.locator('.partsStudio')
   await drawer
     .getByLabel('Product URL')

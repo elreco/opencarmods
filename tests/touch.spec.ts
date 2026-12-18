@@ -34,7 +34,7 @@ test('Phone inputs stay readable without disabling pinch zoom', async ({ page, b
   await page.locator('.colorInput').tap()
   await readable()
   await page.keyboard.press('Escape')
-  await page.getByTitle('Emerald Green', { exact: true }).tap()
+  await page.getByRole('button', { name: 'Emerald Green', exact: true }).tap()
   await page.locator('.refinements button').first().tap()
   await readable()
 })

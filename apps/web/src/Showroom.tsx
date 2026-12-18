@@ -123,20 +123,27 @@ export function Showroom({
       <div className="viewBar playback">
         <div>
           <button
-            title={t('Previous view', 'Vue précédente')}
+            aria-label={t('Previous view', 'Vue précédente')}
+            data-tip={t('Previous view', 'Vue précédente')}
             disabled={busy}
             onClick={() => jump(index - 1)}
           >
             <ChevronLeft />
           </button>
           <button
-            title={play ? 'Pause' : t('Play', 'Lecture')}
+            aria-label={play ? 'Pause' : t('Play', 'Lecture')}
+            data-tip={play ? 'Pause' : t('Play', 'Lecture')}
             disabled={busy}
             onClick={() => auto(!play)}
           >
             {play ? <Pause /> : <Play />}
           </button>
-          <button title={t('Next view', 'Vue suivante')} disabled={busy} onClick={() => jump(index + 1)}>
+          <button
+            aria-label={t('Next view', 'Vue suivante')}
+            data-tip={t('Next view', 'Vue suivante')}
+            disabled={busy}
+            onClick={() => jump(index + 1)}
+          >
             <ChevronRight />
           </button>
         </div>
@@ -158,7 +165,8 @@ export function Showroom({
         {all.map((v, i) => (
           <button
             key={i}
-            title={viewLabel(v, i, t)}
+            aria-label={viewLabel(v, i, t)}
+            data-tip={viewLabel(v, i, t)}
             aria-pressed={index === i}
             disabled={busy}
             onClick={() => jump(i)}

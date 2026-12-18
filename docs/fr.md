@@ -70,6 +70,8 @@ Pour essayer un kit sur un covering, enregistrez le covering comme version avant
 
 **Protection auto** s’active dès le premier choix. Peinture, covering, jantes, carrosserie, hauteur, éclairage, détails et pièces importées peuvent se combiner. Le navigateur repère la silhouette puis estime les zones nécessaires aux changements demandés. Il réutilise le résultat pour la photo en cours. Aucun envoi de photo ni crédit IA pour cette étape.
 
+Dans **Zone à modifier**, le cercle montre le diamètre du pinceau au zoom actuel. Utilisez **B** pour peindre, **E** pour gommer, **R** pour le rectangle et **Ctrl/⌘ + Z** pour annuler un tracé. Réglez la taille avec **[** et **]**, **Alt + molette** sur la photo ou le curseur. La taille indiquée correspond aux pixels de la photo de départ. Sur écran tactile, déplacez le curseur pour prévisualiser le diamètre. Les mêmes commandes de pinceau et de gomme fonctionnent sur la zone verte de protection du décor.
+
 **Seule la zone bleue est modifiable.** Elle apparaît brièvement sur la photo, puis dans le récapitulatif. Vous pouvez confirmer directement. Pour corriger une estimation, ouvrez **Ajuster** ou le cadenas sur la photo. **Inverser** change de côté pour les pièces concernées, **Zone à modifier** permet de retoucher la sélection et **Image entière** désactive la protection. Hors du bleu, le studio reprend les pixels de la version de départ. Le modèle reçoit la photo complète.
 
 La zone bleue est une estimation. Une peinture ou une modification de hauteur nécessite une zone plus large qu’une lame avant. Une sélection manuelle reste prioritaire. Si le repérage échoue, le rendu reste en attente. Relancez la détection ou choisissez explicitement **Image entière** pour désactiver la protection.

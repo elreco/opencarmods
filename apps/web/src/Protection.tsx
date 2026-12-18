@@ -443,7 +443,7 @@ export function Protection({
       <Menu.Trigger
         disabled={disabled}
         aria-label={review ? (failed ? 'Options' : t('Adjust', 'Ajuster')) : label}
-        title={label}
+        data-tip={label}
         className={review ? 'adjustArea' : 'glass protectionTrigger ' + (lines.length ? 'sel' : '')}
       >
         {review ? (

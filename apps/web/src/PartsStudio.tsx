@@ -829,7 +829,8 @@ export function PartsStudio({
                   </div>
                   <button
                     className="plain square"
-                    title={t('Remove ', 'Retirer ') + item.name}
+                    aria-label={t('Remove ', 'Retirer ') + item.name}
+                    data-tip={t('Remove ', 'Retirer ') + item.name}
                     onClick={() => remove(item.id)}
                   >
                     <Trash2 />
@@ -895,7 +896,8 @@ export function PartsStudio({
                 ))}
             </Choice>
             <button
-              title={t('Favorites', 'Favoris')}
+              aria-label={t('Favorites', 'Favoris')}
+              data-tip={t('Favorites', 'Favoris')}
               className={liked ? 'sel' : ''}
               aria-pressed={liked}
               onClick={() => onlyLiked(!liked)}

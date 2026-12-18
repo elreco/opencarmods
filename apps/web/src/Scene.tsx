@@ -1,8 +1,9 @@
+import { useMaskTools } from './useMaskTools'
 import { useStageJob } from './stageJob'
 import { ProviderMark } from './ProviderMark'
 import { sceneOutline } from './Protection'
 import { useEffect, useRef, useState } from 'react'
-import { Brush, Eraser, Undo2, RefreshCw, LoaderCircle, ArrowRight } from 'lucide-react'
+import { RefreshCw, LoaderCircle, ArrowRight } from 'lucide-react'
 import { Choice } from './Choice'
 import { canvas, resize, drawMask, type Stroke } from './images'
 import { hasKey, generate, models, providers, type Choice as Model, type Provider } from './ai'
@@ -121,7 +122,6 @@ export function Scene({
   const ref = useRef<HTMLCanvasElement>(null)
   const stage = useStageJob()
   const active = useRef<AbortController | null>(null)
-  const stroke = useRef<Stroke | null>(null)
   const [base, setBase] = useState<HTMLCanvasElement>()
   const [loading, setLoading] = useState(!interior)
   const [attempt, retry] = useState(0)
@@ -143,8 +143,6 @@ export function Scene({
     }
   }, [project, id, lines])
   const [editing, adjust] = useState(false)
-  const [erase, setErase] = useState(false)
-  const [width, size] = useState(3)
   const [message, error] = useState('')
   const [decoded, decode] = useState(false)
   const [valid, validate] = useState(false)
@@ -171,13 +169,19 @@ export function Scene({
       active.current?.abort()
     }
   }, [src, parent, attempt, interior])
-  function paint(all: Stroke[]) {
-    const c = ref.current!
-    drawMask(c, all, base)
-  }
+  const tools = useMaskTools({
+    active: editing && !busy && !loading && !interior,
+    canvas: ref,
+    lines,
+    setLines,
+    t,
+    base,
+    scene: true,
+    pixels: ref.current?.width ?? 0,
+  })
   useEffect(() => {
     if (!decoded || loading || !ref.current) return
-    paint(lines)
+    drawMask(ref.current, lines, base)
     const test = canvas(96, 96),
       ctx = test.getContext('2d')!
     ctx.drawImage(ref.current, 0, 0, 96, 96)
@@ -186,10 +190,6 @@ export function Scene({
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 127) n++
     validate(!!base && n > 30 && n < 96 * 96 * 0.99)
   }, [lines, base, loading, decoded])
-  function position(e: React.PointerEvent<HTMLCanvasElement>): [number, number] {
-    const r = e.currentTarget.getBoundingClientRect()
-    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
-  }
   async function run() {
     if (!hasKey(provider)) return connect()
     if (active.current || loading || (!interior && (!valid || !ref.current))) return
@@ -255,24 +255,10 @@ export function Scene({
             ref={ref}
             className={editing ? 'adjusting' : ''}
             style={{ opacity: busy ? 0 : editing ? 0.46 : 0.26 }}
-            onPointerDown={(e) => {
-              if (!editing || loading || busy || !e.isPrimary) return
-              e.currentTarget.setPointerCapture(e.pointerId)
-              stroke.current = { points: [position(e)], width: width / 100, erase }
-              paint([...lines, stroke.current])
-            }}
-            onPointerMove={(e) => {
-              if (stroke.current && e.isPrimary) {
-                stroke.current.points.push(position(e))
-                paint([...lines, stroke.current])
-              }
-            }}
-            onLostPointerCapture={() => {
-              if (stroke.current) setLines([...lines, stroke.current])
-              stroke.current = null
-            }}
+            {...tools.events}
           />
         )}
+        {tools.cursor}
         {(busy || loading) && (
           <div className="previewProcess">
             <div />
@@ -341,50 +327,7 @@ export function Scene({
               </div>
             )
           )}
-          {base && editing && (
-            <div className="sceneTools row gap-2">
-              <button
-                disabled={loading}
-                className={!erase ? 'sel' : ''}
-                title={t('Protect', 'Protéger')}
-                onClick={() => setErase(false)}
-              >
-                <Brush />
-                {t('Protect', 'Protéger')}
-              </button>
-              <button
-                disabled={loading}
-                className={erase ? 'sel' : ''}
-                title={t('Erase', 'Gommer')}
-                onClick={() => setErase(true)}
-              >
-                <Eraser />
-              </button>
-              <input
-                type="range"
-                min=".5"
-                step=".5"
-                max="18"
-                aria-label={t('Brush size', 'Taille du pinceau')}
-                value={width}
-                onChange={(e) => size(+e.target.value)}
-              />
-              <button
-                disabled={!lines.length}
-                onClick={() => setLines(lines.slice(0, -1))}
-                title={t('Undo', 'Annuler')}
-              >
-                <Undo2 />
-              </button>
-              <button
-                disabled={!lines.length}
-                onClick={() => setLines([])}
-                title={t('Reset selection', 'Réinitialiser la sélection')}
-              >
-                <RefreshCw />
-              </button>
-            </div>
-          )}
+          {base && editing && <div className="sceneTools row gap-2">{tools.toolbar}</div>}
           <small>
             {hasKey(provider) && <ProviderMark id={provider} />}
             {hasKey(provider)

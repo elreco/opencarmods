@@ -1,15 +1,13 @@
+import { useMaskTools } from './useMaskTools'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  Brush,
   Maximize2,
   Minimize2,
   Plus,
   Minus,
-  Brush,
-  SquareDashed,
   LockKeyhole,
   Undo2,
-  Eraser,
-  Trash2,
   Check,
   Columns2,
   SquareSplitHorizontal,
@@ -98,16 +96,21 @@ export function Canvas({
     [split, setSplit] = useState(48),
     [full, setFull] = useState(false)
   const [zoom, setZoom] = useState(1),
-    [pan, setPan] = useState([0, 0]),
-    [width, setWidth] = useState(4),
-    [erase, setErase] = useState(false)
-  const [rect, rectangle] = useState(false)
+    [pan, setPan] = useState([0, 0])
   const mask = useRef<HTMLCanvasElement>(null),
-    drag = useRef<number[]>([]),
-    drawing = useRef<Stroke | null>(null)
+    drag = useRef<number[]>([])
   const [dims, setDims] = useState([1600, 1000]),
     [size, setSize] = useState([800, 500]),
     wrap = useRef<HTMLDivElement>(null)
+  const tools = useMaskTools({
+    active: paint && !before,
+    canvas: mask,
+    lines,
+    setLines,
+    t,
+    pixels: dims[0],
+  })
+  const { box: rect, erase } = tools
   useLayoutEffect(() => {
     setBefore(false)
   }, [src, quick.image, pending, viewIndex])
@@ -115,7 +118,6 @@ export function Canvas({
   // crop, pan offset or in-progress brush stroke belongs to the outgoing view.
   useLayoutEffect(() => {
     drag.current = []
-    drawing.current = null
     adjust(1)
   }, [viewIndex])
   useEffect(() => {
@@ -187,10 +189,6 @@ export function Canvas({
           'Sélectionnez ou générez un autre rendu pour cette vue.',
         )
       : ''
-  function point(e: React.PointerEvent<HTMLCanvasElement>): [number, number] {
-    const r = e.currentTarget.getBoundingClientRect()
-    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
-  }
   useLayoutEffect(() => {
     if (quick.loading) {
       setBefore(false)
@@ -327,26 +325,11 @@ export function Canvas({
               ref={mask}
               width={dims[0]}
               height={dims[1]}
-              style={{ pointerEvents: paint ? 'auto' : 'none', opacity: paint ? 0.52 : 0 }}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId)
-                drawing.current = { width: width / 100, points: [point(e)], erase, rect }
-                drawMask(e.currentTarget, [...lines, drawing.current])
-              }}
-              onPointerMove={(e) => {
-                if (drawing.current) {
-                  if (drawing.current.rect) drawing.current.points[1] = point(e)
-                  else drawing.current.points.push(point(e))
-                  drawMask(e.currentTarget, [...lines, drawing.current])
-                }
-              }}
-              onLostPointerCapture={() => {
-                if (drawing.current && (!drawing.current.rect || drawing.current.points.length === 2))
-                  setLines([...lines, drawing.current])
-                drawing.current = null
-              }}
+              style={{ opacity: 0.52 }}
+              {...tools.events}
             />
           )}
+          {tools.cursor}
         </div>
       )}
       {paint && (
@@ -418,7 +401,12 @@ export function Canvas({
           )}
           <button
             className="glass square"
-            title={t('Fullscreen', 'Plein écran')}
+            aria-label={
+              full ? t('Exit fullscreen', 'Quitter le plein écran') : t('Fullscreen', 'Plein écran')
+            }
+            data-tip={
+              full ? t('Exit fullscreen', 'Quitter le plein écran') : t('Fullscreen', 'Plein écran')
+            }
             onClick={() => setFull(!full)}
           >
             {full ? <Minimize2 /> : <Maximize2 />}
@@ -462,56 +450,12 @@ export function Canvas({
         <div className="stageBottom row" inert={locked}>
           {paint ? (
             <div className="glass row tools">
-              <button
-                className={!erase && !rect ? 'sel' : ''}
-                title={t('Brush', 'Pinceau')}
-                onClick={() => {
-                  rectangle(false)
-                  setErase(false)
-                }}
-              >
-                <Brush />
-              </button>
-              <button
-                className={erase ? 'sel' : ''}
-                title={t('Erase', 'Gommer')}
-                onClick={() => {
-                  rectangle(false)
-                  setErase(true)
-                }}
-              >
-                <Eraser />
-              </button>
-              <button
-                title={t('Rectangle', 'Rectangle')}
-                className={rect ? 'sel' : ''}
-                onClick={() => {
-                  rectangle(true)
-                  setErase(false)
-                }}
-              >
-                <SquareDashed />
-              </button>
-              <input
-                disabled={rect}
-                aria-label={t('Brush size', 'Taille du pinceau')}
-                type="range"
-                min=".5"
-                step=".5"
-                max="20"
-                value={width}
-                onChange={(e) => setWidth(+e.target.value)}
-              />
-              <button title={t('Undo', 'Annuler')} onClick={() => setLines(lines.slice(0, -1))}>
-                <Undo2 />
-              </button>
-              <button title={t('Clear', 'Effacer')} onClick={() => setLines([])}>
-                <Trash2 />
-              </button>
+              {tools.toolbar}
               <button
                 disabled={!lines.length || automaticZone}
                 onClick={hide}
-                title={t(
+                aria-label={t('Redact…', 'Masquer…')}
+                data-tip={t(
                   'Privacy · Hide details under black paint in a copy',
                   'Confidentialité · Cacher des détails en noir sur une copie',
                 )}
@@ -522,7 +466,7 @@ export function Canvas({
               <button
                 className="sel"
                 aria-label={t('Done', 'Terminer')}
-                title="OK"
+                data-tip={t('Done', 'Terminer')}
                 onClick={() => setPaint(false)}
               >
                 <Check />
@@ -534,7 +478,8 @@ export function Canvas({
                 {historyControls}
                 {areaControl ?? (
                   <button
-                    title={t('Edit area', 'Zone à modifier')}
+                    aria-label={t('Edit area', 'Zone à modifier')}
+                    data-tip={t('Edit area', 'Zone à modifier')}
                     className={'glass ' + (lines.length ? 'sel' : '')}
                     disabled={quick.loading}
                     onClick={() => setPaint(true)}
@@ -549,13 +494,27 @@ export function Canvas({
                 )}
               </div>
               <div className="glass row tools zoom">
-                <button title="−" onClick={() => adjust(zoom - 0.25)} disabled={zoom === 1}>
+                <button
+                  aria-label={t('Zoom out', 'Dézoomer')}
+                  data-tip={t('Zoom out', 'Dézoomer')}
+                  onClick={() => adjust(zoom - 0.25)}
+                  disabled={zoom === 1}
+                >
                   <Minus />
                 </button>
-                <button title={t('Fit image', 'Ajuster')} onClick={() => adjust(1)}>
+                <button
+                  aria-label={t('Fit image', 'Ajuster')}
+                  data-tip={t('Fit image', 'Ajuster')}
+                  onClick={() => adjust(1)}
+                >
                   {Math.round(zoom * 100)}%
                 </button>
-                <button title="+" onClick={() => adjust(zoom + 0.25)}>
+                <button
+                  aria-label={t('Zoom in', 'Zoomer')}
+                  data-tip={t('Zoom in', 'Zoomer')}
+                  disabled={zoom === 4}
+                  onClick={() => adjust(zoom + 0.25)}
+                >
                   <Plus />
                 </button>
               </div>

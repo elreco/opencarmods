@@ -1241,7 +1241,7 @@ function App() {
             <i className="divider" />
             <button
               className="provider connect"
-              title={AI}
+              data-tip={AI}
               aria-haspopup="dialog"
               aria-label={
                 t('Image model', 'Modèle d’image') + ' · ' + (connected ? modelName(provider, list) : AI)
@@ -1277,7 +1277,8 @@ function App() {
               <button
                 className="save"
                 aria-busy={saved !== null && saved !== p}
-                title={t('Save', 'Enregistrer')}
+                aria-label={t('Save', 'Enregistrer')}
+                data-tip={t('Save', 'Enregistrer')}
                 onClick={() => {
                   keep(p).then(() => open('garage'))
                 }}
@@ -1287,7 +1288,8 @@ function App() {
               </button>
               <button
                 className="primary export"
-                title={t('Export', 'Exporter')}
+                aria-label={t('Export', 'Exporter')}
+                data-tip={t('Export', 'Exporter')}
                 onClick={() => open('export')}
               >
                 <Download />
@@ -1317,7 +1319,7 @@ function App() {
             })}
             <button
               className="helpButton"
-              title={t('How it works', 'Guide')}
+              data-tip={t('How it works', 'Guide')}
               onClick={() => open('help')}
             >
               <CircleHelp />
@@ -1541,7 +1543,8 @@ function App() {
               <h2>{tool.heading}</h2>
               <button
                 className="plain"
-                title={t('Reset settings', 'Réinitialiser')}
+                aria-label={t('Reset settings', 'Réinitialiser')}
+                data-tip={t('Reset settings', 'Réinitialiser')}
                 disabled={!changes.some((x) => parentTool(x.index) === cat)}
                 onClick={() => remove(cat, true)}
               >
@@ -1580,7 +1583,8 @@ function App() {
                         <ChevronRight />
                       </button>
                       <button
-                        title={t('Import link', 'Importer le lien')}
+                        aria-label={t('Import link', 'Importer le lien')}
+                        data-tip={t('Import link', 'Importer le lien')}
                         onClick={() => browse('import')}
                       >
                         <Link2 />
@@ -1654,7 +1658,7 @@ function App() {
                         {colors.map((c, i) => (
                           <button
                             key={c}
-                            title={names[i]}
+                            data-tip={names[i]}
                             aria-label={names[i]}
                             aria-pressed={hex === c}
                             onClick={() => swatch(c)}
@@ -1824,7 +1828,8 @@ function App() {
                           )}
                           <button
                             className="plain square"
-                            title={t('Remove photo', 'Retirer la photo')}
+                            aria-label={t('Remove photo', 'Retirer la photo')}
+                            data-tip={t('Remove photo', 'Retirer la photo')}
                             onClick={() => update({ parts: photos.filter((_, j) => i !== j) })}
                           >
                             <X />
@@ -1940,7 +1945,7 @@ function App() {
                         onClick={() =>
                           index === 8 ? styles('inspiration') : switchTool(parentTool(index))
                         }
-                        title={section.heading + ' · ' + description}
+                        data-tip={section.heading + ' · ' + description}
                       >
                         {hex ? <i style={{ background: hex }} /> : <section.icon />}
                         <span>{section.name}</span>
@@ -1948,7 +1953,8 @@ function App() {
                       </button>
                       <button
                         className="plain square"
-                        title={t('Remove ', 'Retirer ') + section.name}
+                        aria-label={t('Remove ', 'Retirer ') + section.name}
+                        data-tip={t('Remove ', 'Retirer ') + section.name}
                         onClick={() => remove(index)}
                       >
                         <X />
@@ -2181,7 +2187,12 @@ function App() {
                   ? t('Vehicle details', 'Fiche du véhicule')
                   : headings[dialog]}
               </Dialog.Title>
-              <Dialog.Close className="plain square" title={t('Close', 'Fermer')} disabled={busy}>
+              <Dialog.Close
+                className="plain square"
+                aria-label={t('Close', 'Fermer')}
+                data-tip={t('Close', 'Fermer')}
+                disabled={busy}
+              >
                 <X />
               </Dialog.Close>
             </div>
@@ -2468,7 +2479,8 @@ function App() {
                         <span className="grow" />
                         <button
                           className="plain square"
-                          title={t('Favorite', 'Favori')}
+                          aria-label={t('Favorite', 'Favori')}
+                          data-tip={t('Favorite', 'Favori')}
                           onClick={async () => {
                             const next = { ...v, favorite: !v.favorite }
                             await projects.put(next)
@@ -2484,14 +2496,16 @@ function App() {
                         </button>
                         <button
                           className="plain square"
-                          title={t('Duplicate', 'Dupliquer')}
+                          aria-label={t('Duplicate', 'Dupliquer')}
+                          data-tip={t('Duplicate', 'Dupliquer')}
                           onClick={() => duplicate(v)}
                         >
                           <Copy />
                         </button>
                         <button
                           className="plain square"
-                          title={t('Delete', 'Supprimer')}
+                          aria-label={t('Delete', 'Supprimer')}
+                          data-tip={t('Delete', 'Supprimer')}
                           onClick={async () => {
                             if (confirm(t('Delete this project?', 'Supprimer ce projet ?'))) {
                               await projects.delete(v.id)

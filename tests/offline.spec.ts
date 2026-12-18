@@ -12,7 +12,7 @@ test('First visit caches the studio for offline configuration', async ({
   await context.setOffline(true)
   try {
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.getByTitle('Emerald Green').click({ timeout: 8000 })
+    await page.getByRole('button', { name: 'Emerald Green', exact: true }).click({ timeout: 8000 })
     await expect(page.locator('.chip')).toContainText('Emerald Green')
     await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/gt3.webp')
   } finally {

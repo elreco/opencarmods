@@ -1,43 +1,85 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-// Delegation also covers portalled menus. Never show hover UI on touch.
+
+type Hint = { owner: HTMLElement; label: string }
+const tipId = 'studio-tip'
+
+function Bubble({ owner, label }: Hint) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current!
+    const r = owner.getBoundingClientRect()
+    const w = el.offsetWidth,
+      h = el.offsetHeight
+    const x = r.left + (r.width - w) / 2
+    const above = r.top - 8 - h,
+      below = r.bottom + 8
+    const y = above >= 6 || below + h > innerHeight - 6 ? above : below
+    el.style.left = Math.max(6, Math.min(x, innerWidth - w - 6)) + 'px'
+    el.style.top = Math.max(6, Math.min(y, innerHeight - h - 6)) + 'px'
+    const getIds = () => (owner.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
+    owner.setAttribute('aria-describedby', [...getIds(), tipId].join(' '))
+    return () => {
+      const remaining = getIds().filter((id) => id !== tipId)
+      if (remaining.length) owner.setAttribute('aria-describedby', remaining.join(' '))
+      else owner.removeAttribute('aria-describedby')
+    }
+  }, [owner, label])
+  return createPortal(
+    <div role="tooltip" ref={ref} id={tipId}>
+      {label}
+    </div>,
+    document.body,
+  )
+}
+
+// Delegation includes portalled menus and dialogs. Touch has no persistent hover.
 export function Tips() {
-  const [hint, set] = useState<{ x: number; y: number; below: boolean; label: string }>()
+  const [hint, set] = useState<Hint>()
   useEffect(() => {
     let timer: number, owner: HTMLElement | undefined
+    const observer = new MutationObserver(() => {
+      if (owner && (!owner.isConnected || !owner.dataset.tip || !owner.getClientRects().length)) hide()
+      else if (owner?.dataset.tip && document.getElementById(tipId)?.textContent !== owner.dataset.tip)
+        set({ owner, label: owner.dataset.tip })
+    })
     function hide() {
+      if (!owner) return
       clearTimeout(timer)
+      observer.disconnect()
+      owner = undefined
       set(undefined)
-      if (owner) {
-        owner.removeAttribute('aria-describedby')
-        owner = undefined
-      }
     }
-    function show(event: Event) {
-      const el = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-tip]') : null
-      if (!el || !el.dataset.tip || el.hasAttribute('aria-describedby') || el.matches(':disabled'))
-        return
-      if (event instanceof PointerEvent && event.pointerType === 'touch') return
-      if (event.type === 'focusin' && !el.matches(':focus-visible')) return
+    function show(e: Event) {
+      if (e instanceof PointerEvent && (e.pointerType === 'touch' || e.buttons)) return
+      if (!(e.target instanceof Element)) return
+      const target = e.target.closest<HTMLElement>('[data-tip]')
+      if (!target?.dataset.tip || target === owner) return
+      if (e.type === 'focusin' && !e.target.matches(':focus-visible')) return
       hide()
-      timer = window.setTimeout(() => {
-        if (!el.isConnected || !el.matches(':hover,:focus-visible')) return
-        const r = el.getBoundingClientRect()
-        owner = el
-        el.setAttribute('aria-describedby', 'studio-tip')
-        set({
-          label: el.dataset.tip!,
-          x: Math.min(innerWidth - 123, Math.max(123, r.left + r.width / 2)),
-          y: r.top < 72 ? r.bottom + 8 : r.top - 8,
-          below: r.top < 72,
-        })
-      }, 420)
+      owner = target
+      timer = window.setTimeout(
+        () => {
+          if (
+            !target.isConnected ||
+            !target.dataset.tip ||
+            (!target.matches(':hover') && !target.matches(':focus-within'))
+          )
+            return hide()
+          set({ owner: target, label: target.dataset.tip })
+          observer.observe(document.body, { childList: true, subtree: true })
+          observer.observe(target, { attributes: true, attributeFilter: ['data-tip'] })
+        },
+        e.type === 'focusin' ? 100 : 360,
+      )
     }
     function leave(e: Event) {
+      const next = (e as MouseEvent).relatedTarget
       if (
-        e.target instanceof Element &&
-        e.target.closest('[data-tip]') &&
-        !e.target.closest('[data-tip]')!.contains((e as MouseEvent).relatedTarget as Node | null)
+        owner &&
+        e.target instanceof Node &&
+        owner.contains(e.target) &&
+        !(next instanceof Node && owner.contains(next))
       )
         hide()
     }
@@ -45,33 +87,22 @@ export function Tips() {
       pointerover: show,
       focusin: show,
       pointerout: leave,
-      focusout: hide,
+      focusout: leave,
       pointerdown: hide,
+      pointercancel: hide,
       keydown: hide,
       scroll: hide,
     }
     for (const [k, v] of Object.entries(events)) document.addEventListener(k, v, true)
     window.addEventListener('resize', hide)
+    window.addEventListener('blur', hide)
     return () => {
       clearTimeout(timer)
+      observer.disconnect()
       for (const [k, v] of Object.entries(events)) document.removeEventListener(k, v, true)
       window.removeEventListener('resize', hide)
+      window.removeEventListener('blur', hide)
     }
   }, [])
-  return hint
-    ? createPortal(
-        <div
-          role="tooltip"
-          id="studio-tip"
-          style={{
-            left: hint.x,
-            top: hint.y,
-            transform: hint.below ? 'translateX(-50%)' : 'translate(-50%,-100%)',
-          }}
-        >
-          {hint.label}
-        </div>,
-        document.body,
-      )
-    : null
+  return hint ? <Bubble {...hint} /> : null
 }

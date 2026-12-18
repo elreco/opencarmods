@@ -439,18 +439,25 @@ export function ViewStudio(
                   </option>
                 ))}
               </Choice>
-              <button title={t('Move earlier', 'Avancer')} disabled={!i} onClick={() => move(i, i - 1)}>
+              <button
+                aria-label={t('Move earlier', 'Avancer')}
+                data-tip={t('Move earlier', 'Avancer')}
+                disabled={!i}
+                onClick={() => move(i, i - 1)}
+              >
                 <ChevronLeft />
               </button>
               <button
-                title={t('Move later', 'Reculer')}
+                aria-label={t('Move later', 'Reculer')}
+                data-tip={t('Move later', 'Reculer')}
                 disabled={i === all.length - 1}
                 onClick={() => move(i, i + 1)}
               >
                 <ChevronRight />
               </button>
               <button
-                title={t('Delete view', 'Supprimer la vue')}
+                aria-label={t('Delete view', 'Supprimer la vue')}
+                data-tip={t('Delete view', 'Supprimer la vue')}
                 disabled={all.length === 1}
                 onClick={() => remove(i)}
               >
