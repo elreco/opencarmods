@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Maximize2,
   Minimize2,
@@ -44,6 +44,7 @@ export function Canvas({
   stopAuto,
   locked,
   comparison,
+  viewIndex,
   viewControl,
   historyControls,
   base,
@@ -66,6 +67,7 @@ export function Canvas({
   notify: (message: string) => void
   titleButton: React.ReactNode
   comparison?: object
+  viewIndex: number
   photoType?: React.ReactNode
   stopAuto: () => void
   locked: boolean
@@ -111,10 +113,17 @@ export function Canvas({
   const [dims, setDims] = useState([1600, 1000]),
     [size, setSize] = useState([800, 500]),
     wrap = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     setSource(false)
     setBefore(false)
-  }, [src, quick.image, pending])
+  }, [src, quick.image, pending, viewIndex])
+  // Keep the stage, fullscreen and keyboard focus while switching angles. A
+  // crop, pan offset or in-progress brush stroke belongs to the outgoing view.
+  useLayoutEffect(() => {
+    drag.current = []
+    drawing.current = null
+    adjust(1)
+  }, [viewIndex])
   useEffect(() => {
     if (!comparison) return
     setSource(false)
@@ -139,11 +148,13 @@ export function Canvas({
   const ratio = immersive
     ? Math.min(Math.max(widthRatio, heightRatio), widthRatio * 1.09, heightRatio * 1.19)
     : Math.min(widthRatio, heightRatio)
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const el = wrap.current!
+    setSize([el.clientWidth, el.clientHeight])
     const obs = new ResizeObserver(([e]) => setSize([e.contentRect.width, e.contentRect.height]))
-    obs.observe(wrap.current!)
+    obs.observe(el)
     return () => obs.disconnect()
-  }, [])
+  }, [full])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -243,6 +254,7 @@ export function Canvas({
         >
           <img
             className={live ? 'finalFrame' : undefined}
+            style={{ objectFit: 'contain' }}
             src={display}
             draggable={false}
             onLoad={(e) => setDims([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}

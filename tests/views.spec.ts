@@ -476,3 +476,64 @@ test('Legacy garage selections recover once without changing drafts or deliberat
   await next.click()
   await expect(chosen).toHaveText('Original')
 })
+test('Four views stay in sync during fullscreen navigation with separate drafts', async ({
+  page: p,
+}) => {
+  test.skip(p.context().browser()?.browserType().name() !== 'chromium')
+  const renders = ['/demo/three-quarter-after.jpg', '/demo/rear-after.jpg', '/demo/front-after.jpg']
+  let sent = 0
+  await p.route('**/assets/car.worker-*.js', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body: 'self.onmessage=({data})=>self.postMessage(Array.isArray(data)?[0,0,0,0.99]:null)',
+    }),
+  )
+  await p.route('**/api/edit', (r) => r.fulfill({ json: { image: renders[sent++] } }))
+  await p.locator('.bar .upload').click()
+  await p
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles([
+      'docs/demo/three-quarter-before.jpg',
+      'docs/demo/rear-before.jpg',
+      'docs/demo/front-before.jpg',
+      'docs/demo/front-after.jpg',
+    ])
+  await p.locator('.importSet button').nth(3).waitFor()
+  await p.locator('.importFlow .primary.grow').click()
+  await p.locator('.providers').getByText('OpenAI', { exact: true }).click()
+  await p.locator('input[type=password]').fill('test-only')
+  await p.getByText('Use this connection').click()
+  await p.getByText('Create & render · 3').click()
+  await expect(p.locator('.modal')).toHaveCount(0, { timeout: 20000 })
+  await p.getByTitle('Emerald Green', { exact: true }).click()
+  await p.getByTitle('Fullscreen', { exact: true }).click()
+  const next = p.locator('.viewSwitch button').last()
+  for (let i = 1; i <= 8; i++) {
+    await next.click()
+    const cabin = i % 4 === 3
+    await expect(p.locator('.stage.full .openViews')).toContainText((i % 4) + 1 + '/4')
+    await expect(p.locator('.strip .chosen')).toHaveText(cabin ? 'Original' : 'Private garage')
+    await expect(p.locator('.modes [aria-pressed=true]')).toHaveText(cabin ? 'Original' : 'AI render')
+    await expect(p.locator('.eyebrow .photoType [aria-pressed=true]')).toHaveText(
+      cabin ? 'Interior' : 'Exterior',
+    )
+    await expect
+      .poll(() =>
+        p.evaluate(() => {
+          const photo = document.querySelector<HTMLImageElement>('.picture img')!
+          const thumb = document.querySelector<HTMLImageElement>('.strip .chosen img')!
+          const rect = photo.getBoundingClientRect()
+          return (
+            photo.complete &&
+            photo.src === thumb.src &&
+            Math.abs(rect.width / rect.height - photo.naturalWidth / photo.naturalHeight) < 0.01
+          )
+        }),
+      )
+      .toBe(true)
+  }
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.chips')).toContainText('Emerald Green')
+  expect(sent).toBe(3)
+})

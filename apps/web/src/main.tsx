@@ -1234,7 +1234,8 @@ function App() {
               }
               stopAuto={() => (rendering ? ctrl.current?.abort() : autoMode(false))}
               comparison={explicit ? comparison : undefined}
-              key={p.id + ':' + (p.activeView ?? 0)}
+              key={p.id}
+              viewIndex={p.activeView ?? 0}
               viewControl={
                 <ViewControl
                   p={p}
