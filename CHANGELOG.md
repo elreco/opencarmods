@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0 – 2026-12-18
+
+[Open the studio](https://opencarmods.fly.dev) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)
+
+### Interior studio
+
+- Add interior and exterior photos to the same project. An on-device classifier suggests the photo type. You can change it at import or in the studio.
+- Customize seats, stitching, steering wheel, dashboard, inlays, lighting, door panels, headliner, flooring, pedals and console. Try interior styles or borrow details from a reference.
+- Keep exterior surface edits within the detected silhouette. Cabin renders request the original view through the windows. Use Edit area for a strict boundary.
+
+### Rendering, versions and sharing
+
+- **Auto is on by default.** With an image model connected, a deliberate edit can send the full photo and references after a 1.2 second pause. Provider charges may apply. Turn Auto off to review each request before sending. Existing preferences are respected.
+- Revisit saved settings in the editor, keep different local drafts per version and start from the original using the timeline + menu. Compare opens with the source and current image identified.
+- Pick a provider in the redesigned connections panel. Adjust custom colors using the palette, HEX, RGB or the browser eyedropper where available. Applying a color commits one choice.
+- Export images, comparisons and showroom clips with an optional OpenCarMods signature. Build sheets include the studio address.
+
+### Windows
+
+The optional Windows x64 archive is unsigned. Extract the complete folder before running OpenCarMods.exe. Check the SHA-256 digest against SHA256SUMS.txt. The web studio also works without installing the Windows app.
+
 ## 1.1.0 – 2026-12-18
 
 [Open the studio](https://opencarmods.fly.dev) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)

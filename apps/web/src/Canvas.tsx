@@ -39,6 +39,9 @@ export function Canvas({
   t,
   src,
   titleButton,
+  photoType,
+  stopAuto,
+  comparison,
   viewControl,
   historyControls,
   base,
@@ -59,6 +62,9 @@ export function Canvas({
 }: {
   t: Translate
   titleButton: React.ReactNode
+  comparison?: object
+  photoType?: React.ReactNode
+  stopAuto: () => void
   viewControl: React.ReactNode
   historyControls: React.ReactNode
   src: string
@@ -81,9 +87,9 @@ export function Canvas({
   const [showSource, setSource] = useState(false)
   const visibleResult = quick.image || quick.previous
   const live = !!visibleResult && !showSource && !paint
-  const previewSelected = !showSource && (live || quick.auto || quick.loading)
+  const previewSelected = !showSource
   const display = live ? visibleResult! : showSource && !pending && rendered && !paint ? original : src
-  const reference = live ? src : base
+  const reference = live && !comparison ? src : base
   const [before, setBefore] = useState(false),
     [side, setSide] = useState(false),
     [split, setSplit] = useState(48),
@@ -103,6 +109,12 @@ export function Canvas({
     setSource(false)
     setBefore(false)
   }, [src, quick.image, pending])
+  useEffect(() => {
+    if (!comparison) return
+    setSource(false)
+    adjust(1)
+    setBefore(true)
+  }, [comparison])
   const flash = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = flash.current
@@ -144,7 +156,7 @@ export function Canvas({
     if (mask.current) drawMask(mask.current, lines)
   }, [lines, dims, paint, before, side])
   useEffect(() => {
-    if (!live && display === base) setBefore(false)
+    if (!live && !showSource && display === base) setBefore(false)
   }, [display, base, live])
   function adjust(n: number) {
     setZoom(Math.min(4, Math.max(1, n)))
@@ -350,24 +362,26 @@ export function Canvas({
           <div className="identity">
             <div className="eyebrow">
               <i />
-              {paint
-                ? t('Edit area', 'Zone à modifier')
-                : pending
-                  ? pending +
-                    t(
-                      pending === 1 ? ' change pending' : ' changes pending',
-                      pending === 1 ? ' modif. en attente' : ' modifs en attente',
-                    )
-                  : demo
-                    ? t('Demo project', 'Projet démo')
-                    : t('My project', 'Mon projet')}
+              {!paint && photoType
+                ? photoType
+                : paint
+                  ? t('Edit area', 'Zone à modifier')
+                  : pending
+                    ? pending +
+                      t(
+                        pending === 1 ? ' change pending' : ' changes pending',
+                        pending === 1 ? ' modif. en attente' : ' modifs en attente',
+                      )
+                    : demo
+                      ? t('Demo project', 'Projet démo')
+                      : t('My project', 'Mon projet')}
             </div>
             {titleButton}
           </div>
         )}
         <div className="row gap-2">
           {!paint && !before && !quick.loading && viewControl}
-          {!paint && !quick.loading && (live || display !== base) && (
+          {!paint && !quick.loading && (before || (live ? !!reference : display !== base)) && (
             <button
               className={'glass ' + (before ? 'sel' : '')}
               onClick={() => {
@@ -404,7 +418,7 @@ export function Canvas({
             </span>
           ) : null}
           {(quick.auto || quick.loading) && (
-            <button onClick={quick.stop}>
+            <button onClick={stopAuto}>
               {quick.loading ? t('Cancel', 'Annuler') : t('Auto on · Stop', 'Auto actif · Arrêter')}
             </button>
           )}
@@ -504,17 +518,16 @@ export function Canvas({
               </div>
               {modeSwitch && (
                 <div className="modes glass row" role="group" aria-label={t('View', 'Affichage')}>
-                  <button
-                    aria-pressed={!previewSelected && (showSource || !!pending || !rendered)}
-                    onClick={() => setSource(true)}
-                  >
+                  <button aria-pressed={!previewSelected} onClick={() => setSource(true)}>
                     {t('Original', 'Original')}
                   </button>
                   <button
-                    aria-pressed={previewSelected || (!pending && rendered && !showSource)}
-                    disabled={quick.loading || findingArea || (!pending && !rendered)}
+                    aria-pressed={previewSelected}
+                    disabled={quick.loading || findingArea}
                     onClick={() =>
-                      pending && !quick.image && !quick.auto ? openQuick() : setSource(false)
+                      pending && !quick.image && !quick.auto && !showSource
+                        ? openQuick()
+                        : setSource(false)
                     }
                   >
                     <i />

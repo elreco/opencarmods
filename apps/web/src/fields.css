@@ -143,35 +143,7 @@ button.choice[data-state='open']:not(:disabled) {
     transition: none;
   }
 }
-.settings .providers {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-}
-.settings .providers button {
-  grid-column: span 2;
-  font-size: 11px;
-  padding: 0 3px;
-  gap: 4px;
-}
-.settings .providers button:nth-last-child(-n + 2) {
-  grid-column: span 3;
-}
-.settings .providers:has(button:nth-child(6)) button {
-  grid-column: span 2;
-}
-.settings .providers button svg {
-  width: 12px;
-}
 @media (max-width: 500px) {
-  .settings .providers button,
-  .settings .providers:has(button:nth-child(6)) button {
-    grid-column: span 3;
-    min-height: 37px;
-  }
-  .settings .providers button:last-child:nth-child(odd) {
-    grid-column: span 6;
-  }
   .modal .mobileSources button.primary {
     min-height: 52px;
   }

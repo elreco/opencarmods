@@ -1,3 +1,4 @@
+import { classify } from './classify'
 import * as tf from '@tensorflow/tfjs-core'
 import { loadGraphModel } from '@tensorflow/tfjs-converter'
 import { setWasmPaths } from '@tensorflow/tfjs-backend-wasm'
@@ -13,10 +14,16 @@ import '@tensorflow/tfjs-backend-cpu'
 
 // An isolated worker keeps even the CPU fallback off the editor's UI thread.
 // The caller terminates the worker (including the graph and tensors) after one inference.
-self.onmessage = async ({ data: input }: MessageEvent<ImageData>) => {
+self.onmessage = async ({ data: input }: MessageEvent<ImageData | ImageData[]>) => {
   try {
     if (!(await tf.setBackend('wasm').catch(() => false))) await tf.setBackend('cpu')
     await tf.ready()
+    if (Array.isArray(input)) {
+      const weights = await (await fetch('/cabin/efficientnet-b1-v1.bin')).arrayBuffer()
+      if (weights.byteLength !== 6802416) throw Error('Incomplete classifier')
+      self.postMessage(input.map((photo) => classify(photo, weights)))
+      return
+    }
     const model = await loadGraphModel('/car-segmentation/model.json')
     const result = tf.tidy(
       () => model.execute(tf.expandDims(tf.browser.fromPixels(input), 0)) as tf.Tensor,

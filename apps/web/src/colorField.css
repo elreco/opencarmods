@@ -1,0 +1,161 @@
+button.colorInput {
+  padding: 0 12px;
+  justify-content: flex-start;
+  text-align: left;
+  background: var(--bg);
+  height: 40px;
+}
+.colorInput > i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #ffffff42;
+}
+.colorInput > i:not([style]) {
+  border: 1px dashed #83868f;
+}
+.colorInput > code {
+  font:
+    11px ui-monospace,
+    monospace;
+  letter-spacing: 0.03em;
+  color: var(--sub);
+}
+button.colorInput > svg {
+  width: 16px;
+  color: var(--sub);
+}
+button.extraColor {
+  padding: 0;
+  flex: none;
+}
+.cabinColor button.colorInput {
+  margin-top: 0;
+}
+.colorInput[data-state='open'],
+.extraColor[data-state='open'] {
+  border-color: var(--accent);
+}
+.colorPanel {
+  z-index: 10001;
+  width: min(316px, 92vw);
+  max-height: min(93dvh, var(--radix-popover-content-available-height, 93dvh));
+  overflow: auto;
+  padding: 17px;
+  border-radius: 15px;
+  border: 1px solid #ffffff24;
+  background: #1a1b1e;
+  color: var(--text);
+  box-shadow: 0 10px 55px #0009;
+}
+.compactPicker {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.colorPanel h2 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.paletteEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 12px;
+}
+.colorSummary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.colorSummary i {
+  width: 25px;
+  height: 25px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+}
+.colorSummary b {
+  font-variant-numeric: tabular-nums;
+}
+.colorSummary button {
+  margin-left: auto;
+  font-size: 11px;
+  height: 28px;
+  padding: 0 4px;
+  gap: 6px;
+}
+.paletteEditor .react-colorful {
+  width: 100%;
+  height: clamp(130px, 26dvh, 204px);
+  gap: 14px;
+}
+.paletteEditor .react-colorful__saturation {
+  border: 1px solid var(--outline);
+  border-radius: 9px;
+}
+.paletteEditor .react-colorful__hue {
+  height: 13px;
+  border-radius: 10px;
+}
+.paletteEditor .react-colorful__pointer {
+  width: 19px;
+  height: 19px;
+  border: 2px solid white;
+  box-shadow: 0 1px 5px #0009;
+}
+.paletteEditor .react-colorful__interactive:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.colorNumbers {
+  display: grid;
+  grid-template-columns: 1.75fr repeat(3, 1fr);
+  gap: 7px;
+}
+.colorNumbers label {
+  min-width: 0;
+  gap: 5px;
+  color: var(--sub);
+  font-size: 10px;
+  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.colorNumbers input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  padding: 6px 2px;
+  font:
+    12px ui-monospace,
+    monospace;
+  min-height: 34px;
+}
+.colorNumbers input[aria-invalid='true'] {
+  border-color: #f27070;
+}
+.colorActions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 8px;
+}
+.colorActions button {
+  height: 36px;
+}
+@media (pointer: coarse) {
+  .colorActions button,
+  .colorNumbers input {
+    height: 42px;
+  }
+  .colorNumbers input {
+    font-size: 16px;
+  }
+  .paletteEditor .react-colorful__hue {
+    height: 18px;
+  }
+}

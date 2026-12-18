@@ -1,21 +1,24 @@
+import { cabinControls } from './interior'
 import { useState, useRef } from 'react'
 import { ArrowRight, ImagePlus, Check, LoaderCircle } from 'lucide-react'
 import { features, transfer } from './styles'
 import { readPhoto } from './images'
 import type { Build, Translate } from './options'
 export function Inspiration({
+  interior,
   draft,
   src,
   t,
   apply,
 }: {
+  interior: boolean
   draft: Build
   src: string
   t: Translate
   apply: (v: Build) => void
 }) {
   const [ref, set] = useState(draft.inspiration?.image)
-  const [selected, select] = useState(draft.inspiration?.features ?? [5])
+  const [selected, select] = useState(draft.inspiration?.features ?? (interior ? [19, 22, 24] : [5]))
   const [busy, wait] = useState(false)
   const [error, warn] = useState(false)
   const file = useRef<HTMLInputElement>(null)
@@ -36,10 +39,15 @@ export function Inspiration({
   return (
     <>
       <p>
-        {t(
-          'Borrow details from a second car. Your vehicle, framing and surroundings stay the reference.',
-          'Inspirez-vous d’une deuxième auto. Votre voiture, son cadrage et le décor restent la référence.',
-        )}
+        {interior
+          ? t(
+              'Add an interior photo and select the details to borrow.',
+              'Ajoutez une photo d’habitacle et choisissez les détails à reprendre.',
+            )
+          : t(
+              'Borrow details from a second car. Your vehicle, framing and surroundings stay the reference.',
+              'Inspirez-vous d’une deuxième auto. Votre voiture, son cadrage et le décor restent la référence.',
+            )}
       </p>
       <div className="inspPair">
         <div>
@@ -78,24 +86,32 @@ export function Inspiration({
       )}
       <strong>{t('What should carry over?', 'Quels éléments reprendre ?')}</strong>
       <div className="featurePills">
-        {features(t).map((label, i) => (
-          <button
-            key={i}
-            aria-pressed={selected.includes(i)}
-            onClick={() =>
-              select(
-                selected.includes(i)
-                  ? selected.filter((n) => n !== i)
-                  : i === 5
-                    ? [5]
-                    : [...selected.filter((n) => n !== 5), i],
-              )
-            }
-          >
-            {selected.includes(i) && <Check />}
-            {label}
-          </button>
-        ))}
+        {(interior
+          ? cabinControls(t)
+              .slice(0, 10)
+              .map((f) => f.name)
+          : features(t)
+        ).map((label, index) => {
+          const i = interior ? 19 + index : index
+          return (
+            <button
+              key={i}
+              aria-pressed={selected.includes(i)}
+              onClick={() =>
+                select(
+                  selected.includes(i)
+                    ? selected.filter((n) => n !== i)
+                    : i === 5
+                      ? [5]
+                      : [...selected.filter((n) => n !== 5), i],
+                )
+              }
+            >
+              {selected.includes(i) && <Check />}
+              {label}
+            </button>
+          )
+        })}
       </div>
       <div className="labFooter">
         <small>
@@ -105,8 +121,8 @@ export function Inspiration({
                 'Retirez une pièce. Trois références maximum.',
               )
             : t(
-                'Replaces matching settings. Both photos are sent only when you confirm a render.',
-                'Remplace les réglages correspondants. Les deux photos seront envoyées après confirmation du rendu.',
+                'Replaces matching settings. With Auto on, applying sends both photos to your connected model and may cost credits.',
+                'Remplace les réglages correspondants. En mode Auto, appliquer envoie les deux photos au modèle connecté et peut coûter des crédits.',
               )}
         </small>
         <button

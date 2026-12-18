@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 test.use({ serviceWorkers: 'block' })
 test.beforeEach(async ({ page }) => {
   await page.route('https://openrouter.ai/**', (r) => r.fulfill({ json: { data: [] } }))
+  await page.addInitScript(() => localStorage.setItem('autoPreview', 'off'))
   await page.goto('/')
   await page.locator('main[aria-busy=false]').waitFor()
 })
@@ -40,7 +41,7 @@ test('Styles are editable, saved in the garage and replayable on the original', 
   const download = p.waitForEvent('download')
   await p.getByText('Build sheet', { exact: true }).click()
   expect((await download).suggestedFilename()).toMatch(/png$/)
-  await p.getByText('Rebuild from original').click()
+  await p.locator('.modal').getByText('Rebuild from original').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Original')
   await expect(p.locator('.chips')).toContainText('Emerald Green')
 })

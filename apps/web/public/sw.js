@@ -40,6 +40,7 @@ self.addEventListener('fetch', (e) => {
       u.pathname === '/app.webmanifest' ||
       u.pathname === '/' ||
       u.pathname.startsWith('/assets/') ||
+      u.pathname.startsWith('/cabin/') ||
       u.pathname.startsWith('/car-segmentation/') ||
       /\.(webp|svg|png)$/.test(u.pathname)
     )

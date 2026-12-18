@@ -25,6 +25,7 @@ const version = z.object({
 })
 export const maxViews = 12
 const view = z.object({
+  interior: z.boolean().optional(),
   angle: z.number().int().min(0).max(7).optional(),
   protectedIndex: z.number().int().min(0).max(99).optional(),
   configurations: z
@@ -63,7 +64,7 @@ const schema = view
   .refine((v) => v.index < v.versions.length && (v.activeView ?? 0) <= (v.others?.length ?? 0))
 export type Version = z.infer<typeof version>
 type Draft = Build & { lines: Stroke[]; unrestricted?: boolean; flipSide?: boolean }
-export type View = z.infer<typeof otherView> & { draft?: Draft }
+export type View = z.infer<typeof otherView> & { draft?: Draft; drafts?: Record<number, Draft> }
 export type Project = Omit<z.infer<typeof schema>, 'others'> & {
   others?: View[]
   id: string
@@ -71,6 +72,7 @@ export type Project = Omit<z.infer<typeof schema>, 'others'> & {
   updated: number
   partPhotos?: Record<string, string>
   draft?: Draft
+  drafts?: Record<number, Draft>
 }
 export const demo = (): Project => ({
   format: 1,

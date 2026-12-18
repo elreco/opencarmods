@@ -1,3 +1,4 @@
+import { SignatureSwitch, useSignature } from './SignatureSwitch'
 import { useEffect, useState } from 'react'
 import {
   Download,
@@ -14,7 +15,14 @@ import { archive, type Project } from './storage'
 import type { Translate } from './options'
 import './export.css'
 
-type Output = { file: File; url: string; source: string; before?: string; format: string }
+type Output = {
+  signed: boolean
+  file: File
+  url: string
+  source: string
+  before?: string
+  format: string
+}
 export function ExportPanel({
   project,
   base,
@@ -30,6 +38,8 @@ export function ExportPanel({
   notify: (text: string) => void
   t: Translate
 }) {
+  const branding = useSignature()
+  const { signed } = branding
   const source = project.versions[project.index].image
   const [format, select] = useState('png'),
     [pair, split] = useState(false)
@@ -37,7 +47,10 @@ export function ExportPanel({
   const [output, ready] = useState<Output>(),
     [failed, fail] = useState(false)
   const file =
-    output?.source === source && output.before === before && output.format === format
+    output?.source === source &&
+    output.before === before &&
+    output.format === format &&
+    output.signed === signed
       ? output.file
       : undefined
   const error = t('Export failed', 'Export impossible')
@@ -45,7 +58,7 @@ export function ExportPanel({
     let active = true,
       url = ''
     fail(false)
-    exported(source, before, 'image/' + format)
+    exported(source, before, 'image/' + format, signed)
       .then((blob) => {
         if (!active) return
         if (blob.type !== 'image/' + format) throw Error('format')
@@ -56,6 +69,7 @@ export function ExportPanel({
           source,
           before,
           format,
+          signed,
         })
       })
       .catch(() => {
@@ -65,7 +79,7 @@ export function ExportPanel({
       active = false
       if (url) URL.revokeObjectURL(url)
     }
-  }, [source, before, format])
+  }, [source, before, format, signed])
   const share = !!navigator.share && (!file || !!navigator.canShare?.({ files: [file] }))
   return (
     <div className="exportPanel">
@@ -104,6 +118,7 @@ export function ExportPanel({
           />
         </label>
       )}
+      <SignatureSwitch t={t} {...branding} />
       <div className="exportActions">
         <button className="primary" disabled={!file} onClick={() => file && save(file, file.name)}>
           <Download />

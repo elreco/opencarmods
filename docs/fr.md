@@ -14,6 +14,12 @@ Une seule photo suffit. Vous pouvez aussi en sélectionner jusqu’à 12. Dans *
 
 Enregistrez les préparations avant d’exporter le projet. L’archive inclut les originaux de toutes les vues.
 
+## Habitacle
+
+À l’import, le studio estime localement le type de chaque photo. Touchez **Extérieur** ou **Habitacle** pour corriger le choix. Les deux types de vues peuvent cohabiter dans le même projet. Les styles, l’inspiration et les rendus groupés tiennent compte de ce choix.
+
+Essayez une sellerie, des surpiqûres, un autre volant, des inserts ou un éclairage d’ambiance. Les réglages couvrent également la planche de bord, les portières, le pavillon, les tapis, les pédales et la console. Le modèle reçoit la consigne de préserver la vue par les vitres. Le studio ne détoure pas les vitres et ne synchronise pas le décor extérieur. Pour limiter précisément la retouche, utilisez **Zone à modifier**.
+
 ## Styles et inspiration
 
 Dans **Styles**, un clic applique une des neuf préparations au brouillon. Tous les réglages restent modifiables. Sauvegardez le brouillon actuel dans le garage avant de le remplacer.
@@ -40,7 +46,7 @@ Dans **Pièces**, ajoutez jusqu’à trois photos de référence et sélectionne
 
 ## Pièces et budget
 
-Ouvrez le sac à côté de **Versions** ou choisissez **Catalogue** dans les outils Jantes, Covering, Kit carrosserie ou Pièces. Le catalogue indépendant contient quatre jantes OZ Racing, huit teintes 3M et deux lames Maxton Design. Les teintes à l’écran sont indicatives.
+Ouvrez **Achats** dans la barre des outils extérieurs ou choisissez **Catalogue** dans les outils Jantes, Covering, Kit carrosserie ou Pièces. Le catalogue indépendant contient quatre jantes OZ Racing, huit teintes 3M et deux lames Maxton Design. Les teintes à l’écran sont indicatives.
 
 - **Catalogue → Boutiques en ligne** interroge cinq boutiques via l’API publique de WooCommerce. Choisissez une boutique et recherchez une pièce par son nom. La boutique reçoit la recherche, sans la photo de la voiture. La fiche récupère la photo, la référence et le prix disponibles. Vérifiez la variante, le tarif et la compatibilité auprès du vendeur.
 - **Importer** récupère les informations disponibles sur les fiches compatibles OZ Racing et Maxton Design via le relais. Les variantes et les tarifs doivent être vérifiés. Pour les autres sites, conservez le lien HTTPS, ajoutez une photo et complétez la fiche. Vous pouvez aussi charger un [catalogue JSON](catalog.md).
@@ -52,6 +58,8 @@ Ouvrez le sac à côté de **Versions** ou choisissez **Catalogue** dans les out
 
 Le bouton **Versions 2/3** indique que la deuxième image est active sur les trois disponibles pour cet angle. L’original compte comme première image. Touchez une vignette pour changer de base. Ouvrez **Versions** pour retrouver les choix enregistrés, changer le décor, télécharger la fiche ou supprimer une version. **Sur cette version** donne directement accès au récapitulatif après un rendu.
 
+Le **+** de la chronologie permet de partir de la version active ou de l’original, et de reprendre les réglages enregistrés sur l’original lorsqu’ils existent. La sélection d’une version restaure ses choix dans le formulaire. Seuls les nouveaux changements apparaissent dans le brouillon. **Comparer les versions** présélectionne la photo de départ et identifie la version active.
+
 ## Essayer un réglage
 
 Pour essayer un kit sur un covering, enregistrez le covering comme version avant de choisir la pièce. Les choix en attente sont régénérés ensemble.
@@ -62,7 +70,7 @@ Pour essayer un kit sur un covering, enregistrez le covering comme version avant
 
 La zone bleue est une estimation. Une peinture ou une modification de hauteur nécessite une zone plus large qu’une lame avant. Une sélection manuelle reste prioritaire. Si le repérage échoue, le rendu reste en attente. Relancez la détection ou choisissez explicitement **Image entière** pour désactiver la protection.
 
-Cliquez sur **Rendu IA** sous la photo. Vérifiez le modèle et les photos. Le mode **Rendu auto** est coché par défaut et votre choix est mémorisé. Le premier envoi nécessite votre confirmation. Chaque pause de 1,2 seconde après une modification peut ensuite déclencher une nouvelle requête payante. Les envois sont suspendus si l’onglet est masqué. Une autre photo, référence, zone manuelle ou connexion demande confirmation.
+**Rendu IA** et **Auto** sont actifs par défaut. Avec un modèle connecté, une modification peut envoyer la photo complète et ses références après une pause de 1,2 seconde. Chaque rendu peut coûter des crédits. Le mode Auto concerne également les styles et l’inspiration. Désactivez-le avant de faire vos choix pour vérifier chaque envoi. Le studio mémorise ce réglage. Changer de version ou rouvrir le projet ne lance aucun envoi.
 
 Le studio conserve le dernier résultat visible pendant la génération suivante. OpenAI peut fournir jusqu’à deux images intermédiaires dans la même requête. Le chronomètre affiche le temps écoulé. **Enregistrer la version** conserve le résultat sans nouvel envoi. Le panneau d’export permet de vérifier le montage avant/après avant le téléchargement.
 
@@ -70,7 +78,7 @@ Le modèle choisi est le même en mode auto et pour un rendu unique. Chez OpenAI
 
 ## Générer un rendu groupé
 
-Ouvrez **Vérifier les choix**. Le studio construit automatiquement les instructions à partir de vos sélections. Vérifiez les images, les instructions et le fournisseur, puis décochez le mode auto et confirmez avec **Envoyer et générer**. Le studio envoie une seule demande de rendu pour l’ensemble des modifications. L’analyse facultative avec Claude demande une confirmation distincte.
+Désactivez **Auto** puis ouvrez **Vérifier les choix**. Le studio construit automatiquement les instructions à partir de vos sélections. Vérifiez les images, les instructions et le fournisseur, puis confirmez avec **Envoyer et générer**. Le studio envoie une seule demande de rendu pour l’ensemble des modifications. L’analyse facultative avec Claude demande une confirmation distincte.
 
 Vous pouvez aussi utiliser le **Transfert manuel vers ChatGPT**. Vérifiez séparément les dimensions et la compatibilité des pièces sur le véhicule réel.
 
@@ -96,6 +104,8 @@ Le studio facultatif détecte la session ChatGPT de Codex sur le PC. Installez C
 Chaque version conserve son garage et ses clés séparément. Utilisez un fichier .opencarmods pour transférer un projet. Les clés restent sur l’appareil.
 
 ## Sauvegarde et partage
+
+La signature OpenCarMods est activée par défaut pour les images, les comparatifs, le partage et les vidéos du Showroom. Désactivez-la dans les options d’export pour une copie sans logo. Les fiches de préparation affichent le logo et l’adresse du studio. Les fichiers de projet et les photos de travail restent intacts.
 
 Le garage est enregistré dans ce navigateur. Exportez régulièrement un fichier **.opencarmods** puis réimportez-le avec **Importer**. Il contient les anciennes versions, la photo d’origine, les configurations enregistrées et leurs références visuelles, les consignes, le profil du véhicule, les produits et les liens de la liste d’achat. Pour partager uniquement le résultat, choisissez une image PNG, JPEG ou WebP.
 

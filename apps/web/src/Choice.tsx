@@ -1,4 +1,4 @@
-import { Children, isValidElement, type ComponentProps } from 'react'
+import { Children, isValidElement, type ReactNode, type ComponentProps } from 'react'
 import * as Select from '@radix-ui/react-select'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -6,11 +6,12 @@ type Props = Pick<
   ComponentProps<'button'>,
   'id' | 'aria-label' | 'aria-describedby' | 'disabled' | 'children'
 > & {
+  format?: (key: string, label: string) => ReactNode
   value: string | number
   onValueChange: (value: string) => void
 }
 
-export function Choice({ children, value, onValueChange, disabled, ...props }: Props) {
+export function Choice({ children, value, onValueChange, disabled, format, ...props }: Props) {
   // Prefix every value so an explicit "all" option can use the empty string.
   return (
     <Select.Root
@@ -43,7 +44,7 @@ export function Choice({ children, value, onValueChange, disabled, ...props }: P
                   disabled={child.props.disabled}
                   textValue={label}
                 >
-                  <Select.ItemText>{label}</Select.ItemText>
+                  <Select.ItemText>{format ? format(key, label) : label}</Select.ItemText>
                   <Select.ItemIndicator>
                     <Check />
                   </Select.ItemIndicator>

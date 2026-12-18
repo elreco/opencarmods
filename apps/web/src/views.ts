@@ -1,6 +1,7 @@
 import { extractViews, isMovie } from './viewVideo'
 import type { Project, View } from './storage'
 import type { Translate } from './options'
+import { cabinScores } from './detect'
 import { readPhoto } from './images'
 
 export const positions = (t: Translate) => [
@@ -14,32 +15,41 @@ export const positions = (t: Translate) => [
   t('Front right', 'Avant droit'),
 ]
 export const viewLabel = (v: View, i: number, t: Translate) =>
-  v.angle === undefined ? t('View ', 'Vue ') + (i + 1) : positions(t)[v.angle]
+  v.interior
+    ? t('Interior ', 'Habitacle ') + (i + 1)
+    : v.angle === undefined
+      ? t('View ', 'Vue ') + (i + 1)
+      : positions(t)[v.angle]
 
 // Keep the active view at the root for existing studio tools and single-photo projects.
 export function viewsOf(p: Project): View[] {
-  const { angle, versions, index, configurations, protectedIndex, draft } = p
+  const { interior, angle, versions, index, configurations, protectedIndex, drafts, draft } = p
   const all = [...(p.others ?? [])]
   all.splice(p.activeView ?? 0, 0, {
+    interior,
     angle,
     versions,
     index,
     configurations,
     protectedIndex,
+    drafts,
     draft,
     areas: p.vehicle?.protectedAreas,
   })
   return all
 }
 export function withViews(p: Project, all: View[], active = p.activeView ?? 0): Project {
-  const { angle, versions, index, configurations, protectedIndex, draft, areas } = all[active]
+  const { interior, angle, versions, index, configurations, protectedIndex, drafts, draft, areas } =
+    all[active]
   return {
     ...p,
+    interior,
     angle,
     versions,
     index,
     configurations,
     protectedIndex,
+    drafts,
     draft,
     vehicle: p.vehicle ? { ...p.vehicle, protectedAreas: areas } : undefined,
     activeView: active,
@@ -65,5 +75,19 @@ export async function collect(files: File[], room: number, signal: AbortSignal) 
     views.push(newView(await readPhoto(file)))
   }
   signal.throwIfAborted()
-  return views
+  const scores = await cabinScores(
+    views.map((v) => v.versions[0].image),
+    signal,
+  )
+  signal.throwIfAborted()
+  return views.map((v, i) => ({ ...v, interior: scores[i] >= 0.86 }))
+}
+export function switchVersion<P extends View>(p: P, index: number): P {
+  if (index === p.index || !p.versions[index]) return p
+  const drafts = { ...p.drafts }
+  if (p.draft) drafts[p.index] = p.draft
+  else delete drafts[p.index]
+  const draft = drafts[index]
+  delete drafts[index]
+  return { ...p, index, drafts, draft }
 }

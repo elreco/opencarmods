@@ -1,7 +1,9 @@
+import './connections.css'
+import { ProviderMark } from './ProviderMark'
 import { purpose, priceNote } from './editors'
 import { Choice as ChoiceField } from './Choice'
 import { useEffect, useState } from 'react'
-import { Check, KeyRound, ExternalLink } from 'lucide-react'
+import { Check, KeyRound, ExternalLink, Server, LockKeyhole } from 'lucide-react'
 import {
   desktop,
   keys,
@@ -46,6 +48,13 @@ export function Connections({
     [pending, wait] = useState(false),
     [custom, allow] = useState(false),
     [fetching, setFetching] = useState(false)
+  const [compact, setCompact] = useState(() => matchMedia('(max-width: 700px)').matches)
+  useEffect(() => {
+    const mq = matchMedia('(max-width: 700px)')
+    const update = () => setCompact(mq.matches)
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
   const options = modelOptions(id, list)
   const listed = options.some((option) => option.id === model)
   const unavailable = !listed
@@ -130,207 +139,275 @@ export function Connections({
   }
   return (
     <div className="settings">
-      <p>
-        {t(
-          'Connections are saved in this browser. On a shared device, choose Forget before leaving.',
-          'Connexions enregistrées dans ce navigateur. Sur un appareil partagé, utilisez Oublier avant de partir.',
-        )}
-      </p>
-      <div className="providers">
+      <div
+        className="providers"
+        role="tablist"
+        aria-label={t('Providers', 'Fournisseurs')}
+        aria-orientation={compact ? 'horizontal' : 'vertical'}
+        onKeyDown={(e) => {
+          const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]'))
+          const i = tabs.indexOf(e.target as HTMLButtonElement)
+          if (i < 0 || pending) return
+          const index =
+            e.key === 'Home'
+              ? 0
+              : e.key === 'End'
+                ? tabs.length - 1
+                : e.key === (compact ? 'ArrowRight' : 'ArrowDown')
+                  ? (i + 1) % tabs.length
+                  : e.key === (compact ? 'ArrowLeft' : 'ArrowUp')
+                    ? (i + tabs.length - 1) % tabs.length
+                    : -1
+          if (index < 0) return
+          e.preventDefault()
+          tabs[index].focus()
+        }}
+      >
         {(Object.keys(providers) as Provider[])
           .filter((p) => p !== 'custom' || custom)
-          .map((p) => (
-            <button
-              key={p}
-              disabled={pending}
-              className={p === id ? 'sel' : ''}
-              onClick={() => {
-                if (p === 'codex' && keys.codex && active !== 'codex') {
-                  selectProviderCodex()
-                  return
-                }
-                input('')
-                choose(models[p])
-                select(p)
-              }}
-            >
-              {p === 'codex' && !desktop ? 'ChatGPT' : providers[p]}
-              {hasKey(p) && <Check />}
-            </button>
-          ))}
-      </div>
-      {id === 'openrouter' && !desktop && (
-        <>
-          <button
-            className="wide primary"
-            disabled={saving || pending || unavailable}
-            onClick={() => authorize(model)}
-          >
-            {t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
-            <ExternalLink />
-          </button>
-          <small>
-            {t(
-              'Sign in with OpenRouter or enter your own key below.',
-              'Connectez-vous avec OpenRouter ou saisissez votre clé ci-dessous.',
-            )}
-          </small>
-        </>
-      )}
-      {id === 'codex' ? (
-        desktop ? (
-          <CodexConnect t={t} close={close} finish={selectProviderCodex} />
-        ) : (
-          <div className="codexPane">
-            <b>{t('ChatGPT on the web · Manual transfer', 'ChatGPT sur le web · Transfert manuel')}</b>
-            <p>
-              {t(
-                'Use your ChatGPT account in a separate tab. After choosing changes, copy the brief, attach your photos in ChatGPT and import the result here. No API key required.',
-                'Utilisez votre compte ChatGPT dans un autre onglet. Après vos choix, copiez la consigne, joignez les photos dans ChatGPT et importez le résultat ici. Aucune clé API nécessaire.',
-              )}
-            </p>
-            <button className="primary" onClick={manual ?? close}>
-              {manual
-                ? t('Prepare transfer', 'Préparer le transfert')
-                : t('Back to my project', 'Retour au projet')}
-            </button>
-            <b>{t('Automatic renders on Windows', 'Rendu automatique sur Windows')}</b>
-            <p>
-              {t(
-                'The optional Windows app connects to the ChatGPT account signed into Codex on that PC. Your plan and limits apply.',
-                'L’application Windows utilise le compte ChatGPT connecté à Codex sur ce PC, selon votre forfait et vos limites.',
-              )}
-            </p>
-            <a target="_blank" rel="noreferrer" href="https://github.com/elreco/opencarmods#chatgpt">
-              {t('Windows setup', 'Installation sous Windows')} ↗
-            </a>
-          </div>
-        )
-      ) : (
-        <>
-          {id === 'openai' && (
-            <small>
-              {t(
-                'OpenAI API key · API usage is billed separately from ChatGPT. For your ChatGPT account, choose the ChatGPT tab.',
-                'Clé API OpenAI · Facturation distincte de ChatGPT. Pour utiliser votre compte ChatGPT, choisissez l’onglet ChatGPT.',
-              )}
-            </small>
-          )}
-          <div className="modelPicker">
-            <label htmlFor="connectionModel">{t('Model', 'Modèle')}</label>
-            <small>
-              {id === 'claude'
-                ? t(
-                    'Optional analysis only. Your image model stays selected.',
-                    'Analyse facultative. Le modèle d’image reste sélectionné.',
-                  )
-                : t(
-                    'Used for all renders, backgrounds, variants and views.',
-                    'Utilisé pour tous les rendus, décors, variantes et vues.',
-                  )}
-            </small>
-            <div className="modelSelect">
-              <ChoiceField
-                id="connectionModel"
-                value={model}
+          .map((p) => {
+            const name = p === 'codex' && !desktop ? 'ChatGPT' : providers[p]
+            const used = active === p && hasKey(p)
+            const status = used
+              ? t('In use', 'En service')
+              : hasKey(p)
+                ? t('Saved', 'Enregistré')
+                : p === 'claude'
+                  ? t('Analysis only', 'Analyse seule')
+                  : p === 'codex' && !desktop
+                    ? t('Manual transfer', 'Transfert manuel')
+                    : p === 'codex'
+                      ? t('Local sign-in', 'Connexion locale')
+                      : p === 'openrouter' && !desktop
+                        ? t('Sign in or API key', 'Compte ou clé API')
+                        : t('API key', 'Clé API')
+            return (
+              <button
+                role="tab"
+                aria-selected={p === id}
+                aria-controls="provider-options"
+                id={'provider-' + p}
+                tabIndex={p === id ? 0 : -1}
+                key={p}
                 disabled={pending}
-                onValueChange={(choice) => choose(choice)}
-                aria-describedby="modelNote"
-              >
-                {!listed && (
-                  <option value={model} disabled={unavailable}>
-                    {model}
-                  </option>
-                )}
-                {options.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                    {purpose(m.id, t) ? ' · ' + purpose(m.id, t) : ''}
-                  </option>
-                ))}
-              </ChoiceField>
-            </div>
-            <small id="modelNote" role="status">
-              {modelNote()}
-            </small>
-          </div>
-          {id === 'claude' && (!desktop || !!keys.openrouter) && (
-            <>
-              <button
-                className="wide routerClaude"
-                disabled={pending || saving}
-                onClick={() => connect(true)}
-                aria-pressed={claudeRouter}
-              >
-                {keys.openrouter
-                  ? t('Use Claude via OpenRouter', 'Utiliser Claude via OpenRouter')
-                  : t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
-                <ExternalLink />
-              </button>
-              <small>
-                {t(
-                  'Uses OpenRouter credits. Or use your own Anthropic API key below.',
-                  'Utilise les crédits OpenRouter. Vous pouvez aussi utiliser votre clé API Anthropic.',
-                )}
-              </small>
-              <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">
-                {t('Get an Anthropic API key', 'Obtenir une clé API Anthropic')} ↗
-              </a>
-            </>
-          )}
-          <label>
-            {id === 'claude'
-              ? t('Anthropic API key', 'Clé API Anthropic')
-              : t('Personal API key', 'Clé API personnelle')}
-            <input
-              type="password"
-              autoComplete="off"
-              placeholder={keys[id] ? '••••••••••••' : 'API key'}
-              value={value}
-              onChange={(e) => input(e.target.value)}
-            />
-          </label>
-          <small>
-            {id === 'openrouter'
-              ? t(
-                  'Direct to OpenRouter. Your credits apply.',
-                  'Envoi direct à OpenRouter. Vos crédits sont utilisés.',
-                )
-              : t(
-                  'Each request sends your key and images via our stateless relay to this provider. Provider charges apply.',
-                  'Chaque requête transmet votre clé et vos images via notre relais sans stockage. Tarifs du fournisseur applicables.',
-                )}
-          </small>
-          <div className="row gap-2">
-            {(keys[id] || hasKey(id)) && (
-              <button
-                onClick={async () => {
-                  try {
-                    await forgetAccess(id)
-                    close()
-                  } catch {
-                    notify(
-                      t('Could not remove saved connection.', 'Suppression de la connexion impossible.'),
-                    )
-                  }
+                className={p === id ? 'sel' : ''}
+                onClick={(event) => {
+                  if (compact)
+                    event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                  if (p === id) return
+                  input('')
+                  choose(models[p])
+                  select(p)
                 }}
               >
-                {t('Forget', 'Oublier')}
+                {p === 'custom' ? <Server /> : <ProviderMark id={p} />}
+                <span>
+                  <span>
+                    {compact && p === 'gemini' ? 'Gemini' : compact && p === 'codex' ? 'ChatGPT' : name}
+                  </span>
+                  <small>{status}</small>
+                </span>
+                {used && <Check className="activeProvider" />}
               </button>
+            )
+          })}
+      </div>
+      <section
+        role="tabpanel"
+        className="providerPanel"
+        key={id}
+        id="provider-options"
+        aria-labelledby={'provider-' + id}
+        tabIndex={0}
+      >
+        {id === 'codex' ? (
+          desktop ? (
+            <CodexConnect t={t} close={close} finish={selectProviderCodex} />
+          ) : (
+            <div className="codexPane">
+              <b>{t('ChatGPT on the web · Manual transfer', 'ChatGPT sur le web · Transfert manuel')}</b>
+              <p>
+                {t(
+                  'Use your ChatGPT account in a separate tab. After choosing changes, copy the brief, attach your photos in ChatGPT and import the result here. No API key required.',
+                  'Utilisez votre compte ChatGPT dans un autre onglet. Après vos choix, copiez la consigne, joignez les photos dans ChatGPT et importez le résultat ici. Aucune clé API nécessaire.',
+                )}
+              </p>
+              <button className="primary" onClick={manual ?? close}>
+                {manual
+                  ? t('Prepare transfer', 'Préparer le transfert')
+                  : t('Back to my project', 'Retour au projet')}
+              </button>
+              <b>{t('Automatic renders on Windows', 'Rendu automatique sur Windows')}</b>
+              <p>
+                {t(
+                  'The optional Windows app connects to the ChatGPT account signed into Codex on that PC. Your plan and limits apply.',
+                  'L’application Windows utilise le compte ChatGPT connecté à Codex sur ce PC, selon votre forfait et vos limites.',
+                )}
+              </p>
+              <a target="_blank" rel="noreferrer" href="https://github.com/elreco/opencarmods#chatgpt">
+                {t('Windows setup', 'Installation sous Windows')} ↗
+              </a>
+            </div>
+          )
+        ) : (
+          <>
+            <div className="modelPicker">
+              <label htmlFor="connectionModel">{t('Model', 'Modèle')}</label>
+              <small>
+                {id === 'claude'
+                  ? t(
+                      'Optional analysis only. Your image model stays selected.',
+                      'Analyse facultative. Le modèle d’image reste sélectionné.',
+                    )
+                  : t(
+                      'Used for all renders, backgrounds, variants and views.',
+                      'Utilisé pour tous les rendus, décors, variantes et vues.',
+                    )}
+              </small>
+              <div className="modelSelect">
+                <ChoiceField
+                  id="connectionModel"
+                  format={(key, label) => (
+                    <span className="modelOption">
+                      <ProviderMark id={id} model={key} />
+                      <span>{label}</span>
+                      {purpose(key, t) && <em>{purpose(key, t)}</em>}
+                    </span>
+                  )}
+                  value={model}
+                  disabled={pending}
+                  onValueChange={(choice) => choose(choice)}
+                  aria-describedby="modelNote"
+                >
+                  {!listed && (
+                    <option value={model} disabled={unavailable}>
+                      {model}
+                    </option>
+                  )}
+                  {options.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </ChoiceField>
+              </div>
+              <small id="modelNote" role="status">
+                {modelNote()}
+              </small>
+            </div>
+            {id === 'openrouter' && !desktop && !keys.openrouter && (
+              <>
+                <button
+                  className="wide primary"
+                  disabled={saving || pending || unavailable}
+                  onClick={() => authorize(model)}
+                >
+                  {t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
+                  <ExternalLink />
+                </button>
+                <div className="authAlternative">
+                  {t('or use an API key', 'ou utilisez une clé API')}
+                </div>
+              </>
             )}
-            <button
-              className="primary grow"
-              disabled={pending || unavailable || (!value.trim() && !keys[id]) || !model.trim()}
-              onClick={() => connect()}
-            >
-              <KeyRound />
-              {pending
-                ? t('Connecting…', 'Connexion…')
-                : t('Use this connection', 'Utiliser cette connexion')}
-            </button>
-          </div>
-        </>
-      )}
+            {id === 'claude' && (!desktop || !!keys.openrouter) && (
+              <>
+                <button
+                  className="wide routerClaude"
+                  disabled={pending || saving}
+                  onClick={() => connect(true)}
+                  aria-pressed={claudeRouter}
+                >
+                  {keys.openrouter
+                    ? t('Use Claude via OpenRouter', 'Utiliser Claude via OpenRouter')
+                    : t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
+                  <ExternalLink />
+                </button>
+                <small>
+                  {t(
+                    'Uses OpenRouter credits. Or use your own Anthropic API key below.',
+                    'Utilise les crédits OpenRouter. Vous pouvez aussi utiliser votre clé API Anthropic.',
+                  )}
+                </small>
+                <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">
+                  {t('Get an Anthropic API key', 'Obtenir une clé API Anthropic')} ↗
+                </a>
+              </>
+            )}
+            <label className="keyField">
+              {id === 'claude'
+                ? t('Anthropic API key', 'Clé API Anthropic')
+                : t('Personal API key', 'Clé API personnelle')}
+              <input
+                type="password"
+                autoComplete="off"
+                placeholder={keys[id] ? '••••••••••••' : 'API key'}
+                value={value}
+                onChange={(e) => input(e.target.value)}
+              />
+            </label>
+            {id === 'openai' && (
+              <small className="keyNote">
+                {t(
+                  'API usage is billed separately from ChatGPT. For your account, choose the ChatGPT tab.',
+                  'L’API est facturée séparément de ChatGPT. Pour votre compte, ouvrez l’onglet ChatGPT.',
+                )}
+              </small>
+            )}
+            <small className="relayNote">
+              {id === 'openrouter'
+                ? t(
+                    'Direct to OpenRouter. Your credits apply.',
+                    'Envoi direct à OpenRouter. Vos crédits sont utilisés.',
+                  )
+                : t(
+                    'Each request sends your key and images via our stateless relay to this provider. Provider charges apply.',
+                    'Chaque requête transmet votre clé et vos images via notre relais sans stockage. Tarifs du fournisseur applicables.',
+                  )}
+            </small>
+            <div className="row gap-2 authActions">
+              {(keys[id] || hasKey(id)) && (
+                <button
+                  onClick={async () => {
+                    try {
+                      await forgetAccess(id)
+                      close()
+                    } catch {
+                      notify(
+                        t(
+                          'Could not remove saved connection.',
+                          'Suppression de la connexion impossible.',
+                        ),
+                      )
+                    }
+                  }}
+                >
+                  {t('Forget', 'Oublier')}
+                </button>
+              )}
+              <button
+                className="primary grow"
+                disabled={pending || unavailable || (!value.trim() && !keys[id]) || !model.trim()}
+                onClick={() => connect()}
+              >
+                <KeyRound />
+                {pending
+                  ? t('Connecting…', 'Connexion…')
+                  : t('Use this connection', 'Utiliser cette connexion')}
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+      <div className="connectionFoot">
+        <LockKeyhole />
+        <small>
+          {t(
+            'Saved in this browser. On a shared device, choose Forget before leaving.',
+            'Connexions enregistrées dans ce navigateur. Sur un appareil partagé, utilisez Oublier avant de partir.',
+          )}
+        </small>
+      </div>
     </div>
   )
 }

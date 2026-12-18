@@ -149,3 +149,15 @@
     min-height: 44px;
   }
 }
+.signatureSwitch > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.exportSplit + .signatureSwitch {
+  margin-top: -6px;
+}
+.signatureSwitch img {
+  width: 24px;
+  height: 18px;
+}

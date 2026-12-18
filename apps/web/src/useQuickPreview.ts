@@ -67,6 +67,10 @@ export function useQuickPreview({
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
+  const [requested, queue] = useState<{ draft: Project['draft']; sessions: typeof sessions }>()
+  function request(draft: Project['draft']) {
+    queue({ draft, sessions })
+  }
   const [permission, authorize] = useState<typeof scope>()
   const [loading, setLoading] = useState(false)
   const [frame, setFrame] = useState<{
@@ -77,7 +81,11 @@ export function useQuickPreview({
   }>()
   const partial = frame?.scope === scope && frame.prompt === signature && loading ? frame : undefined
   const active = useRef<AbortController | null>(null)
-  const auto = enabled && permission === scope
+  const scheduled = !!requested && requested.draft === project.draft && requested.sessions === sessions
+  const auto = enabled && (permission === scope || scheduled)
+  useEffect(() => {
+    if (requested && !scheduled) queue(undefined)
+  }, [requested, scheduled])
   const cached = enabled ? scope.results.get(signature) : undefined
   const image = cached?.image
   useEffect(() => {
@@ -86,6 +94,7 @@ export function useQuickPreview({
   const previous = enabled && !image ? scope.last : undefined
 
   function stop() {
+    queue(undefined)
     authorize(undefined)
     active.current?.abort()
     active.current = null
@@ -107,6 +116,13 @@ export function useQuickPreview({
   async function start(automatic: boolean) {
     if (!enabled || !model || active.current || document.hidden) return
     if (lines.length && !hasSelection(lines)) return stop()
+    if (
+      !model ||
+      (provider === 'openrouter' &&
+        (list.find((m) => m.id === model)?.max ?? 4) < 1 + scope.uploads.length)
+    )
+      return stop()
+    queue(undefined)
     sessions.set(version, scope)
     authorize(automatic ? scope : undefined)
     if (scope.results.has(signature)) return
@@ -138,7 +154,7 @@ export function useQuickPreview({
         },
       )
       ctrl.signal.throwIfAborted()
-      const picture = await composite(src, result.image, lines)
+      const picture = await composite(src, result.image, lines, false, project.interior)
       ctrl.signal.throwIfAborted()
       if (scope.results.size >= 4) scope.results.delete(scope.results.keys().next().value!)
       scope.results.set(signature, { image: picture, timing: result.timing })
@@ -181,5 +197,5 @@ export function useQuickPreview({
     )
     return () => window.clearTimeout(id)
   }, [scope, signature, auto, visible, paused, loading, image])
-  return { image, previous, timing: cached?.timing, partial, loading, auto, model, start, stop }
+  return { image, previous, timing: cached?.timing, partial, loading, auto, model, start, stop, request }
 }

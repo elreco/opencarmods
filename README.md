@@ -20,24 +20,34 @@ Save named configurations before exporting a project. A project includes saved v
 
 ## Find a direction
 
-Open **Styles** and pick OEM+, Track Edition, Stance, JDM, Blackout, Rally, Luxury, Restomod or Cyberpunk. Each applies editable controls to your draft without calling a model. Save a draft in the garage before replacing it. The [illustrative thumbnails](docs/style-art.md) are bundled with the studio.
+Open **Styles** and pick OEM+, Track Edition, Stance, JDM, Blackout, Rally, Luxury, Restomod or Cyberpunk. Each replaces the draft and can start a render in Auto mode. Save a draft in the garage before replacing it. The [illustrative thumbnails](docs/style-art.md) are bundled with the studio.
 
-- **Inspiration** takes a second photo. Select paint, livery, wheels, body kit, ride height or the overall look. Matching controls are replaced. Both photos go to the provider when you confirm. You can combine the inspiration with up to two part references.
+- **Inspiration** takes a second photo. Select paint, livery, wheels, body kit, ride height or the overall look. Matching controls are replaced. The render sends both photos to the provider, including in Auto mode. You can combine the inspiration with up to two part references.
 - **Explore** compares three or four preset styles or interpretations of your own draft. Each uses the same working photo. Review the count and model before confirming. Each result uses a separate generation. Up to two requests run concurrently, or one with Codex. Stopping cannot reverse charges for requests already sent. Completed variants stay in Versions. Pick one to continue. Recent generation times are measured locally per model and quality over ten successful calls.
 - **Vehicle** offers an optional analysis during import or under Parts & budget. Confirm or correct the suggested model, generation, trim, year, color and existing changes. Local rules suggest styles for the profile. When the model identifies badges and plates, the studio shows estimated boxes for review. Tap any incorrect box to remove it. Automatic protection excludes those regions on the analyzed version. Detection can miss details.
 - **Garage → Versions · Builds** shows the visual history. Save, duplicate or restore named drafts. Favorite versions, compare up to four saved images, or export a PNG build sheet. **Rebuild from original** combines available settings along the version history. Manual strokes, background edits and older photos without saved controls cannot be reconstructed. Always check the source photo and draft before sending.
 - **Styles → Community** imports and exports local JSON. A style includes its thumbnail, controls and notes. See [contributing a style](apps/web/src/community/README.md).
+
+## Exterior and interior in one project
+
+Mix cabin and exterior photos in the same project. An [on-device classifier](apps/web/public/cabin/NOTICE.txt) suggests **Interior** or **Exterior** on import. Tap the type on the photo to correct it. An uncertain or unavailable classifier defaults to exterior.
+
+Customize seats, stitching, the steering wheel, dashboard, inlays, ambient light, doors, headliner, floor and center console. Interior styles and inspiration use cabin controls. Applying a look to other views stays within the same photo type. Exterior scenes do not replace the view through cabin windows. The cabin editor requests preservation of the outside view and reduces small pixel changes locally. It cannot reliably identify glass. Use **Edit area** for a strict boundary.
 
 ## Try it in one minute
 
 1. Choose a photo from your library or camera, drop a photo into the studio, paste with Ctrl/⌘ + V, or use the demo. Check the framing and orientation before importing. The three demo versions are existing photos.
 2. Select a paint color and finish, then choose wheels and a suspension setup. **Your build** updates immediately. Each category keeps its own settings. Use **Add details** to refine selected changes, for example “keep the mirror caps black”.
 3. In **Parts**, add up to three reference photos and pick their locations. Click a build row to edit it or the × to remove it.
-4. Choose the image model in the header. It applies to studio edits, variants, backgrounds and other views. Open **Review changes**, check the images and cost information, then confirm. Clear **Auto render** for a single saved result. You can also use **Manual transfer to ChatGPT**.
+4. Choose the image model in the header. It applies to studio edits, variants, backgrounds and other views. Turn **Auto** off to review and confirm individual requests. You can also use **Manual transfer to ChatGPT**.
 5. In automatic mode, choose **Save version** when satisfied. Saving does not generate another image. **Versions** shows the current position and total, including the original. Select a thumbnail to switch, or open **Versions** to see saved settings, change the background, rebuild, download or delete.
 6. The garage saves versions and pending selections, including reference photos, in this browser. Download a PNG, JPEG, WebP or split image. Save named drafts before backing up with **Export → Save project file**. Reopen it with **Upload photo**.
 
-**Auto render** is preselected. Uncheck it for a single render. The studio remembers your preference on this device. Confirm the first request before anything is sent. Each pause of 1.2 seconds after an edit can trigger another paid render. Switching tools or opening a dialog keeps your result. Background tabs pause new sends. A new source, reference, manual mask or connection requires confirmation. Stop on the canvas or save a version to end automatic updates. Sent requests can still be billed.
+**Auto is on by default.** With an image model connected, edits can send the full photo and references to that provider after a 1.2 second pause, including when you apply a style. Each generation may cost credits. Turn Auto off before editing to review every send. This device remembers the preference. Switching versions or opening a saved project does not start a generation. Stop cancels pending work. A request already sent can still be billed.
+
+**Compare versions** puts the source and active image first. Selecting a reference opens the comparison. The timeline **+** starts a draft on the current photo or the original. Available saved controls appear in the form. Only new edits appear as pending. Rebuilding on the original restores recorded settings for review without sending anything.
+
+The OpenCarMods signature is enabled by default for downloaded and shared pictures, comparisons and showroom clips. Switch it off in Export for an unbranded copy. Build sheets include the studio address. Source transfers and project archives keep their original pixels.
 
 The last completed render stays visible while the next runs. **Export** uses the current completed render for images, build sheets and project files. Use the split switch to check the actual before/after image before downloading.
 
@@ -53,7 +63,7 @@ Preview size and stance are visual approximations. Check physical fitment indepe
 
 ## Parts & budget
 
-Open the bag beside **Versions**, or choose **Browse catalog** in Wheels, Wrap, Body kit or Parts. Browse the independent pilot catalog, filter by diameter and finish, and save favorites. Choose **Try on my car** to stage a part for the next render. This step does not contact an AI.
+Open **Shop** in the exterior toolbar, or choose **Browse catalog** in Wheels, Wrap, Body kit or Parts. Browse the independent pilot catalog, filter by diameter and finish, and save favorites. Choose **Try on my car** to stage a part for the next render. Auto mode can start a render after this selection.
 
 - **Catalog → Online stores** searches the public WooCommerce Store API of five independent stores for wheels, wraps and bodywork. Pick a store and search by product name. Available photos, SKUs and prices come from that store. This search needs no AI key and sends no car photo. Verify compatibility and usage rights with the seller.
 - **Import** reads supported OZ Racing and Maxton Design product pages. For other stores, keep the HTTPS link and add a reference photo or product details. Check variants and prices before saving.

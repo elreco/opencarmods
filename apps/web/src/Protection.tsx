@@ -3,13 +3,14 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Brush, PanelTop, ArrowLeftRight, ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LockKeyhole, LoaderCircle, ShieldAlert } from 'lucide-react'
-import { canvas, drawMask, picture, resize, type Stroke } from './images'
+import { canvas, drawMask, picture, resize, type Stroke, type Matte } from './images'
 import type { Project } from './storage'
 import type { Translate } from './options'
 import './protection.css'
 
 type Draft = NonNullable<Project['draft']>
 type Shape = {
+  matte?: Matte
   left: number
   right: number
   top: number
@@ -33,7 +34,8 @@ type Zone =
   | 'rear'
   | 'bumper'
   | 'arches'
-const kits: Zone[] = ['arches', 'wing', 'splitter', 'sides', 'diffuser', 'bumper']
+  | 'flares'
+const kits: Zone[] = ['flares', 'wing', 'splitter', 'sides', 'diffuser', 'bumper']
 const parts: Record<number, Zone> = {
   1: 'arches',
   2: 'front',
@@ -55,10 +57,13 @@ const parts: Record<number, Zone> = {
 function silhouette(mask: HTMLCanvasElement): Shape {
   const { width: w, height: h } = mask
   const data = mask.getContext('2d')!.getImageData(0, 0, w, h).data
+  const runs: number[] = []
   const floor = Array<number>(w).fill(-1)
   const roof = Array<number>(w).fill(h)
   for (let k = 0; k < w * h; k++) {
     if (!data[k * 4 + 3]) continue
+    if (!k || !data[(k - 1) * 4 + 3]) runs.push(k, 1)
+    else runs[runs.length - 1]++
     const x = k % w,
       y = Math.floor(k / w)
     floor[x] = Math.max(floor[x], y)
@@ -80,6 +85,7 @@ function silhouette(mask: HTMLCanvasElement): Shape {
     return Math.max(...floor.slice(Math.max(0, x - r), x + r + 1)) / h
   })
   return {
+    matte: { width: w, height: h, runs },
     left: left / w,
     right: right / w,
     top: top / h,
@@ -130,6 +136,7 @@ function region(s: Shape, zone: Zone, flip: boolean): Stroke {
     rear: 0.52,
     bumper: 0.53,
     arches: 0.66,
+    flares: 0.66,
   }[zone]
   let start = -0.075,
     end = 1.075
@@ -155,6 +162,7 @@ function region(s: Shape, zone: Zone, flip: boolean): Stroke {
 }
 
 function plan({ mods, parts: refs, inspiration }: Draft) {
+  if (Object.keys(mods).some((k) => +k >= 19) || inspiration?.features.some((k) => k >= 19)) return ''
   const zones: Zone[] = []
   for (const key of Object.keys(mods)) {
     if (key === '2') zones.push('arches')
@@ -205,7 +213,15 @@ export function exclusions(areas: Areas): Stroke[] {
   }))
 }
 function automatic(shape: Shape, key: string, flipped: boolean, areas: Areas) {
-  return [...(key.split(',') as Zone[]).map((z) => region(shape, z, flipped)), ...exclusions(areas)]
+  // Paint, glazing and wheel finishes stay inside the original silhouette. Apply geometry
+  // edits after the intersection so a new spoiler or wider fender can cross that edge.
+  const surfaces: Zone[] = ['body', 'roof', 'glass', 'lights', 'hood', 'arches']
+  const zones = key.split(',') as Zone[]
+  const fixed = zones.filter((z) => surfaces.includes(z)).map((z) => region(shape, z, flipped))
+  if (fixed.length && shape.matte)
+    fixed.push({ intersect: shape.matte, width: 0, points: [], erase: false })
+  const geometry = zones.filter((z) => !surfaces.includes(z)).map((z) => region(shape, z, flipped))
+  return [...fixed, ...geometry, ...exclusions(areas)]
 }
 // Do not reuse a source outline just because its aspect ratio is unchanged.
 // Verify the background and visible detail on the vehicle before using a parent.

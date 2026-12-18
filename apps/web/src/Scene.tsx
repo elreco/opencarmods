@@ -1,3 +1,4 @@
+import { ProviderMark } from './ProviderMark'
 import { sceneOutline } from './Protection'
 import { useEffect, useRef, useState } from 'react'
 import { Brush, Eraser, Undo2, RefreshCw, LoaderCircle, ArrowRight } from 'lucide-react'
@@ -323,6 +324,7 @@ export function Scene({
             </div>
           )}
           <small>
+            {hasKey(provider) && <ProviderMark id={provider} />}
             {hasKey(provider)
               ? providers[provider] +
                 ' · ' +

@@ -1,3 +1,4 @@
+import { signature, brandMark } from './branding'
 import { translation } from '../../../packages/core/alignment.mjs'
 export function canvas(w: number, h: number) {
   const c = document.createElement('canvas')
@@ -43,7 +44,7 @@ export function save(blob: Blob, name: string) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
-export async function exported(src: string, base: string | undefined, type: string) {
+export async function exported(src: string, base: string | undefined, type: string, signed = false) {
   const c = await resize(src)
   const g = c.getContext('2d')!
   if (base) {
@@ -52,20 +53,46 @@ export async function exported(src: string, base: string | undefined, type: stri
     g.fillStyle = 'white'
     g.fillRect(c.width / 2 - 1, 0, 2, c.height)
   }
+  if (signed) signature(g, await brandMark())
   return new Promise<Blob>((ok, no) => c.toBlob((blob) => (blob ? ok(blob) : no()), type, 0.96))
 }
+export type Matte = { width: number; height: number; runs: number[] }
 export type Stroke = {
+  // Runs encode the detected foreground as [start,length] pairs in row-major order.
+  // Kept serializable so a user can refine an automatic selection and save the draft.
+  intersect?: Matte
   polygon?: boolean
   rect?: boolean
   points: [number, number][]
   width: number
   erase: boolean
 }
+const surfaces = new WeakMap<Matte, HTMLCanvasElement>()
+function surface(matte: Matte) {
+  const cached = surfaces.get(matte)
+  if (cached) return cached
+  const { width, height, runs } = matte
+  const mask = canvas(width, height)
+  const ctx = mask.getContext('2d')!
+  const image = ctx.createImageData(width, height)
+  for (let i = 0; i < runs.length; i += 2) {
+    const end = runs[i] + runs[i + 1]
+    for (let p = runs[i]; p < end; p++) image.data[4 * p + 3] = 255
+  }
+  ctx.putImageData(image, 0, 0)
+  surfaces.set(matte, mask)
+  return mask
+}
 export function drawMask(c: HTMLCanvasElement, lines: Stroke[], base?: HTMLCanvasElement) {
   const g = c.getContext('2d')!
   g.clearRect(0, 0, c.width, c.height)
   if (base) g.drawImage(base, 0, 0, c.width, c.height)
   for (const line of lines) {
+    if (line.intersect) {
+      g.globalCompositeOperation = 'destination-in'
+      g.drawImage(surface(line.intersect), 0, 0, c.width, c.height)
+      continue
+    }
     g.globalCompositeOperation = line.erase ? 'destination-out' : 'source-over'
     if (line.polygon) {
       g.beginPath()
@@ -105,14 +132,20 @@ function maskFor(c: HTMLCanvasElement, lines: Stroke[]) {
   drawMask(m, lines)
   return m
 }
-export async function composite(src: string, edit: string, lines: Stroke[], quick = false) {
+export async function composite(
+  src: string,
+  edit: string,
+  lines: Stroke[],
+  quick = false,
+  interior = false,
+) {
   const c = await resize(src, quick && !lines.length ? 1024 : undefined),
     g = c.getContext('2d')!,
     img = await picture(edit)
   const layer = canvas(c.width, c.height),
     ctx = layer.getContext('2d')!
   ctx.drawImage(img, 0, 0, c.width, c.height)
-  if (lines.length) {
+  if (lines.length || (interior && !quick)) {
     const mask = maskFor(c, lines)
     if (!quick) {
       const { width: w, height: h } = c
@@ -123,8 +156,25 @@ export async function composite(src: string, edit: string, lines: Stroke[], quic
         ctx.drawImage(img, -offset.dx, -offset.dy, w, h)
       }
     }
-    ctx.globalCompositeOperation = 'destination-in'
-    ctx.drawImage(mask, 0, 0)
+    if (lines.length) {
+      ctx.globalCompositeOperation = 'destination-in'
+      ctx.drawImage(mask, 0, 0)
+    } else {
+      // Suppress low-level compression drift without defining a hard boundary for cabin edits.
+      const source = g.getImageData(0, 0, c.width, c.height).data
+      const layerData = ctx.getImageData(0, 0, c.width, c.height)
+      const pixels = layerData.data
+      for (let i = 0; i < pixels.length; i += 4) {
+        const delta = Math.max(
+          Math.abs(source[i] - pixels[i]),
+          Math.abs(source[i + 1] - pixels[i + 1]),
+          Math.abs(source[i + 2] - pixels[i + 2]),
+        )
+        const a = Math.max(0, Math.min(1, (delta - 4) / 12))
+        pixels[i + 3] *= a * a * (3 - 2 * a)
+      }
+      ctx.putImageData(layerData, 0, 0)
+    }
   }
   g.drawImage(layer, 0, 0)
   return quick && !lines.length ? c.toDataURL('image/jpeg', 0.94) : c.toDataURL('image/png')

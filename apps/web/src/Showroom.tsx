@@ -1,3 +1,4 @@
+import { SignatureSwitch, useSignature } from './SignatureSwitch'
 import { makeClip, videoMime } from './viewVideo'
 import { save } from './images'
 import { Video } from 'lucide-react'
@@ -14,7 +15,9 @@ export function Showroom({
   busy,
   wait,
 }: Shared & { mode: 'show' | 'volume'; volume: () => void }) {
+  const branding = useSignature()
   const all = viewsOf(p)
+  const exteriors = all.filter((v) => !v.interior)
   const [index, show] = useState(p.activeView ?? 0),
     [play, auto] = useState(false),
     [before, original] = useState(false)
@@ -58,6 +61,7 @@ export function Showroom({
         portrait,
         ctrl.signal,
         tick,
+        branding.signed,
       )
       if (!ctrl.signal.aborted)
         save(movie, 'opencarmods-showroom.' + (movie.type === 'video/mp4' ? 'mp4' : 'webm'))
@@ -77,7 +81,7 @@ export function Showroom({
   if (mode === 'volume')
     return (
       <Suspense fallback={<p role="status">{t('Loading…', 'Chargement…')}</p>}>
-        <Volume views={all} t={t} />
+        <Volume views={exteriors} t={t} />
       </Suspense>
     )
   const rendered = all.some((v) => v.index > 0)
@@ -173,6 +177,7 @@ export function Showroom({
             · {n} {t('views', 'vues')} · {n * 1.25} s · {mime?.startsWith('video/mp4') ? 'MP4' : 'WebM'}{' '}
             · {t('Local export. Keep the tab visible.', 'Export local. Gardez l’onglet visible.')}
           </small>
+          {!busy && <SignatureSwitch t={t} {...branding} />}
           {busy ? (
             <div className="viewBar" role="status">
               <progress value={progress} max="100" />
@@ -207,15 +212,17 @@ export function Showroom({
             )}
           </small>
           <div className="viewActions">
-            <button
-              onClick={() => {
-                auto(false)
-                volume()
-              }}
-            >
-              <Box />
-              3D · {t('Beta', 'Bêta')}
-            </button>
+            {exteriors.length > 1 && (
+              <button
+                onClick={() => {
+                  auto(false)
+                  volume()
+                }}
+              >
+                <Box />
+                3D · {t('Beta', 'Bêta')}
+              </button>
+            )}
             <button
               className="primary"
               disabled={!mime}

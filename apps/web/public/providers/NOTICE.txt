@@ -1,0 +1,6 @@
+Provider marks identify the selected service. They are the property of their respective owners and are not licensed as OpenCarMods artwork.
+OpenAI https://openai.com/favicon.svg (viewBox added for sizing)
+ChatGPT via Codex https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/favicon.6a33781f61.svg
+OpenRouter https://openrouter.ai/brand/logos/transparent/glyph/svg/glyph-cloud.svg
+Claude https://claude.com/icon.svg
+Google Gemini https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png

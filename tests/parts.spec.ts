@@ -21,6 +21,7 @@ test.beforeEach(async ({ page }) => {
     }),
   )
   await page.route('https://openrouter.ai/**', (r) => r.fulfill({ json: { data: [] } }))
+  await page.addInitScript(() => localStorage.setItem('autoPreview', 'off'))
   await page.goto('/')
   await page.locator('main[aria-busy=false]').waitFor()
 })

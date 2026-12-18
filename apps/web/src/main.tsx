@@ -1,3 +1,12 @@
+import { signedExports } from './branding'
+import { ColorField } from './ColorField'
+import { Tips } from './Tips'
+import { NewVersion } from './NewVersion'
+import { CabinForm } from './CabinForm'
+import { cabinBuild } from './interior'
+import { switchVersion } from './views'
+import { useMemo } from 'react'
+import { ProviderMark } from './ProviderMark'
 import { VersionInfo } from './VersionInfo'
 import { priceNote } from './editors'
 import { ViewStudio, ViewControl, type ViewMode } from './ViewStudio'
@@ -44,7 +53,6 @@ import {
   BookOpen,
   Link2,
   Box,
-  Pipette,
   LoaderCircle,
   X,
   Globe,
@@ -101,6 +109,7 @@ import {
 } from './ai'
 
 import './views.css'
+import './cabin.css'
 const bodyTargets = [0, 4, 2, 5, 6, 2]
 const emptyDraft: NonNullable<Project['draft']> = { mods: {}, parts: [], lines: [] }
 const github = 'https://github.com/elreco/opencarmods'
@@ -111,6 +120,7 @@ function App() {
     [ready, loaded] = useState(false),
     [items, setItems] = useState<Project[]>([])
   const [saved, setSaved] = useState<Project | null>()
+  const [picking, setPicking] = useState(false)
   const [details, setDetails] = useState(false)
   const [more, setMore] = useState(false)
   const [startSection, setStartSection] = useState<Section>('catalog')
@@ -137,7 +147,7 @@ function App() {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => show(''), 4200)
   }
-  const [cat, tab] = useState(0),
+  const [selectedTool, tab] = useState(0),
     [list, setList] = useState<Choice[]>([])
   const [paint, setPaint] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -149,7 +159,7 @@ function App() {
     [assistant, assist] = useState(false)
   const [partial, showPartial] = useState('')
   const [title, rename] = useState(''),
-    [baseIndex, baseSelect] = useState(0)
+    [comparison, setComparison] = useState<{ version: Version; index: number; live: boolean }>()
   const [rate, setRate] = useState('')
   useEffect(() => {
     let active = true
@@ -168,8 +178,11 @@ function App() {
     parts = useRef<HTMLInputElement>(null),
     edited = useRef<HTMLInputElement>(null)
   const current = p.versions[p.index],
-    src = current.image,
-    base = p.versions[baseIndex]?.image || p.versions[0].image
+    src = current.image
+  const interior = !!p.interior
+  const cat = interior ? (selectedTool >= 19 ? selectedTool : 19) : selectedTool < 19 ? selectedTool : 0
+  const savedBuild = useMemo(() => replay(p, p.index), [p.versions, p.index, p.interior])
+  const applied = savedBuild.build.mods
   const draft = p.draft ?? emptyDraft
   const sourcePhoto =
     current.recipe && current.sourceIndex !== undefined && current.sourceIndex < p.index
@@ -198,7 +211,10 @@ function App() {
     quick.stop()
     setDetails(false)
     setPaint(false)
-    setP({ ...p, draft: { ...value, lines: [] }, updated: Date.now() })
+    if (cabinBuild(value) !== interior) return
+    const next = { ...value, lines: [] }
+    if (automatic && connected) quick.request(next)
+    setP({ ...p, draft: next, updated: Date.now() })
     switchTool(parentTool(+Object.keys(value.mods)[0] || 0))
     open('')
     show('')
@@ -210,8 +226,10 @@ function App() {
     return { inspiration: features.length ? { ...ref, features } : undefined }
   }
   const all = categories(t),
-    tool = all[cat]
-  const { option, hex, amount, camber } = mods[cat] ?? {}
+    tool = fields[cat]
+  const tools = interior ? fields.slice(19, 28) : all
+  const effective = p.draft ? replay(p, p.index, draft).build.mods : applied
+  const { option, hex, amount, camber } = effective[cat] ?? {}
   const colorName = hex ? names[colors.indexOf(hex)] || hex : t('Original color', 'Couleur d’origine')
   const changes = selections(draft, t)
   const count = changes.length
@@ -223,12 +241,66 @@ function App() {
     project: p,
     provider,
     draft: working,
-    enabled: !area.pending && !area.failed && ready && count > 0 && connected,
-    paused: !!dialog || paint || busy || loading || details,
+    enabled:
+      !area.pending &&
+      !area.failed &&
+      ready &&
+      count > 0 &&
+      connected &&
+      p.versions.length < 100 &&
+      !(provider === 'openrouter' && choice && choice.max < refs.length + 1),
+    paused: picking || !!dialog || paint || busy || loading || details,
     list,
     t,
     notify,
   })
+  const directRender =
+    automatic &&
+    connected &&
+    !area.failed &&
+    p.versions.length < 100 &&
+    !(provider === 'openrouter' && choice && choice.max < refs.length + 1)
+  const liveResult = !!quick.image
+  const explicit = comparison?.version === current && comparison.live === liveResult
+  const parent = current.sourceIndex
+  const baseIndex = explicit
+    ? comparison.index
+    : liveResult
+      ? p.index
+      : parent !== undefined && parent < p.index
+        ? parent
+        : p.index === 0
+          ? p.versions.length - 1
+          : 0
+  const base = p.versions[baseIndex]?.image ?? p.versions[0].image
+  function autoMode(on: boolean) {
+    setAutomatic(on)
+    localStorage.setItem('autoPreview', on ? 'on' : 'off')
+    if (!on) quick.stop()
+    else if (connected && p.draft && count) quick.request(p.draft)
+  }
+  function changeType() {
+    if (
+      (count || Object.keys(p.drafts ?? {}).length) &&
+      !confirm(
+        t(
+          'Switch tools and clear this photo’s drafts? Saved versions stay intact.',
+          'Changer d’outils et effacer les brouillons de cette photo ? Les versions restent intactes.',
+        ),
+      )
+    )
+      return
+    quick.stop()
+    go({
+      ...p,
+      interior: !interior,
+      angle: undefined,
+      protectedIndex: undefined,
+      draft: undefined,
+      drafts: undefined,
+      updated: Date.now(),
+    })
+  }
   const selectedRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const row = selectedRow.current
@@ -243,9 +315,20 @@ function App() {
       delete next.refinements
       setDetails(false)
     }
+    if (
+      automatic &&
+      connected &&
+      !paint &&
+      !('flipSide' in patch) &&
+      !('lines' in patch) &&
+      (!patch.parts || patch.mods) &&
+      !next.unrestricted
+    )
+      quick.request(next)
     setP({ ...p, draft: next })
   }
   function applyPart({ item, image }: Listing) {
+    if (interior) return
     const others = photos.filter(
       (part) => part.product?.id !== item.id && (!item.target || part.target !== item.target),
     )
@@ -276,15 +359,10 @@ function App() {
     })
     switchTool(7)
     open('')
-    notify(
-      t(
-        'Added to your draft. Select AI render to try it.',
-        'Ajout au brouillon. Lancez Rendu IA pour l’essayer.',
-      ),
-    )
+    notify(t('Part added to your build.', 'Pièce ajoutée à la préparation.'))
   }
   function change(values: Settings) {
-    const settings = { ...mods[cat], ...values }
+    const settings = { ...effective[cat], ...values }
     if (
       cat === 4 &&
       !settings.amount &&
@@ -294,7 +372,8 @@ function App() {
       return remove(cat)
     if (cat === 4 && settings.amount && settings.option === undefined) settings.option = 0
     if (cat === 2 && settings.option !== undefined) settings.amount ??= 20
-    if (Object.entries(values).every(([key, v]) => mods[cat]?.[key as keyof Settings] === v)) return
+    if (Object.entries(values).every(([key, v]) => effective[cat]?.[key as keyof Settings] === v)) return
+    if (sameSettings(applied[cat], settings)) return remove(cat)
     if (!Object.values(settings).some((value) => value !== undefined)) remove(cat)
     else {
       const target =
@@ -311,9 +390,18 @@ function App() {
         )
     }
   }
+  function sameSettings(a: Settings | undefined, b: Settings) {
+    return !!a && (['hex', 'amount', 'option', 'camber'] as const).every((k) => a[k] === b[k])
+  }
   function setExtra(key: number, settings: Settings) {
+    if (sameSettings(effective[key], settings)) return
+    if (sameSettings(applied[key], settings)) return remove(key)
     const keep = photos.filter((part) => part.target !== targetFor[key] || !part.product)
-    update({ mods: { ...mods, [key]: settings }, ...(keep.length !== photos.length && { parts: keep }) })
+    update({
+      mods: { ...mods, [key]: settings },
+      ...override(key),
+      ...(keep.length !== photos.length && { parts: keep }),
+    })
   }
   function remove(i: number, group = false) {
     if (i === 8) update({ inspiration: undefined })
@@ -362,8 +450,14 @@ function App() {
     quick.stop()
     const remap = (i: number) => (i === deleting ? 0 : i > deleting ? i - 1 : i)
     const index = p.index === deleting ? deleting - 1 : remap(p.index)
-    const reference = remap(baseIndex)
-    baseSelect(reference === index ? 0 : reference)
+    setComparison(undefined)
+    const drafts = Object.fromEntries(
+      Object.entries(p.drafts ?? {})
+        .filter(([id]) => +id !== deleting)
+        .map(([id, d]) => [remap(+id), d]),
+    )
+    const restored = drafts[index]
+    delete drafts[index]
     const versions = p.versions
       .filter((_, i) => i !== deleting)
       .map((v) => (v.sourceIndex === undefined ? v : { ...v, sourceIndex: remap(v.sourceIndex) }))
@@ -377,47 +471,78 @@ function App() {
           : remap(p.protectedIndex),
       index,
       updated: Date.now(),
-      draft:
-        p.index === deleting ? { ...draft, lines: [], unrestricted: false, flipSide: false } : p.draft,
+      drafts,
+      draft: p.index === deleting ? restored : p.draft,
     })
     setPaint(false)
     open('')
+  }
+  function startVersion(original: boolean, from?: number) {
+    const target = switchVersion(p, original ? 0 : p.index)
+    if (
+      target.draft &&
+      (selections(target.draft, t).length || target.draft.lines.length) &&
+      !confirm(
+        t(
+          'Replace the pending changes on this base?',
+          'Remplacer les modifications en attente sur cette base ?',
+        ),
+      )
+    )
+      return
+    const replayed = from === undefined ? undefined : replay(p, from)
+    quick.stop()
+    go({
+      ...target,
+      draft: replayed ? { ...replayed.build, lines: [] } : undefined,
+      updated: Date.now(),
+    })
+    notify(
+      replayed?.gap
+        ? t(
+            'Only recorded settings restored. Check the original for private details.',
+            'Réglages disponibles repris. Vérifiez les détails privés sur l’original.',
+          )
+        : replayed
+          ? t(
+              'Settings ready. Check them before rendering.',
+              'Réglages repris. Vérifiez-les avant le rendu.',
+            )
+          : t(
+              'Select changes for your new version.',
+              'Choisissez les modifications de votre nouvelle version.',
+            ),
+    )
   }
   function versionActions(i: number) {
     return {
       t,
       id: i,
       locked: busy || quick.loading || loading,
-      rebuild: p.versions[i].recipe
-        ? () => {
-            if (count && !confirm(t('Replace the current draft?', 'Remplacer le brouillon actuel ?')))
-              return
-            const { build, gap } = replay(p, i)
-            go({ ...p, index: 0, draft: { ...build, lines: [] } })
-            if (gap)
-              notify(
-                t(
-                  'Only available settings were restored. Check your draft.',
-                  'Seuls les réglages disponibles ont été repris. Vérifiez le brouillon.',
-                ),
-              )
-          }
-        : undefined,
+      rebuild:
+        p.versions[i].recipe && cabinBuild(p.versions[i].recipe!) === interior
+          ? () => startVersion(true, i)
+          : undefined,
       sheet: () => sheet(p, i, t).catch(() => notify(t('Export failed', 'Export impossible'))),
-      scene: () => {
-        if (p.versions.length >= 100) {
-          notify(t('Project full', 'Projet plein'))
-          return
-        }
-        quick.stop()
-        choose(i)
-        setPaint(false)
-        setScene(1)
-        open('scene')
-      },
+      scene: interior
+        ? undefined
+        : () => {
+            if (p.versions.length >= 100) {
+              notify(t('Project full', 'Projet plein'))
+              return
+            }
+            quick.stop()
+            choose(i)
+            setPaint(false)
+            setScene(1)
+            open('scene')
+          },
       download: async () => {
         try {
-          save(await exported(p.versions[i].image, undefined, 'image/png'), 'opencarmods-' + i + '.png')
+          save(
+            await exported(p.versions[i].image, undefined, 'image/png', signedExports()),
+            'opencarmods-' + i + '.png',
+          )
         } catch {
           notify(t('Export failed', 'Export impossible'))
         }
@@ -434,7 +559,8 @@ function App() {
     setDetails(false)
     switchTool(0)
     setPaint(false)
-    baseSelect(0)
+    quick.stop()
+    setComparison(undefined)
     setP(project)
     if (scene) setScene(scene)
     if (identify) browse('vehicle')
@@ -443,8 +569,10 @@ function App() {
   function choose(index: number) {
     if (index === p.index) return
     setPaint(false)
-    setP({ ...p, index, draft: { ...draft, lines: [], unrestricted: false, flipSide: false } })
-    if (index === baseIndex) baseSelect(0)
+    quick.stop()
+    setDetails(false)
+    setComparison(undefined)
+    setP({ ...switchVersion(p, index), updated: Date.now() })
   }
   function withResult(
     image: string,
@@ -515,6 +643,7 @@ function App() {
           try {
             const lastScene = JSON.parse(sessionStorage.getItem('sceneEdit') || 'null')
             if (
+              !v.interior &&
               lastScene?.project === v.id + ':' + (v.activeView ?? 0) + ':' + v.index &&
               [1, 2, 3, 4].includes(lastScene.id)
             ) {
@@ -595,6 +724,7 @@ function App() {
     function keyboard(e: KeyboardEvent) {
       if (
         dialog ||
+        picking ||
         busy ||
         loading ||
         paint ||
@@ -671,6 +801,7 @@ function App() {
       )
       return
     }
+    quick.stop()
     assist(false)
     setPrompt(brief(working))
     open('review')
@@ -720,7 +851,7 @@ function App() {
         assist(false)
         return
       }
-      const image = await composite(src, result.image, lines)
+      const image = await composite(src, result.image, lines, false, interior)
       if (!abort.signal.aborted) add(image, summary, prompt, result.timing)
     } catch (e) {
       const reason = (e as Error).message
@@ -779,6 +910,7 @@ function App() {
   }
   return (
     <div>
+      <Tips />
       {source.dragging && (
         <div className="dragTarget">
           <span>
@@ -829,7 +961,7 @@ function App() {
           if (f && !loading) {
             setLoading(true)
             try {
-              add(await composite(src, await readPhoto(f), lines), summary, prompt)
+              add(await composite(src, await readPhoto(f), lines, false, interior), summary, prompt)
             } catch {
               error()
             } finally {
@@ -874,6 +1006,28 @@ function App() {
             </button>
           </nav>
           <div className="row controls">
+            <a
+              aria-label="GitHub"
+              data-tip="GitHub"
+              className="git"
+              href={github}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                <path d="M12 .7A11.5 11.5 0 0 0 8.36 23.1c.58.1.79-.25.79-.55v-2.14c-3.23.7-3.91-1.36-3.91-1.36-.53-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.04 1.77 2.71 1.26 3.38.96.1-.75.4-1.26.74-1.55-2.58-.3-5.3-1.29-5.3-5.75 0-1.27.46-2.31 1.2-3.13-.12-.29-.52-1.47.12-3.08 0 0 .98-.31 3.2 1.2a11 11 0 0 1 5.84 0c2.22-1.51 3.19-1.2 3.19-1.2.65 1.61.25 2.79.12 3.08.75.82 1.2 1.86 1.2 3.13 0 4.47-2.72 5.45-5.31 5.74.42.36.79 1.07.79 2.16v3.14c0 .31.2.66.8.55A11.5 11.5 0 0 0 12 .7Z" />
+              </svg>
+            </a>
+            <button
+              className="lang plain"
+              aria-label="English / Français"
+              data-tip="English / Français"
+              onClick={toggle}
+            >
+              <Globe />
+              {fr ? 'FR' : 'EN'}
+            </button>
+            <i className="divider" />
             <button
               className="provider connect"
               title={AI}
@@ -887,7 +1041,7 @@ function App() {
               <b>{t('AI', 'IA')}</b>
               {connected ? (
                 <>
-                  <i />
+                  <ProviderMark id={provider} />
                   <span>{modelName(provider, list)}</span>
                 </>
               ) : (
@@ -898,16 +1052,6 @@ function App() {
               )}
               <ChevronDown />
             </button>
-            <a title="GitHub" className="git" href={github} target="_blank" rel="noreferrer">
-              <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                <path d="M12 .7A11.5 11.5 0 0 0 8.36 23.1c.58.1.79-.25.79-.55v-2.14c-3.23.7-3.91-1.36-3.91-1.36-.53-1.34-1.29-1.69-1.29-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.04 1.77 2.71 1.26 3.38.96.1-.75.4-1.26.74-1.55-2.58-.3-5.3-1.29-5.3-5.75 0-1.27.46-2.31 1.2-3.13-.12-.29-.52-1.47.12-3.08 0 0 .98-.31 3.2 1.2a11 11 0 0 1 5.84 0c2.22-1.51 3.19-1.2 3.19-1.2.65 1.61.25 2.79.12 3.08.75.82 1.2 1.86 1.2 3.13 0 4.47-2.72 5.45-5.31 5.74.42.36.79 1.07.79 2.16v3.14c0 .31.2.66.8.55A11.5 11.5 0 0 0 12 .7Z" />
-              </svg>
-            </a>
-            <button className="lang plain" title="English / Français" onClick={toggle}>
-              <Globe />
-              {fr ? 'FR' : 'EN'}
-            </button>
-            <i className="divider" />
             <div className="bar row">
               <button className="upload" title={t('Upload photo', 'Importer')} onClick={source.show}>
                 <ImagePlus className="desktopGlyph" />
@@ -940,18 +1084,35 @@ function App() {
       <main aria-busy={!ready || loading} inert={!ready || loading}>
         <div className="work">
           <aside>
-            {all.map(({ name, icon: Icon }, i) => (
+            {tools.map(({ name, icon: Icon }, offset) => {
+              const i = interior ? 19 + offset : offset
+              return (
+                <button
+                  key={i}
+                  className={cat === i ? 'sel' : ''}
+                  aria-pressed={cat === i}
+                  onClick={() => switchTool(i)}
+                >
+                  <Icon />
+                  {changes.some((item) => parentTool(item.index) === i) && <i className="picked" />}
+                  <span>{name}</span>
+                </button>
+              )
+            })}
+            {!interior && (
               <button
-                key={i}
-                className={cat === i ? 'sel' : ''}
-                aria-pressed={cat === i}
-                onClick={() => switchTool(i)}
+                className="listLink"
+                aria-label={t('Parts & budget', 'Pièces et budget')}
+                data-tip={t('Catalog, shopping list and costs', 'Catalogue, achats et budget')}
+                onClick={() => browse(p.shopping?.length ? 'list' : 'catalog')}
               >
-                <Icon />
-                {changes.some((item) => parentTool(item.index) === i) && <i className="picked" />}
-                <span>{name}</span>
+                <ShoppingBag />
+                <span>
+                  {t('Shop', 'Achats')}
+                  {!!p.shopping?.length && ' · ' + p.shopping.length}
+                </span>
               </button>
-            ))}
+            )}
             <button
               className="helpButton"
               title={t('How it works', 'Guide')}
@@ -963,6 +1124,21 @@ function App() {
           </aside>
           <section className="center">
             <Canvas
+              photoType={
+                !src.startsWith('/') && (
+                  <button
+                    className="typeSwitch"
+                    disabled={quick.loading}
+                    onClick={changeType}
+                    data-tip={t('Change photo type', 'Changer le type de photo')}
+                  >
+                    {interior ? t('Interior', 'Habitacle') : t('Exterior', 'Extérieur')}
+                    <ChevronDown />
+                  </button>
+                )
+              }
+              stopAuto={() => autoMode(false)}
+              comparison={explicit ? comparison : undefined}
               key={p.id + ':' + (p.activeView ?? 0)}
               viewControl={
                 <ViewControl
@@ -973,7 +1149,10 @@ function App() {
                 />
               }
               quick={quick}
-              openQuick={() => review()}
+              openQuick={() => {
+                if (directRender) void quick.start(true)
+                else review()
+              }}
               rendered={!!current.prompt}
               original={p.versions[current.sourceIndex ?? 0]?.image || src}
               titleButton={
@@ -992,7 +1171,8 @@ function App() {
                 <div className="glass tools row undo">
                   <button
                     className="plain square"
-                    title={t('Undo', 'Annuler')}
+                    aria-label={t('Undo', 'Annuler')}
+                    data-tip={t('Undo', 'Annuler')}
                     disabled={!p.index}
                     onClick={() => choose(p.index - 1)}
                   >
@@ -1000,7 +1180,8 @@ function App() {
                   </button>
                   <button
                     className="plain square"
-                    title={t('Redo', 'Rétablir')}
+                    aria-label={t('Redo', 'Rétablir')}
+                    data-tip={t('Redo', 'Rétablir')}
                     disabled={p.index + 1 >= p.versions.length}
                     onClick={() => choose(p.index + 1)}
                   >
@@ -1039,19 +1220,25 @@ function App() {
                   <ChevronDown />
                 </button>
                 <div className="grow" />
-                <button
-                  className="plain listLink"
-                  title={t('Parts & budget', 'Pièces et budget')}
-                  onClick={() => browse(p.shopping?.length ? 'list' : 'catalog')}
-                >
-                  <ShoppingBag />
-                  {t('Parts & budget', 'Pièces et budget')}
-                  {!!p.shopping?.length && <i>{p.shopping.length}</i>}
-                </button>
+                {!!versionActions(p.index).rebuild && (
+                  <button
+                    className="plain rebuildAction"
+                    disabled={quick.loading}
+                    data-tip={t(
+                      'Copy saved settings onto the original photo',
+                      'Copier les réglages sur la photo originale',
+                    )}
+                    aria-label={t('Rebuild from original', 'Repartir de l’original')}
+                    onClick={versionActions(p.index).rebuild}
+                  >
+                    <RotateCcw />
+                    {t('Rebuild from original', 'Repartir de l’original')}
+                  </button>
+                )}
                 <button
                   className="plain"
                   aria-label={t('Compare versions', 'Comparer les versions')}
-                  disabled={p.versions.length < 2}
+                  disabled={quick.loading || (!liveResult && p.versions.length < 2)}
                   onClick={() => open('compare')}
                 >
                   <Columns2 />
@@ -1062,8 +1249,8 @@ function App() {
                   <button
                     className="plain trashVersion"
                     disabled={quick.loading}
-                    title={t('Delete version', 'Supprimer la version')}
                     aria-label={t('Delete version', 'Supprimer la version')}
+                    data-tip={t('Delete version', 'Supprimer la version')}
                     onClick={versionActions(p.index).remove}
                   >
                     <Trash2 />
@@ -1087,7 +1274,7 @@ function App() {
                   <VersionMenu key={i} {...versionActions(i)}>
                     <button
                       aria-pressed={p.index === i}
-                      title={
+                      data-tip={
                         (p.index === i
                           ? t('Current version', 'Version active')
                           : t('Use this version', 'Utiliser cette version')) +
@@ -1108,14 +1295,13 @@ function App() {
                     </button>
                   </VersionMenu>
                 ))}
-                <button
-                  className="add"
-                  disabled={!count || loading || quick.loading || area.pending}
-                  title={t('New version', 'Nouvelle version')}
-                  onClick={() => review()}
-                >
-                  <Plus />
-                </button>
+                <NewVersion
+                  t={t}
+                  locked={loading || quick.loading || p.versions.length >= 100}
+                  original={!p.index}
+                  start={startVersion}
+                  rebuild={versionActions(p.index).rebuild}
+                />
               </div>
             </div>
           </section>
@@ -1139,280 +1325,257 @@ function App() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.18 }}
             >
-              {[1, 2, 3, 7].includes(cat) && (
-                <div className="browseRow">
-                  <button
-                    className="grow"
-                    onClick={() => browse('catalog', cat === 1 ? 13 : cat === 2 ? 1 : cat === 3 ? 2 : 0)}
-                  >
-                    <BookOpen />
-                    {t('Browse catalog', 'Catalogue')}
-                    <ChevronRight />
-                  </button>
-                  <button title={t('Import link', 'Importer le lien')} onClick={() => browse('import')}>
-                    <Link2 />
-                    {cat === 7 ? t('Import', 'Importer') : null}
-                  </button>
-                </div>
-              )}
-              {cat !== 0 && cat !== 6 && tool.options.length > 0 && (
-                <div className="options">
-                  {tool.options.map((o, i) => (
-                    <button
-                      key={i}
-                      aria-pressed={i === option}
-                      onClick={() => picker(i)}
-                      className={i === option ? 'sel' : ''}
-                    >
-                      <span className={'sample sample' + cat + ' v' + i}>
-                        {cat === 2 ? <Wheel index={i} /> : <tool.icon />}
-                      </span>
-                      {o}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {([0, 1, 2].includes(cat) || (cat === 5 && option !== undefined)) && (
-                <div>
-                  <div className="row field">
-                    <b>{t('Color palette', 'Nuancier')}</b>
-                    {hex && (
-                      <button className="plain" onClick={() => change({ hex: undefined })}>
-                        {t('Original color', 'Couleur d’origine')}
-                      </button>
-                    )}
-                  </div>
-                  <div className="swatches">
-                    {colors.map((c, i) => (
+              {interior ? (
+                <CabinForm
+                  pause={setPicking}
+                  t={t}
+                  cat={cat}
+                  values={effective}
+                  set={setExtra}
+                  remove={remove}
+                />
+              ) : (
+                <>
+                  {[1, 2, 3, 7].includes(cat) && (
+                    <div className="browseRow">
                       <button
-                        key={c}
-                        title={names[i]}
-                        aria-label={names[i]}
-                        aria-pressed={hex === c}
-                        onClick={() => swatch(c)}
-                        style={{ backgroundColor: c }}
-                        className={hex === c ? 'chosen' : ''}
+                        className="grow"
+                        onClick={() =>
+                          browse('catalog', cat === 1 ? 13 : cat === 2 ? 1 : cat === 3 ? 2 : 0)
+                        }
                       >
-                        {hex === c && <Check />}
+                        <BookOpen />
+                        {t('Browse catalog', 'Catalogue')}
+                        <ChevronRight />
                       </button>
-                    ))}
-                  </div>
-                  <div className="colorInput row">
-                    <label
-                      title={t('Custom color', 'Couleur personnalisée')}
-                      style={{
-                        backgroundColor: hex || 'transparent',
-                        border: hex ? undefined : '1px dashed #83868f',
-                      }}
-                    >
-                      <input
-                        type="color"
-                        aria-label="Color"
-                        value={hex || '#ffffff'}
-                        onChange={(e) => swatch(e.target.value)}
-                      />
-                    </label>
-                    <span>{colorName}</span>
-                    <input
-                      key={hex || 'default'}
-                      aria-label="HEX"
-                      maxLength={7}
-                      defaultValue={hex || ''}
-                      placeholder="#HEX"
-                      onBlur={(e) => {
-                        let v = e.target.value.replace('#', '')
-                        if (/^[a-f0-9]{6}$/i.test(v)) swatch('#' + v)
-                        else e.target.value = hex || ''
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') e.currentTarget.blur()
-                      }}
-                    />
-                    <button
-                      className="plain square"
-                      title={t('Pick color', 'Pipette')}
-                      onClick={async (e) => {
-                        const eye = (window as any).EyeDropper
-                        if (eye) {
-                          try {
-                            swatch((await new eye().open()).sRGBHex)
-                          } catch {}
-                        } else e.currentTarget.parentElement?.querySelector('input')?.click()
-                      }}
-                    >
-                      <Pipette />
-                    </button>
-                  </div>
-                </div>
-              )}
-              {cat === 0 && (
-                <div>
-                  <div className="row field">
-                    <b>{t('Finish', 'Finition')}</b>
-                    <button className="plain more" onClick={() => setMore(!more)} aria-expanded={more}>
-                      {more ? t('Less', 'Moins') : t('More', 'Plus')} <ChevronRight />
-                    </button>
-                  </div>
-                  <div className="finishes">
-                    {tool.options.map(
-                      (o, i) =>
-                        (more || i < 4 || i === option) && (
-                          <button
-                            key={o}
-                            aria-pressed={i === option}
-                            className={i === option ? 'sel' : ''}
-                            onClick={() => picker(i)}
-                          >
-                            <i className={'ball b' + i} />
-                            {o}
-                          </button>
-                        ),
-                    )}
-                  </div>
-                </div>
-              )}
-              {[2, 4].includes(cat) && (
-                <label>
-                  {cat === 2 ? t('Rim diameter', 'Diamètre') : t('Ride height change', 'Hauteur')} ·{' '}
-                  {amount ?? (cat === 2 ? 20 : 30)}
-                  {cat === 2 ? '″' : ' mm'}
-                  <input
-                    type="range"
-                    min={cat === 2 ? 14 : 0}
-                    max={cat === 2 ? 24 : 130}
-                    value={amount ?? (cat === 2 ? 20 : 30)}
-                    onChange={(e) => change({ amount: +e.target.value })}
-                  />
-                </label>
-              )}
-              {[2, 3, 6].includes(cat) && (
-                <div className="extraFields">
-                  {fields.map((field, k) => {
-                    if (k < 9 || parentTool(k) !== cat) return null
-                    const value = mods[k]
-                    return (
-                      <div key={k} className="extraField">
-                        <b>{field.name}</b>
-                        <ChoiceField
-                          aria-label={field.name}
-                          value={value?.option ?? ''}
-                          onValueChange={(n) =>
-                            n === ''
-                              ? remove(k)
-                              : setExtra(k, {
-                                  ...(k === 11 && +n !== 2 && !value?.hex ? { hex: '#202020' } : {}),
-                                  ...value,
-                                  option: +n,
-                                })
-                          }
-                        >
-                          <option value="">{t('Original', 'Origine')}</option>
-                          {field.options.map((name, i) => (
-                            <option key={i} value={i}>
-                              {name}
-                            </option>
-                          ))}
-                        </ChoiceField>
-                        {cat === 6 && (
-                          <label
-                            className="extraColor"
-                            title={value?.hex ?? t('Custom color', 'Couleur personnalisée')}
-                            style={{ backgroundColor: value?.hex }}
-                          >
-                            {!value?.hex && <Pipette />}
-                            <input
-                              type="color"
-                              aria-label={field.name + t(' color', ' · couleur')}
-                              value={value?.hex ?? '#202020'}
-                              onChange={(e) =>
-                                setExtra(k, {
-                                  option: value?.option ?? 0,
-                                  hex: e.target.value.toUpperCase(),
-                                })
-                              }
-                            />
-                          </label>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-              {cat === 4 && (
-                <label>
-                  {t('Camber', 'Carrossage')} · {camber ?? 0}°
-                  <input
-                    type="range"
-                    min="-15"
-                    max="5"
-                    value={camber ?? 0}
-                    onChange={(e) => change({ camber: +e.target.value })}
-                  />
-                </label>
-              )}
-              {cat === 7 && (
-                <div className="partsList">
-                  <p>
-                    {t(
-                      'Try up to three products or photos together. Choose a location for each photo.',
-                      'Essayez jusqu’à trois produits ou photos ensemble. Précisez l’emplacement de chaque photo.',
-                    )}
-                  </p>
-                  {photos.map((part, i) => (
-                    <div key={i} className="row gap-2">
-                      {part.image ? (
-                        <img src={part.image} alt="" />
-                      ) : part.product?.color ? (
-                        <i className="refColor" style={{ background: part.product.color }} />
-                      ) : (
-                        <Box />
-                      )}
-                      {part.product ? (
-                        <div className="refLabel">
-                          <b>{partName(part, t)}</b>
-                          <small>
-                            {[part.product.finish, part.product.diameter && part.product.diameter + '″']
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </small>
-                        </div>
-                      ) : (
-                        <ChoiceField
-                          aria-label={t('Location', 'Emplacement') + ' ' + (i + 1)}
-                          value={part.target}
-                          onValueChange={(choice) =>
-                            update({
-                              parts: photos.map((x, j) =>
-                                i === j ? { ...x, target: Number(choice) } : x,
-                              ),
-                            })
-                          }
-                        >
-                          {targets(t).map((target, index) => (
-                            <option key={index} value={index}>
-                              {target}
-                            </option>
-                          ))}
-                        </ChoiceField>
-                      )}
                       <button
-                        className="plain square"
-                        title={t('Remove photo', 'Retirer la photo')}
-                        onClick={() => update({ parts: photos.filter((_, j) => i !== j) })}
+                        title={t('Import link', 'Importer le lien')}
+                        onClick={() => browse('import')}
                       >
-                        <X />
+                        <Link2 />
+                        {cat === 7 ? t('Import', 'Importer') : null}
                       </button>
                     </div>
-                  ))}
-                  <button
-                    className="wide"
-                    disabled={loading || photos.length >= maxParts}
-                    onClick={() => parts.current?.click()}
-                  >
-                    <ImagePlus />
-                    {t('Add photos', 'Ajouter des photos')}
-                  </button>
-                </div>
+                  )}
+                  {cat !== 0 && cat !== 6 && tool.options.length > 0 && (
+                    <div className="options">
+                      {tool.options.map((o, i) => (
+                        <button
+                          key={i}
+                          aria-pressed={i === option}
+                          onClick={() => picker(i)}
+                          className={i === option ? 'sel' : ''}
+                        >
+                          <span className={'sample sample' + cat + ' v' + i}>
+                            {cat === 2 ? <Wheel index={i} /> : <tool.icon />}
+                          </span>
+                          {o}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {([0, 1, 2].includes(cat) || (cat === 5 && option !== undefined)) && (
+                    <div>
+                      <div className="row field">
+                        <b>{t('Color palette', 'Nuancier')}</b>
+                        {hex && (
+                          <button className="plain" onClick={() => change({ hex: undefined })}>
+                            {t('Original color', 'Couleur d’origine')}
+                          </button>
+                        )}
+                      </div>
+                      <div className="swatches">
+                        {colors.map((c, i) => (
+                          <button
+                            key={c}
+                            title={names[i]}
+                            aria-label={names[i]}
+                            aria-pressed={hex === c}
+                            onClick={() => swatch(c)}
+                            style={{ backgroundColor: c }}
+                            className={hex === c ? 'chosen' : ''}
+                          >
+                            {hex === c && <Check />}
+                          </button>
+                        ))}
+                      </div>
+                      <ColorField
+                        t={t}
+                        label={t('Custom color', 'Couleur personnalisée')}
+                        name={colorName}
+                        value={hex}
+                        apply={swatch}
+                        pause={setPicking}
+                      />
+                    </div>
+                  )}
+                  {cat === 0 && (
+                    <div>
+                      <div className="row field">
+                        <b>{t('Finish', 'Finition')}</b>
+                        <button
+                          className="plain more"
+                          onClick={() => setMore(!more)}
+                          aria-expanded={more}
+                        >
+                          {more ? t('Less', 'Moins') : t('More', 'Plus')} <ChevronRight />
+                        </button>
+                      </div>
+                      <div className="finishes">
+                        {tool.options.map(
+                          (o, i) =>
+                            (more || i < 4 || i === option) && (
+                              <button
+                                key={o}
+                                aria-pressed={i === option}
+                                className={i === option ? 'sel' : ''}
+                                onClick={() => picker(i)}
+                              >
+                                <i className={'ball b' + i} />
+                                {o}
+                              </button>
+                            ),
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {[2, 4].includes(cat) && (
+                    <label>
+                      {cat === 2 ? t('Rim diameter', 'Diamètre') : t('Ride height change', 'Hauteur')} ·{' '}
+                      {amount ?? (cat === 2 ? 20 : 30)}
+                      {cat === 2 ? '″' : ' mm'}
+                      <input
+                        type="range"
+                        min={cat === 2 ? 14 : 0}
+                        max={cat === 2 ? 24 : 130}
+                        value={amount ?? (cat === 2 ? 20 : 30)}
+                        onChange={(e) => change({ amount: +e.target.value })}
+                      />
+                    </label>
+                  )}
+                  {[2, 3, 6].includes(cat) && (
+                    <div className="extraFields">
+                      {fields.map((field, k) => {
+                        if (k < 9 || parentTool(k) !== cat) return null
+                        const value = effective[k]
+                        return (
+                          <div key={k} className="extraField">
+                            <b>{field.name}</b>
+                            <ChoiceField
+                              aria-label={field.name}
+                              value={value?.option ?? ''}
+                              onValueChange={(n) =>
+                                n === ''
+                                  ? remove(k)
+                                  : setExtra(k, {
+                                      ...(k === 11 && +n !== 2 && !value?.hex ? { hex: '#202020' } : {}),
+                                      ...value,
+                                      option: +n,
+                                    })
+                              }
+                            >
+                              <option value="">{t('Original', 'Origine')}</option>
+                              {field.options.map((name, i) => (
+                                <option key={i} value={i}>
+                                  {name}
+                                </option>
+                              ))}
+                            </ChoiceField>
+                            {cat === 6 && (
+                              <ColorField
+                                t={t}
+                                label={field.name + t(' color', ' · couleur')}
+                                value={value?.hex}
+                                fallback="#202020"
+                                pause={setPicking}
+                                apply={(hex) => setExtra(k, { option: value?.option ?? 0, hex })}
+                              />
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {cat === 4 && (
+                    <label>
+                      {t('Camber', 'Carrossage')} · {camber ?? 0}°
+                      <input
+                        type="range"
+                        min="-15"
+                        max="5"
+                        value={camber ?? 0}
+                        onChange={(e) => change({ camber: +e.target.value })}
+                      />
+                    </label>
+                  )}
+                  {cat === 7 && (
+                    <div className="partsList">
+                      <p>
+                        {t(
+                          'Try up to three products or photos together. Choose a location for each photo.',
+                          'Essayez jusqu’à trois produits ou photos ensemble. Précisez l’emplacement de chaque photo.',
+                        )}
+                      </p>
+                      {photos.map((part, i) => (
+                        <div key={i} className="row gap-2">
+                          {part.image ? (
+                            <img src={part.image} alt="" />
+                          ) : part.product?.color ? (
+                            <i className="refColor" style={{ background: part.product.color }} />
+                          ) : (
+                            <Box />
+                          )}
+                          {part.product ? (
+                            <div className="refLabel">
+                              <b>{partName(part, t)}</b>
+                              <small>
+                                {[
+                                  part.product.finish,
+                                  part.product.diameter && part.product.diameter + '″',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </small>
+                            </div>
+                          ) : (
+                            <ChoiceField
+                              aria-label={t('Location', 'Emplacement') + ' ' + (i + 1)}
+                              value={part.target}
+                              onValueChange={(choice) =>
+                                update({
+                                  parts: photos.map((x, j) =>
+                                    i === j ? { ...x, target: Number(choice) } : x,
+                                  ),
+                                })
+                              }
+                            >
+                              {targets(t).map((target, index) => (
+                                <option key={index} value={index}>
+                                  {target}
+                                </option>
+                              ))}
+                            </ChoiceField>
+                          )}
+                          <button
+                            className="plain square"
+                            title={t('Remove photo', 'Retirer la photo')}
+                            onClick={() => update({ parts: photos.filter((_, j) => i !== j) })}
+                          >
+                            <X />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        className="wide"
+                        disabled={loading || photos.length >= maxParts}
+                        onClick={() => parts.current?.click()}
+                      >
+                        <ImagePlus />
+                        {t('Add photos', 'Ajouter des photos')}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </motion.div>
             <section className="build" aria-label={t('Selected changes', 'Modifications choisies')}>
@@ -1453,7 +1616,7 @@ function App() {
                   )}
                 </div>
               )}
-              {current.recipe && (
+              {(current.recipe || Object.keys(applied).length > 0) && (
                 <button className="appliedSummary" onClick={() => open('versionInfo')}>
                   <ListChecks />
                   {t('On this version', 'Sur cette version')}
@@ -1493,8 +1656,8 @@ function App() {
                 {!count && !current.recipe && (
                   <p>
                     {t(
-                      'Select changes, then render them together.',
-                      'Choisissez des modifications, puis lancez le rendu.',
+                      'Choose a setting to start a new version.',
+                      'Choisissez un réglage pour créer une version.',
                     )}
                   </p>
                 )}
@@ -1528,39 +1691,61 @@ function App() {
                   )
                 })}
               </div>
-              {count > 0 && (
+              {count > 0 && area.failed && (
                 <p className="statusLine" role="status">
-                  {quick.auto
-                    ? t(
-                        'Auto render on · Each update can cost credits.',
-                        'Rendu auto · Chaque essai peut coûter des crédits.',
-                      )
-                    : quick.image
-                      ? t(
-                          'Full-quality render ready. Save without another request.',
-                          'Rendu prêt. Enregistrement sans nouvel envoi.',
-                        )
-                      : connected
-                        ? t(
-                            'All changes will render together after confirmation.',
-                            'Un seul rendu après confirmation.',
-                          )
-                        : t('Connect AI to render.', 'Connectez une IA pour le rendu.')}
+                  {t('Detection paused. Review the photo.', 'Détection interrompue. Vérifiez la photo.')}
                 </p>
               )}
             </section>
             <div className="generate">
+              <div className="autoRow statusLine">
+                <button
+                  role="switch"
+                  aria-checked={automatic}
+                  onClick={() => autoMode(!automatic)}
+                  className="plain autoToggle"
+                  data-tip={t(
+                    'Render after a pause in editing',
+                    'Générer après une pause dans les modifications',
+                  )}
+                >
+                  <i />
+                  Auto
+                </button>
+                <span>
+                  {!connected
+                    ? t('Connect AI to render', 'Connectez une IA')
+                    : automatic
+                      ? t('Edits can cost credits', 'Chaque rendu peut coûter des crédits')
+                      : t('Manual rendering', 'Rendu manuel')}
+                </span>
+                {count > 0 && connected && !quick.image && (
+                  <button
+                    className="plain inspectRender"
+                    onClick={() => review()}
+                    disabled={quick.loading || area.pending}
+                    aria-label={t('Review changes', 'Vérifier les choix')}
+                    data-tip={t('Review changes', 'Vérifier les choix')}
+                  >
+                    <ListChecks />
+                  </button>
+                )}
+              </div>
               <button
                 className="primary wide"
                 disabled={!count || !ready || loading || quick.loading || area.pending}
-                onClick={() => review()}
+                onClick={() => (quick.image || !directRender ? review() : void quick.start(true))}
               >
                 <Aperture />
                 {area.pending
                   ? t('Finding the car…', 'Repérage de la voiture…')
                   : quick.image
                     ? t('Save version', 'Enregistrer la version')
-                    : t('Review changes', 'Vérifier les choix')}
+                    : quick.loading
+                      ? t('Rendering…', 'Rendu en cours…')
+                      : directRender
+                        ? t('Render now', 'Générer maintenant')
+                        : t('Review changes', 'Vérifier les choix')}
               </button>
             </div>
           </section>
@@ -1596,7 +1781,7 @@ function App() {
                   start={viewMode}
                   update={(v) => {
                     setP(v)
-                    baseSelect(0)
+                    setComparison(undefined)
                     setPaint(false)
                   }}
                   connect={() => {
@@ -1623,8 +1808,8 @@ function App() {
                     setP((prev) => ({ ...prev, versions: [...prev.versions, v], updated: Date.now() }))
                   }
                   choose={(v) => {
-                    go({ ...p, index: p.versions.indexOf(v), draft: undefined })
-                    baseSelect(p.index)
+                    go(switchVersion(p, p.versions.indexOf(v)))
+                    setComparison(undefined)
                   }}
                   connect={() => {
                     resume('styling')
@@ -1670,16 +1855,21 @@ function App() {
                   busy={busy}
                   wait={wait}
                   save={(image, name, prompt, timing) => {
-                    setP({
-                      ...p,
-                      index: p.versions.length,
-                      versions: [...p.versions, { image, name, prompt, timing, sourceIndex: p.index }],
-                      updated: Date.now(),
-                      draft: p.draft
-                        ? { ...draft, lines: [], unrestricted: false, flipSide: false }
-                        : undefined,
-                    })
-                    baseSelect(p.index)
+                    quick.stop()
+                    setP(
+                      switchVersion(
+                        {
+                          ...p,
+                          versions: [
+                            ...p.versions,
+                            { image, name, prompt, timing, sourceIndex: p.index },
+                          ],
+                          updated: Date.now(),
+                        },
+                        p.versions.length,
+                      ),
+                    )
+                    setComparison(undefined)
                     open('')
                   }}
                 />
@@ -1774,8 +1964,8 @@ function App() {
                 </h2>
                 <p>
                   {t(
-                    'Select changes across categories. Your build updates immediately. Review and confirm once to generate the whole image. The shield in Edit area hides a plate before sending.',
-                    'Choisissez des modifications dans plusieurs catégories. Le récapitulatif se met à jour immédiatement. Vérifiez et confirmez pour générer un seul rendu. Le bouclier dans Zone à modifier permet de cacher une plaque avant l’envoi.',
+                    'With a model connected, Auto renders edits after a pause. Turn off Auto to review each request before sending. Use Black out in Edit area to hide a plate first.',
+                    'Avec un modèle connecté, Auto lance le rendu après une pause. Désactivez Auto pour vérifier chaque envoi. Utilisez Occulter dans Zone à modifier pour masquer une plaque au préalable.',
                   )}
                 </p>
                 <p>
@@ -1891,25 +2081,50 @@ function App() {
               <>
                 <p>
                   {t(
-                    'Pick the version to compare with the current photo, then use Compare on the image.',
-                    'Choisissez la version de référence puis utilisez Comparer sur l’image.',
+                    'Choose a reference to open the comparison.',
+                    'Choisissez une référence pour ouvrir le comparatif.',
                   )}
                 </p>
                 <div className="cars">
-                  {p.versions.map((v, i) => (
-                    <button
-                      className={'car ' + (i === baseIndex ? 'sel' : '')}
-                      key={i}
-                      disabled={i === p.index}
-                      onClick={() => {
-                        baseSelect(i)
-                        open('')
-                      }}
-                    >
-                      <img src={v.image} />
-                      {v.name}
-                    </button>
-                  ))}
+                  {[
+                    baseIndex,
+                    liveResult ? -1 : p.index,
+                    ...p.versions
+                      .map((_, i) => i)
+                      .filter((i) => i !== baseIndex && (liveResult || i !== p.index)),
+                  ].map((i) => {
+                    const v =
+                      i === -1
+                        ? { image: quick.image!, name: t('AI render', 'Rendu IA') }
+                        : p.versions[i]
+                    const active = liveResult ? i === -1 : i === p.index
+                    const selected = i === baseIndex
+                    return (
+                      <button
+                        className={'car ' + (selected ? 'sel' : '')}
+                        key={i}
+                        aria-pressed={selected}
+                        disabled={active}
+                        onClick={() => {
+                          setPaint(false)
+                          setComparison({ version: current, index: i, live: liveResult })
+                          open('')
+                        }}
+                      >
+                        <img src={v.image} alt="" loading="lazy" />
+                        {selected && (
+                          <b className="compareBadge">
+                            <Check />
+                            {t('Reference', 'Référence')}
+                          </b>
+                        )}
+                        {active && (
+                          <b className="compareBadge">{t('Current version', 'Version active')}</b>
+                        )}
+                        <span>{v.name}</span>
+                      </button>
+                    )
+                  })}
                 </div>
               </>
             )}
@@ -1920,7 +2135,7 @@ function App() {
                 project={
                   quick.image ? withResult(quick.image, summary, brief(working), quick.timing) : p
                 }
-                base={quick.image ? src : base}
+                base={base}
                 pending={!!count && !quick.image}
                 showroom={p.others?.length ? () => openViews('show') : undefined}
               />
@@ -1931,7 +2146,7 @@ function App() {
                   <RenderProgress
                     t={t}
                     src={partial || quick.previous || src}
-                    provider={providers[assistant ? 'claude' : provider]}
+                    provider={assistant ? 'claude' : provider}
                     assistant={assistant}
                     cancel={() => ctrl.current?.abort()}
                   />
@@ -1942,6 +2157,14 @@ function App() {
                         <img key={i} src={s} />
                       ))}
                     </div>
+                    {interior && !assistant && !area.manual && (
+                      <small>
+                        {t(
+                          'Interior · AI targets visible surfaces. Unselected details can still vary.',
+                          'Habitacle · L’IA cible les surfaces visibles. Certains détails peuvent varier.',
+                        )}
+                      </small>
+                    )}
                     {!assistant && (area.available || area.manual) && protection(true)}
                     {!assistant && p.index > 0 && (
                       <button
@@ -1958,7 +2181,7 @@ function App() {
                             )
                           )
                             return
-                          go({ ...p, index: 0, draft: { ...build, lines: [] } })
+                          go({ ...switchVersion(p, 0), draft: { ...build, lines: [] } })
                         }}
                       >
                         <RotateCcw />
@@ -2010,6 +2233,7 @@ function App() {
                           'Sends only the images above and this prompt to',
                           'Envoi des images ci-dessus et de la consigne à',
                         )}{' '}
+                        <ProviderMark id={assistant ? 'claude' : provider} />
                         {providers[assistant ? 'claude' : provider]} ·{' '}
                         {modelName(assistant ? 'claude' : provider, list)}{' '}
                         {assistant && claudeRouter
