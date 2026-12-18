@@ -1055,28 +1055,35 @@ test('Signature toggles change only the exported copy and persist', async ({ pag
   const pic = page.locator('.exportPhoto img')
   async function sample() {
     await pic.waitFor()
-    return pic.evaluate(async (e) => {
+    const pending = page.waitForEvent('download')
+    await page.locator('.exportActions .primary').click()
+    const file = await readFile(await (await pending).path())
+    const result = await pic.evaluate(async (e) => {
       const img = e as HTMLImageElement
       await img.decode()
       const c = document.createElement('canvas')
-      c.width = img.naturalWidth
-      c.height = img.naturalHeight
+      c.width = c.height = 2
       const g = c.getContext('2d')!
-      g.drawImage(img, 0, 0)
-      const scale = Math.min(c.width / 1320, c.height / 620)
-      return Array.from(
-        g.getImageData(c.width - Math.round(225 * scale), c.height - Math.round(50 * scale), 2, 2).data,
-      )
+      const scale = Math.min(img.naturalWidth / 1320, img.naturalHeight / 620)
+      const x = img.naturalWidth - Math.round(225 * scale)
+      const y = img.naturalHeight - Math.round(50 * scale)
+      g.drawImage(img, x, y, 2, 2, 0, 0, 2, 2)
+      return Array.from(g.getImageData(0, 0, 2, 2).data)
     })
+    expect(result.filter((_, i) => i % 4 === 3)).toEqual([255, 255, 255, 255])
+    return { result, file }
   }
   const branded = await sample()
   await checkbox.click()
   const clean = await sample()
-  expect(branded).not.toEqual(clean)
+  expect(branded.result).not.toEqual(clean.result)
+  expect(branded.file.equals(clean.file)).toBe(false)
   await page.keyboard.press('Escape')
   await page.locator('.bar .export').click()
   await expect(checkbox).not.toBeChecked()
-  expect(await sample()).toEqual(clean)
+  const reopened = await sample()
+  expect(reopened.result).toEqual(clean.result)
+  expect(reopened.file.equals(clean.file)).toBe(true)
 })
 test('Surface edits preserve the backdrop even if the provider replaces the entire image', async ({
   page,
