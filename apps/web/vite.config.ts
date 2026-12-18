@@ -47,6 +47,16 @@ export default defineConfig({
         const dir = new URL('./dist/', import.meta.url)
         const site = process.env.OCM_PUBLIC_ORIGIN
         if (site) {
+          const compare = new URL('try/index.html', dir)
+          await writeFile(
+            compare,
+            (await readFile(compare, 'utf8')).replace(
+              '<!-- public-origin -->',
+              `<link rel="canonical" href="${site}/try/">
+            <meta property="og:url" content="${site}/try/">
+            <meta property="og:image" content="${site}/demo/three-quarter-after.jpg">`,
+            ),
+          )
           await writeFile(
             new URL('robots.txt', dir),
             'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ' + site + '/sitemap.xml\n',
@@ -55,7 +65,9 @@ export default defineConfig({
             new URL('sitemap.xml', dir),
             '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' +
               site +
-              '/</loc></url></urlset>',
+              '/</loc></url><url><loc>' +
+              site +
+              '/try/</loc></url></urlset>',
           )
         }
         const assets = (await readdir(new URL('assets/', dir))).sort().map((name) => '/assets/' + name)

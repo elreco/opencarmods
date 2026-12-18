@@ -34,6 +34,26 @@ export async function server(transport = fetch) {
     keyGenerator: (req) => (process.env.FLY_APP_NAME ? req.headers['fly-client-ip'] || req.ip : req.ip),
   })
   registerStores(app, transport)
+  // Only the hosted public comparison page reports anonymous funnel events.
+  if (process.env.FLY_APP_NAME === 'opencarmods') {
+    app.post(
+      '/api/demo/:channel/:action',
+      { bodyLimit: 64, config: { rateLimit: { max: 30, timeWindow: 60000 } } },
+      async (req, res) => {
+        const { channel, action } = req.params
+        if (
+          req.headers.origin !== 'https://opencarmods.fly.dev' ||
+          !['producthunt', 'github', 'press', 'share', 'directory', 'creator', 'direct'].includes(
+            channel,
+          ) ||
+          !['open', 'compare', 'source', 'studio', 'share'].includes(action)
+        )
+          return res.code(400).send()
+        console.info('demo-event', channel, action)
+        return res.code(204).send()
+      },
+    )
+  }
   const custom = process.env.OCM_IMAGE_ENDPOINT
   app.get('/health', () => ({ ok: true, version: process.env.REVISION || 'dev' }))
   app.get('/api/providers', () => ({

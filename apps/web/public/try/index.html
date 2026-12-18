@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BMW M4 before and after · OpenCarMods</title>
+    <meta
+      name="description"
+      content="Drag to compare a red BMW M4 with a satin teal respray and bronze wheels from three angles. Try the open-source car customization studio."
+    />
+    <meta property="og:title" content="Red or teal? Compare the same BMW M4 from three angles." />
+    <meta
+      property="og:description"
+      content="Slide between the original and the AI render in OpenCarMods. No account or API key needed for the demo."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- public-origin -->
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="./compare.css" />
+    <script type="module" src="./compare.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><img src="/mark.svg" width="32" height="24" alt="" />OpenCar<span>Mods</span></a
+      >
+      <a class="button" id="source" href="https://github.com/elreco/opencarmods"
+        ><svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+        >
+          <path d="m12 2 3 6.4 7 1-5 5 1 7-6-3.3-6 3.3 1-7-5-5 7-1z" /></svg
+        >Star on GitHub</a
+      >
+    </header>
+    <main>
+      <section>
+        <div class="eyebrow">BMW M4 Competition</div>
+        <h1>Red or <em>teal?</em></h1>
+        <p>
+          Drag the divider to compare the original paint and black wheels with satin teal and bronze.
+        </p>
+      </section>
+      <div class="photo">
+        <img
+          id="after"
+          width="720"
+          height="540"
+          src="/demo/three-quarter-after.jpg"
+          alt="BMW M4 in satin teal on bronze wheels"
+        />
+        <img
+          id="before"
+          width="720"
+          height="540"
+          src="/demo/three-quarter-before.jpg"
+          alt="Original red BMW M4 on black wheels"
+        />
+        <span class="label">Original</span><span class="label right">AI render</span>
+        <div class="line">
+          <b
+            ><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none">
+              <path d="m9 7-5 5 5 5m6-10 5 5-5 5" /></svg
+          ></b>
+        </div>
+        <input type="range" min="0" max="100" value="44" aria-label="Original photo visible" />
+      </div>
+      <nav aria-label="Viewing angle">
+        <button data-angle="three-quarter" aria-pressed="true">
+          <img src="/demo/three-quarter-after.jpg" alt="" />Front ¾
+        </button>
+        <button data-angle="front" aria-pressed="false">
+          <img src="/demo/front-after.jpg" alt="" />Front
+        </button>
+        <button data-angle="rear" aria-pressed="false">
+          <img src="/demo/rear-after.jpg" alt="" />Rear ¾
+        </button>
+      </nav>
+      <div class="actions">
+        <div>
+          <a class="button primary" href="/" id="studio">Try your own car <span>→</span></a>
+          <button id="share">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 15V3m-5 5 5-5 5 5M4 13v7h16v-7" /></svg
+            >Share
+          </button>
+        </div>
+        <small>Free and open source. New renders use your own AI provider and may cost credits.</small>
+        <span role="status"></span>
+      </div>
+    </main>
+    <footer>
+      BMW photos by Damian B Oh ·
+      <a href="https://github.com/elreco/opencarmods/blob/main/docs/assets.md#bmw-m4-competition"
+        >Originals &amp; AI edits · CC BY-SA 4.0</a
+      >
+    </footer>
+  </body>
+</html>

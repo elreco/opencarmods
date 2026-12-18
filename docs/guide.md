@@ -6,6 +6,10 @@
 
 ## Try it in one minute
 
+The [three-angle M4 comparison](https://opencarmods.fly.dev/try/?from=github) loads saved photos without a model or API key. Share copies the selected angle and slider position, or opens the device share sheet. No project data is included.
+
+On the public Fly.io comparison page only, each first action per page load (open, compare, GitHub link, studio link, share) sends a fixed action and channel label to the same host for counting in Fly logs. The app logs no IP address, referrer, photo, identifier or free text for those events. Do Not Track and Global Privacy Control disable them. Counts represent actions, not unique visitors or GitHub stars. Self-hosted copies and the studio send no such events.
+
 1. Choose a photo from your library or camera, drop a photo into the studio, paste with Ctrl/⌘ + V, or use the demo. Check the framing and orientation before importing. The three demo versions are existing photos.
 2. Select a paint color and finish, then choose wheels and a suspension setup. **Your build** updates immediately. Each category keeps its own settings. Use **Add details** to refine selected changes, for example “keep the mirror caps black”.
 3. In **Parts**, add up to three reference photos and pick their locations. Click a build row to edit it or the × to remove it.

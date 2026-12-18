@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/5d2aa00b-6886-4ffb-9ca5-ca58558f6ed0
 
 [Share your own before/after in the community garage](https://github.com/elreco/opencarmods/discussions/6)
 
-**Try the before/after slider without an API key** · [BMW M4](https://opencarmods.fly.dev/?demo=m4) · [Porsche 911 GT3](https://opencarmods.fly.dev/?demo=911)
+**Try the before/after slider without an API key** · [BMW M4](https://opencarmods.fly.dev/try/?from=github) · [Porsche 911 GT3](https://opencarmods.fly.dev/?demo=911)
 
 **Before** · Aventurin Red Metallic and black wheels
 
