@@ -37,8 +37,24 @@ export function SyncViews({
     [finished, finish] = useState(false)
   const ctrl = useRef<AbortController | null>(null)
   useEffect(() => () => ctrl.current?.abort(), [])
-  const linked = all.map((v) =>
-    source.lookId ? v.versions.findIndex((ver) => ver.lookId === source.lookId) : -1,
+  // Reuse the prepared background on the selected branch, never previous paint or parts.
+  const bases = all.map((v) => {
+    let n = v.index
+    while (n > 0) {
+      const version = v.versions[n]
+      if (version.sceneId) return n
+      const parent = version.sourceIndex
+      if (parent === undefined || parent >= n) break
+      n = parent
+    }
+    return 0
+  })
+  const linked = all.map((v, i) =>
+    source.lookId
+      ? v.versions.findIndex(
+          (ver) => ver.lookId === source.lookId && (ver.sourceIndex ?? 0) === bases[i],
+        )
+      : -1,
   )
   const blocked = all.map(
     (v, i) =>
@@ -65,12 +81,12 @@ export function SyncViews({
       for (const i of picked) {
         if (blocked[i] || i === current) continue
         const v = all[i],
-          photo = v.versions[0].image
+          photo = v.versions[bases[i]].image
         sent = false
         if (!v.interior) report(viewLabel(v, i, t) + t(' · Detecting car…', ' · Repérage…'))
         const mask = v.interior
           ? undefined
-          : await batchAreas(photo, v.protectedIndex === 0 ? v.areas : undefined)
+          : await batchAreas(photo, v.protectedIndex === bases[i] ? v.areas : undefined)
         abort.signal.throwIfAborted()
         const lines = mask ? mask({ ...build, lines: [] }) : []
         if (!v.interior && (!lines.length || !hasSelection(lines))) throw Error()
@@ -102,7 +118,7 @@ export function SyncViews({
             {
               image,
               name: source.name,
-              sourceIndex: 0,
+              sourceIndex: bases[i],
               prompt,
               recipe: build,
               lookId: id,
@@ -163,8 +179,8 @@ export function SyncViews({
       </div>
       <p>
         {t(
-          'Select original photos. Each gets its own protection and a new version. Pending edits stay separate.',
-          'Sélectionnez les photos originales. Chaque vue reçoit sa propre protection et une nouvelle version. Les brouillons restent séparés.',
+          'Select views. Each render starts from its prepared background or original photo. Drafts stay separate.',
+          'Chaque rendu part du décor préparé de la vue ou de sa photo originale. Les brouillons restent séparés.',
         )}
       </p>
       <div className="viewGrid">
@@ -191,7 +207,7 @@ export function SyncViews({
                 pick(active ? picked.filter((k) => k !== i) : [...picked, i])
               }}
             >
-              <img src={v.versions[cached < 0 ? 0 : cached].image} alt="" />
+              <img src={v.versions[cached < 0 ? bases[i] : cached].image} alt="" />
               <span>
                 {(active || cached >= 0) && <Check />}
                 {viewLabel(v, i, t)}
@@ -205,7 +221,7 @@ export function SyncViews({
                       : t('Restore free', 'Restaurer sans frais')
                     : blocked[i]
                       ? t('Full', 'Plein')
-                      : t('Original', 'Original')}
+                      : v.versions[bases[i]].name}
               </small>
             </button>
           )

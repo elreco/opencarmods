@@ -233,7 +233,7 @@ test('An empty mask blocks a useless render', async ({ page }) => {
 test('Upload, brush, redact and preserve source', async ({ page }) => {
   await page.locator('.bar .upload').click()
   await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
-  await page.getByText('Use photo', { exact: true }).click()
+  await page.getByText('Use originals', { exact: true }).click()
   await expect(page.locator('.title span')).toHaveText('silver')
   await page.getByText('Edit area', { exact: true }).click()
   await page.locator('.picture canvas').click()
@@ -383,7 +383,7 @@ test('Preview preference and navigation do not trigger duplicate renders', async
   for (const opener of [
     '.openStyles',
     '.openViews',
-    '.inspoDirect',
+    '.studioActions button[aria-label=Garage]',
     '.studioActions button:last-child',
   ]) {
     await page.locator(opener).click()
@@ -423,7 +423,7 @@ test('Auto preview stops on provider error without retries', async ({ page }) =>
 test('Import, body changes and clearing a draft with details', async ({ page }) => {
   await page.locator('.bar .upload').click()
   await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
-  await page.getByText('Use photo', { exact: true }).click()
+  await page.getByText('Use originals', { exact: true }).click()
   await expect(page.locator('.title span')).toHaveText('silver')
   await page.locator('aside button').nth(3).click()
   await page.getByText('Rear wing', { exact: true }).click()
@@ -605,7 +605,7 @@ test('Body kit edits preserve original pixels outside the locked rectangle', asy
   await connect(page)
   await page.locator('.bar .upload').click()
   await page.locator('input[capture=environment]').setInputFiles('apps/web/public/gt3.webp')
-  await page.getByText('Use photo', { exact: true }).click()
+  await page.getByText('Use originals', { exact: true }).click()
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', /^data:image/)
   const sample = () =>
     page
@@ -658,8 +658,10 @@ test('Camera, photo import, local car cutout and AI scene create a distinct vers
   await page.locator('.bar .upload').click()
   await expect(page.locator('input[capture=environment]')).toHaveCount(1)
   await page.locator('input[capture=environment]').setInputFiles('apps/web/public/gt3.webp')
-  await pick(page.getByRole('combobox', { name: 'Background' }), '1')
-  await page.getByText('Prepare scene').click()
+  await expect(page.getByRole('combobox', { name: 'Background' })).toContainText('Private garage')
+  await page.getByText('Use originals', { exact: true }).click()
+  await page.locator('.strip .chosen').click({ button: 'right' })
+  await page.getByText('Change background', { exact: true }).click()
   await expect(page.locator('.scenePhoto .previewProcess')).toHaveCount(0, { timeout: 25000 })
   await expect(page.locator('.sceneStatus p')).toContainText('Auto protection')
   await expect(page.locator('.sceneTools')).toHaveCount(0)
@@ -965,20 +967,20 @@ test('Interior and exterior views use separate controls and save cabin settings'
     .first()
     .setInputFiles(['apps/web/public/gt3.webp', 'apps/web/public/silver.webp'])
   await expect(page.locator('.importSet .insideTag')).toHaveCount(1)
-  await page.locator('.importFlow .primary.grow').click()
-  await expect(page.locator('.typeSwitch')).toHaveText('Interior')
+  await page.getByText('Use originals', { exact: true }).click()
+  await expect(page.locator('.eyebrow .photoType [aria-pressed=true]')).toHaveText('Interior')
   await expect(page.locator('.listLink')).toHaveCount(0)
   await page.locator('.materialGrid').getByText('Leather').click()
   await page.locator('.cabinForm .swatches button').nth(3).click()
   await expect(page.locator('.chip')).toContainText('Leather')
   await page.locator('.viewSwitch button').last().click()
-  await expect(page.locator('.typeSwitch')).toHaveText('Exterior')
+  await expect(page.locator('.eyebrow .photoType [aria-pressed=true]')).toHaveText('Exterior')
   await expect(page.locator('.chip')).toHaveCount(0)
   await page.locator('.viewSwitch button').first().click()
   await expect(page.locator('.materialGrid [aria-pressed=true]')).toHaveText('Leather')
   await page.locator('.save[aria-busy=false]').waitFor()
   await page.reload()
-  await expect(page.locator('.typeSwitch')).toHaveText('Interior')
+  await expect(page.locator('.eyebrow .photoType [aria-pressed=true]')).toHaveText('Interior')
   await page.locator('.generate .primary').click()
   await expect(page.locator('.reviewList')).toContainText('Leather')
 })
@@ -1082,4 +1084,35 @@ test('Surface edits preserve the backdrop even if the provider replaces the enti
   expect(after.sky).toEqual(before.sky)
   expect(after.wall).toEqual(before.wall)
   expect(after.car).toEqual([255, 0, 0, 255])
+})
+test('Render commits a blue brush stroke and manual changes never show a stale render', async ({
+  page,
+}) => {
+  let calls = 0
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/edit', async (route) => {
+    calls++
+    await gate
+    await route.fulfill({ json: { image: '/wheels.webp' } })
+  })
+  await connect(page)
+  const src = await page.locator('.picture img').first().getAttribute('src')
+  await page.getByText('Edit area', { exact: true }).click()
+  await page.getByTitle('Guards Red', { exact: true }).click()
+  await page.locator('.picture canvas').click()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.stage.painting')).toHaveCount(0)
+  await expect(page.locator('.previewState')).toContainText('Rendering')
+  await expect.poll(() => calls).toBe(1)
+  release()
+  await expect(page.locator('.generate .primary')).toHaveText('Save version', { timeout: 15000 })
+  await expect(page.locator('.picture img').first()).not.toHaveAttribute('src', src!)
+  await page.locator('.autoToggle').click()
+  await page.getByTitle('Miami Teal', { exact: true }).click()
+  await expect(page.locator('.picture img').first()).toHaveAttribute('src', src!)
+  await expect(page.locator('.generate .primary')).toHaveText('Review changes')
+  expect(calls).toBe(1)
 })

@@ -6,35 +6,37 @@ Cliquez sur **EN** pour passer en français. Aucune inscription à OpenCarMods n
 
 ## Une voiture, plusieurs vues
 
-Une seule photo suffit. Vous pouvez aussi en sélectionner jusqu’à 12. Dans **Vues**, ajoutez des angles, suivez le guide de prise de vue ou réorganisez les photos. Une vidéo lisible de 2 à 120 secondes (250 Mo maximum) permet d’extraire jusqu’à huit vues sur votre appareil. Chaque vue garde son original, son brouillon, son historique et son avant/après.
+Dans **Nouveau projet**, ajoutez jusqu’à 12 photos ensemble ou en plusieurs fois. Le sélecteur, le glisser-déposer et Ctrl/⌘ + V fonctionnent aussi dans **Vues** pour compléter le projet ouvert. Dans **Vues**, ajoutez des angles, suivez le guide de prise de vue ou réorganisez les photos. Une vidéo lisible de 2 à 120 secondes (250 Mo maximum) permet d’extraire jusqu’à huit vues sur votre appareil. Chaque vue garde son original, son brouillon, son historique et son avant/après.
 
 - Combinez vitres, étriers, baguettes, échappement, rétroviseurs et toit avec des couleurs indépendantes. Les pneus et disques rejoignent les jantes. Le capot et la calandre rejoignent le kit carrosserie.
-- Après un rendu, ouvrez **Vues → Appliquer aux vues**. Sélectionnez les originaux à envoyer et vérifiez les références et le nombre de rendus. Chaque nouvel angle peut coûter une génération. Le studio réutilise les résultats déjà liés et joint la photo validée si le modèle le permet. Certains détails peuvent varier.
-- Dans **Showroom**, parcourez les résultats ou exportez un diaporama sans son en MP4 ou WebM selon le navigateur. L’étude 3D expérimentale estime un volume brut sans texture à partir d’une vue de face et d’un profil strict. Jugez les finitions sur les photos.
+- Les modifications concernent la vue active. Après un rendu automatique, choisissez **Enregistrer la version**, puis **Vues → Appliquer aux vues**. Sélectionnez les angles du même type (intérieur ou extérieur) et vérifiez les références et le nombre de rendus. Chaque nouvel angle peut coûter une génération. Le studio réutilise les résultats déjà liés et joint la photo validée si le modèle le permet. Chaque angle reprend le décor préparé de sa branche ou, à défaut, sa photo originale. Certains détails peuvent varier.
+- Dans **Vues → Showroom**, basculez entre **Avant** et **Après** pour chaque angle ou exportez un diaporama sans son en MP4 ou WebM selon le navigateur. L’étude 3D expérimentale estime un volume brut sans texture à partir d’une vue de face et d’un profil strict. Jugez les finitions sur les photos.
 
 Enregistrez les préparations avant d’exporter le projet. L’archive inclut les originaux de toutes les vues.
 
 ## Habitacle
 
-À l’import, le studio estime localement le type de chaque photo. Touchez **Extérieur** ou **Habitacle** pour corriger le choix. Les deux types de vues peuvent cohabiter dans le même projet. Les styles, l’inspiration et les rendus groupés tiennent compte de ce choix.
+À l’import, le studio estime localement le type de chaque photo. Touchez **Extérieur** ou **Intérieur** pour corriger le choix. Les deux types de vues peuvent cohabiter dans le même projet. Les styles, l’inspiration et les rendus groupés tiennent compte de ce choix.
 
 Essayez une sellerie, des surpiqûres, un autre volant, des inserts ou un éclairage d’ambiance. Les réglages couvrent également la planche de bord, les portières, le pavillon, les tapis, les pédales et la console. Le modèle reçoit la consigne de préserver la vue par les vitres. Le studio ne détoure pas les vitres et ne synchronise pas le décor extérieur. Pour limiter précisément la retouche, utilisez **Zone à modifier**.
 
 ## Styles et inspiration
 
-Dans **Styles**, un clic applique une des neuf préparations au brouillon. Tous les réglages restent modifiables. Sauvegardez le brouillon actuel dans le garage avant de le remplacer.
+Dans **Studio de styles**, un clic applique une des neuf préparations au brouillon. Tous les réglages restent modifiables. Sauvegardez le brouillon actuel dans le garage avant de le remplacer.
 
 - **Inspiration** reprend des éléments d’une deuxième voiture. Choisissez la peinture, la livrée, les jantes, le kit, la hauteur ou le style global. Les réglages correspondants sont remplacés. Vérifiez les deux photos avant le rendu. Vous pouvez ajouter deux photos de pièces en complément.
 - **Explorer** permet de comparer trois ou quatre styles ou de varier les réglages actuels. Chaque image correspond à une génération distincte, potentiellement payante. Deux requêtes au maximum partent en parallèle, une avec Codex. Arrêter interrompt les envois restants. Les frais déjà engagés peuvent rester dus. Les résultats obtenus restent dans les versions. Les temps moyens sont calculés localement pour chaque modèle et qualité sur les dix derniers succès.
-- **Importer et identifier le véhicule** ouvre la fiche sans lancer l’analyse. Après l’envoi facultatif, vérifiez l’identité de la voiture, sa couleur et ses modifications. Le studio suggère des styles avec des règles locales. Les plaques et les logos repérés apparaissent dans des cadres verts. Touchez un cadre pour le retirer avant de confirmer. Ces zones sont conservées en protection automatique sur la photo analysée. Le repérage reste approximatif.
+- **Identifier le véhicule sur l’original** ouvre la fiche sans lancer l’analyse. Après l’envoi facultatif, vérifiez l’identité de la voiture, sa couleur et ses modifications. Le studio suggère des styles avec des règles locales. Les plaques et les logos repérés apparaissent dans des cadres verts. Touchez un cadre pour le retirer avant de confirmer. Ces zones sont conservées en protection automatique sur la photo analysée. Le repérage reste approximatif.
 - **Garage → Versions · Préparations** permet d’enregistrer et de dupliquer des configurations, de comparer jusqu’à quatre versions, de choisir des favoris et de télécharger une fiche PNG. **Repartir de l’original** reprend les réglages enregistrés au fil des versions. Les anciens rendus sans réglages, les décors et les tracés manuels ne peuvent pas être reconstitués. Vérifiez le contenu de l’original avant tout partage.
-- **Styles → Communauté** permet d’importer des styles JSON ou de partager ses réglages et sa miniature. Les [contributions GitHub](../apps/web/src/community/README.md) sont examinées avant intégration.
+- **Studio de styles → Communauté** permet d’importer des styles JSON ou de partager ses réglages et sa miniature. Les [contributions GitHub](../apps/web/src/community/README.md) sont examinées avant intégration.
 
 ## Importer et changer le décor
 
 Sur mobile, choisissez la caméra arrière ou la galerie. Sur ordinateur, glissez la photo dans le studio, collez-la avec Ctrl/⌘ + V ou ouvrez le sélecteur. Vérifiez l’orientation et le nom du projet.
 
-Gardez le décor d’origine ou choisissez le garage, le studio, la ville ou la montagne. Le studio repère la voiture dans le navigateur. **Le vert conserve les pixels de la voiture.** Le détourage est automatique. **Ajuster** permet de le corriger. Si la détection échoue, réessayez gratuitement sur votre appareil. Le changement de décor exige un contour valide. Après confirmation, le studio envoie la photo entière au modèle, replace la partie protégée sur le résultat et garde l’original dans les versions. Un contour imprécis peut laisser un raccord visible.
+**Garage privé** est présélectionné. Vérifiez le type de chaque photo. **Créer et générer** lance une requête potentiellement payante par vue extérieure dont le détourage est valide. Le fournisseur reçoit les photos entières, une par une. Les intérieurs sont exclus. **Garder les originaux** crée le projet sans envoi à l’IA. Pour les angles ajoutés ensuite, utilisez le bouton du décor dans **Vues**.
+
+Pour une retouche individuelle, ouvrez **Versions → Changer le décor**. Le studio repère la voiture dans le navigateur. **Le vert conserve les pixels de la voiture.** Une transition progressive sur le contour limite les traces de l’ancien décor. Le détourage est automatique. **Ajuster** permet de le corriger. Si la détection échoue, réessayez gratuitement sur votre appareil. Le changement de décor exige un contour valide. Après confirmation, le studio envoie la photo entière au modèle, replace la partie protégée sur le résultat et garde l’original dans les versions. Un contour imprécis peut laisser un raccord visible.
 
 Pour changer le décor plus tard, sélectionnez une version et ouvrez **⋯ → Changer le décor**. Le même menu permet de télécharger le PNG et de supprimer une version après confirmation. Sur ordinateur, le clic droit ouvre aussi le menu. L’original est protégé.
 
@@ -107,7 +109,7 @@ Chaque version conserve son garage et ses clés séparément. Utilisez un fichie
 
 La signature OpenCarMods est activée par défaut pour les images, les comparatifs, le partage et les vidéos du Showroom. Désactivez-la dans les options d’export pour une copie sans logo. Les fiches de préparation affichent le logo et l’adresse du studio. Les fichiers de projet et les photos de travail restent intacts.
 
-Le garage est enregistré dans ce navigateur. Exportez régulièrement un fichier **.opencarmods** puis réimportez-le avec **Importer**. Il contient les anciennes versions, la photo d’origine, les configurations enregistrées et leurs références visuelles, les consignes, le profil du véhicule, les produits et les liens de la liste d’achat. Pour partager uniquement le résultat, choisissez une image PNG, JPEG ou WebP.
+Le garage est enregistré dans ce navigateur. Exportez régulièrement un fichier **.opencarmods** puis réimportez-le avec **Nouveau projet → Ouvrir un projet sauvegardé**. Il contient les anciennes versions, la photo d’origine, les configurations enregistrées et leurs références visuelles, les consignes, le profil du véhicule, les produits et les liens de la liste d’achat. Pour partager uniquement le résultat, choisissez une image PNG, JPEG ou WebP.
 
 ## Auto-hébergement
 

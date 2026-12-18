@@ -39,6 +39,7 @@ export function Canvas({
   t,
   src,
   titleButton,
+  notify,
   photoType,
   stopAuto,
   comparison,
@@ -61,6 +62,7 @@ export function Canvas({
   hide,
 }: {
   t: Translate
+  notify: (message: string) => void
   titleButton: React.ReactNode
   comparison?: object
   photoType?: React.ReactNode
@@ -150,7 +152,10 @@ export function Canvas({
     return () => window.removeEventListener('keydown', key)
   }, [])
   useEffect(() => {
-    if (paint) setBefore(false)
+    if (paint) {
+      setBefore(false)
+      setSource(false)
+    }
   }, [paint])
   useEffect(() => {
     if (mask.current) drawMask(mask.current, lines)
@@ -167,6 +172,14 @@ export function Canvas({
     setSplit(Math.max(0, Math.min(100, ((e.clientX - bounds.left) * 100) / bounds.width)))
   }
   const compare = t('Compare', 'Comparer')
+  const unavailable = quick.loading
+    ? t('Wait for the render to finish.', 'Attendez la fin du rendu.')
+    : !before && display === reference
+      ? t(
+          'Select or generate a different render for this view.',
+          'Sélectionnez ou générez un autre rendu pour cette vue.',
+        )
+      : ''
   function point(e: React.PointerEvent<HTMLCanvasElement>): [number, number] {
     const r = e.currentTarget.getBoundingClientRect()
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
@@ -361,7 +374,7 @@ export function Canvas({
         ) : (
           <div className="identity">
             <div className="eyebrow">
-              <i />
+              {(paint || !photoType) && <i />}
               {!paint && photoType
                 ? photoType
                 : paint
@@ -380,11 +393,14 @@ export function Canvas({
           </div>
         )}
         <div className="row gap-2">
-          {!paint && !before && !quick.loading && viewControl}
-          {!paint && !quick.loading && (before || (live ? !!reference : display !== base)) && (
+          {!paint && !before && viewControl}
+          {!paint && (
             <button
-              className={'glass ' + (before ? 'sel' : '')}
+              className={'glass compareView ' + (before ? 'sel' : '')}
+              aria-disabled={!!unavailable}
+              data-tip={unavailable || undefined}
               onClick={() => {
+                if (unavailable) return notify(unavailable)
                 adjust(1)
                 setBefore(!before)
               }}
@@ -402,7 +418,7 @@ export function Canvas({
           </button>
         </div>
       </div>
-      {modeSwitch && (quick.loading || quick.auto || (live && quick.previous)) && (
+      {modeSwitch && (quick.loading || quick.auto) && (
         <div className="previewState row" role="status">
           {quick.loading ? (
             <>
@@ -413,9 +429,7 @@ export function Canvas({
               <Elapsed />
             </>
           ) : live && quick.previous ? (
-            <span>
-              {quick.auto ? t('Updating…', 'Mise à jour…') : t('Previous render', 'Dernier rendu')}
-            </span>
+            <span>{t('Updating…', 'Mise à jour…')}</span>
           ) : null}
           {(quick.auto || quick.loading) && (
             <button onClick={stopAuto}>

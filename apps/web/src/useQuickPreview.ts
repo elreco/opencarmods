@@ -91,9 +91,10 @@ export function useQuickPreview({
   useEffect(() => {
     if (image) scope.last = image
   }, [scope, image])
-  const previous = enabled && !image ? scope.last : undefined
+  const previous = enabled && !image && (auto || loading) ? scope.last : undefined
 
   function stop() {
+    scope.last = undefined
     queue(undefined)
     authorize(undefined)
     active.current?.abort()

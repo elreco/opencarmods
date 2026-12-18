@@ -17,6 +17,7 @@ const version = z.object({
   name: z.string().max(120),
   favorite: z.boolean().optional(),
   recipe: recipe.optional(),
+  sceneId: z.number().int().min(1).max(4).optional(),
   lookId: z.string().uuid().optional(),
   timing: z.object({ model: z.string().max(130), seconds: z.number().positive().max(86400) }).optional(),
   products: z.array(productSchema).max(3).optional(),
@@ -47,6 +48,7 @@ const otherView = view
 const schema = view
   .extend({
     format: z.literal(1),
+    defaultScene: z.number().int().min(1).max(4).optional(),
     activeView: z
       .number()
       .int()

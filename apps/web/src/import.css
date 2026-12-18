@@ -1,9 +1,9 @@
 .mobileSources,
-.mobileGlyph {
+.importViewActions .cameraMore {
   display: none;
 }
 .modal.importPhoto {
-  width: min(496px, 94vw);
+  width: min(540px, 94vw);
 }
 .importFlow,
 .deskSources {
@@ -105,7 +105,7 @@
   line-height: 1.5;
 }
 .importPreview {
-  height: min(285px, 35dvh);
+  height: min(245px, 27dvh);
   background: #0b0b0d;
   display: grid;
   place-items: center;
@@ -139,6 +139,45 @@
   border-radius: 6px;
   padding: 4px 7px;
 }
+.importPreview .removeSelected {
+  top: 10px;
+  bottom: auto;
+}
+.importFlow:has(.importPreview) {
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.importFlow .importSet {
+  gap: 5px;
+}
+.importViewActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.importViewActions b {
+  margin-right: auto;
+  white-space: nowrap;
+}
+.importViewActions button {
+  padding: 0 10px;
+  min-width: 34px;
+}
+.importViewActions .addMore {
+  color: var(--accent-text);
+}
+@media (max-width: 440px) {
+  .importViewActions button {
+    min-height: 40px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .importViewActions b {
+    font-size: 11px;
+  }
+}
 .dragTarget {
   position: fixed;
   inset: 10px;
@@ -164,14 +203,11 @@
 }
 @media (max-width: 800px), (pointer: coarse) {
   .deskSources,
-  .desktopGlyph {
+  .pastePhoto kbd {
     display: none;
   }
-  .bar .upload .mobileGlyph {
-    display: block;
-    width: 18px;
-    height: 18px;
-    color: var(--accent-text);
+  .importViewActions .cameraMore {
+    display: inline-flex;
   }
   .mobileSources {
     display: grid;

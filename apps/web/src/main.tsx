@@ -19,6 +19,7 @@ import { type Build } from './options'
 import { typicalTime } from './ai'
 import { type Version } from './storage'
 import { Protection, useProtection } from './Protection'
+import { SceneBatch, useSceneBatch } from './SceneBatch'
 import { Scene } from './Scene'
 import { VersionMenu } from './VersionMenu'
 import { Choice as ChoiceField } from './Choice'
@@ -40,7 +41,6 @@ import {
   ListChecks,
   PencilLine,
   ImagePlus,
-  Camera,
   Trash2,
   Copy,
   Heart,
@@ -71,6 +71,7 @@ import { RenderProgress } from './RenderProgress'
 import { useQuickPreview } from './useQuickPreview'
 import { Wheel } from './Automotive'
 import { Canvas } from './Canvas'
+import { PhotoType } from './PhotoType'
 import { PhotoImport, usePhotoImport } from './PhotoImport'
 import { Connections } from './Connections'
 import { modelName } from './modelOptions'
@@ -555,6 +556,7 @@ function App() {
       },
     }
   }
+  const batch = useSceneBatch(t, provider, choice, setP, wait, open)
   function go(project: Project, scene = 0, identify = false) {
     setDetails(false)
     switchTool(0)
@@ -562,9 +564,9 @@ function App() {
     quick.stop()
     setComparison(undefined)
     setP(project)
-    if (scene) setScene(scene)
-    if (identify) browse('vehicle')
-    else open(scene ? 'scene' : '')
+    if (scene && connected) void batch.start(project)
+    else if (identify) browse('vehicle')
+    else open('')
   }
   function choose(index: number) {
     if (index === p.index) return
@@ -613,7 +615,7 @@ function App() {
     setDetails(false)
     setP(withResult(image, name, instruction, timing))
     setPaint(false)
-    if (dialog !== 'export') open('')
+    if (dialog !== 'export' && dialog !== 'views') open('')
   }
   useEffect(() => {
     document.documentElement.lang = fr ? 'fr' : 'en'
@@ -739,7 +741,14 @@ function App() {
     window.addEventListener('keydown', keyboard)
     return () => window.removeEventListener('keydown', keyboard)
   })
-  const source = usePhotoImport(t, dialog, open, go, ready && !busy && !loading)
+  const source = usePhotoImport(
+    t,
+    dialog,
+    open,
+    go,
+    ready && !busy && !loading,
+    dialog === 'ai' && returnDialog === 'importPhoto',
+  )
   function duplicate(v: Project) {
     go({ ...v, id: uid(), title: v.title.slice(0, 110) + t(' copy', ' copie'), updated: Date.now() })
   }
@@ -779,6 +788,14 @@ function App() {
     if (area.automatic && dialog === 'review' && !busy) setPrompt(brief(working))
   }, [area.automatic])
   const autoEligible = connected && !assistant && !manual && prompt === brief(working)
+  function renderSelection() {
+    // Pointer capture commits each stroke to the draft. Leave the overlay before
+    // starting the request so progress and intermediate frames are visible.
+    if (quick.image || !directRender || (lines.length && !hasSelection(lines))) return review()
+    setPaint(false)
+    setDetails(false)
+    void quick.start(true)
+  }
   function review(chat = false) {
     if (quick.image && !chat) return keepPreview()
     transfer(chat)
@@ -801,6 +818,7 @@ function App() {
       )
       return
     }
+    setPaint(false)
     quick.stop()
     assist(false)
     setPrompt(brief(working))
@@ -808,6 +826,7 @@ function App() {
   }
   async function run() {
     if (!count || ctrl.current || loading || area.pending || area.failed || quick.loading) return
+    setPaint(false)
     if (autoEligible && automatic) {
       setDetails(false)
       open('')
@@ -880,11 +899,10 @@ function App() {
   const headings: Record<string, string> = {
     views: t('My views', 'Mes vues'),
     styling: t('Style studio', 'Studio de styles'),
+    prepareViews: t('Preparing exterior views', 'Préparation des vues extérieures'),
     scene: t('Change background', 'Changer le décor'),
     deleteVersion: t('Delete version?', 'Supprimer la version ?'),
-    importPhoto: source.picked
-      ? t('Your new project', 'Votre nouveau projet')
-      : t('Add your car', 'Ajouter votre voiture'),
+    importPhoto: t('New project', 'Nouveau projet'),
     parts: t('Parts & budget', 'Pièces et budget'),
     versionInfo: 'Versions',
     ai: t('Studio model & connections', 'Modèle du studio et connexions'),
@@ -915,7 +933,9 @@ function App() {
         <div className="dragTarget">
           <span>
             <ImagePlus />
-            {t('Drop to preview', 'Déposez pour prévisualiser')}
+            {source.picked
+              ? t('Drop to add views', 'Déposez pour ajouter des vues')
+              : t('Drop to start a project', 'Déposez pour créer un projet')}
           </span>
         </div>
       )}
@@ -984,26 +1004,42 @@ function App() {
           <nav className="row studioActions" aria-label={t('Studio tools', 'Outils du studio')}>
             <button
               className="openStyles"
+              aria-label={t('Style Studio', 'Studio de styles')}
+              data-tip={t('Style Studio', 'Studio de styles')}
               aria-haspopup="dialog"
               disabled={quick.loading}
               onClick={() => styles('looks')}
             >
               <PanelsTopLeft />
-              Styles
+              <span>{t('Style Studio', 'Studio de styles')}</span>
             </button>
             <button
-              className="inspoDirect"
               aria-haspopup="dialog"
-              disabled={quick.loading}
-              onClick={() => styles('inspiration')}
+              aria-label="Garage"
+              data-tip="Garage"
+              onClick={() => open('garage')}
             >
-              <Images />
-              Inspiration
-            </button>
-            <button aria-haspopup="dialog" onClick={() => open('garage')}>
               <Warehouse />
-              Garage
+              <span>Garage</span>
             </button>
+            {!interior && (
+              <button
+                className="listLink"
+                aria-haspopup="dialog"
+                aria-label={t('Shop', 'Achats')}
+                data-tip={t(
+                  'Shop · Catalog, shopping list and costs',
+                  'Achats · Catalogue, liste et budget',
+                )}
+                onClick={() => browse(p.shopping?.length ? 'list' : 'catalog')}
+              >
+                <ShoppingBag />
+                <span>
+                  {t('Shop', 'Achats')}
+                  {!!p.shopping?.length && ' · ' + p.shopping.length}
+                </span>
+              </button>
+            )}
           </nav>
           <div className="row controls">
             <a
@@ -1053,10 +1089,15 @@ function App() {
               <ChevronDown />
             </button>
             <div className="bar row">
-              <button className="upload" title={t('Upload photo', 'Importer')} onClick={source.show}>
-                <ImagePlus className="desktopGlyph" />
-                <Camera className="mobileGlyph" />
-                <span>{t('Upload photo', 'Importer')}</span>
+              <button
+                className="upload"
+                aria-label={headings.importPhoto}
+                data-tip={headings.importPhoto}
+                aria-haspopup="dialog"
+                onClick={source.show}
+              >
+                <Plus />
+                <span>{headings.importPhoto}</span>
               </button>
               <button
                 className="save"
@@ -1099,20 +1140,6 @@ function App() {
                 </button>
               )
             })}
-            {!interior && (
-              <button
-                className="listLink"
-                aria-label={t('Parts & budget', 'Pièces et budget')}
-                data-tip={t('Catalog, shopping list and costs', 'Catalogue, achats et budget')}
-                onClick={() => browse(p.shopping?.length ? 'list' : 'catalog')}
-              >
-                <ShoppingBag />
-                <span>
-                  {t('Shop', 'Achats')}
-                  {!!p.shopping?.length && ' · ' + p.shopping.length}
-                </span>
-              </button>
-            )}
             <button
               className="helpButton"
               title={t('How it works', 'Guide')}
@@ -1124,17 +1151,10 @@ function App() {
           </aside>
           <section className="center">
             <Canvas
+              notify={notify}
               photoType={
                 !src.startsWith('/') && (
-                  <button
-                    className="typeSwitch"
-                    disabled={quick.loading}
-                    onClick={changeType}
-                    data-tip={t('Change photo type', 'Changer le type de photo')}
-                  >
-                    {interior ? t('Interior', 'Habitacle') : t('Exterior', 'Extérieur')}
-                    <ChevronDown />
-                  </button>
+                  <PhotoType t={t} interior={interior} disabled={quick.loading} change={changeType} />
                 )
               }
               stopAuto={() => autoMode(false)}
@@ -1144,15 +1164,13 @@ function App() {
                 <ViewControl
                   p={p}
                   t={t}
+                  disabled={quick.loading}
                   open={() => openViews()}
                   move={(idx) => go(withViews(p, viewsOf(p), idx))}
                 />
               }
               quick={quick}
-              openQuick={() => {
-                if (directRender) void quick.start(true)
-                else review()
-              }}
+              openQuick={renderSelection}
               rendered={!!current.prompt}
               original={p.versions[current.sourceIndex ?? 0]?.image || src}
               titleButton={
@@ -1713,11 +1731,15 @@ function App() {
                   Auto
                 </button>
                 <span>
-                  {!connected
-                    ? t('Connect AI to render', 'Connectez une IA')
-                    : automatic
-                      ? t('Edits can cost credits', 'Chaque rendu peut coûter des crédits')
-                      : t('Manual rendering', 'Rendu manuel')}
+                  {p.others?.length && quick.image
+                    ? t('Save to apply in Views', 'Enregistrez pour appliquer via Vues')
+                    : !connected
+                      ? t('Connect AI to render', 'Connectez une IA')
+                      : automatic
+                        ? p.others?.length
+                          ? t('This view only · Credits may apply', 'Vue active · Crédits possibles')
+                          : t('Edits can cost credits', 'Chaque rendu peut coûter des crédits')
+                        : t('Manual rendering', 'Rendu manuel')}
                 </span>
                 {count > 0 && connected && !quick.image && (
                   <button
@@ -1734,7 +1756,7 @@ function App() {
               <button
                 className="primary wide"
                 disabled={!count || !ready || loading || quick.loading || area.pending}
-                onClick={() => (quick.image || !directRender ? review() : void quick.start(true))}
+                onClick={renderSelection}
               >
                 <Aperture />
                 {area.pending
@@ -1776,6 +1798,9 @@ function App() {
             {(dialog === 'views' || (dialog === 'ai' && returnDialog === 'views')) && (
               <div hidden={dialog !== 'views'}>
                 <ViewStudio
+                  active={dialog === 'views'}
+                  prepare={connected ? () => void batch.start(p) : undefined}
+                  saveRender={quick.image ? keepPreview : undefined}
                   {...{ p, t, provider, busy, wait, go }}
                   model={choice}
                   start={viewMode}
@@ -1862,7 +1887,7 @@ function App() {
                           ...p,
                           versions: [
                             ...p.versions,
-                            { image, name, prompt, timing, sourceIndex: p.index },
+                            { image, name, prompt, timing, sourceIndex: p.index, sceneId },
                           ],
                           updated: Date.now(),
                         },
@@ -1875,7 +1900,19 @@ function App() {
                 />
               </div>
             )}
-            {dialog === 'importPhoto' && <PhotoImport t={t} source={source} />}
+            {dialog === 'prepareViews' && <SceneBatch t={t} batch={batch} close={() => open('')} />}
+            {dialog === 'importPhoto' && (
+              <PhotoImport
+                t={t}
+                source={source}
+                connected={connected}
+                connect={() => {
+                  resume('importPhoto')
+                  open('ai')
+                }}
+                provider={AI}
+              />
+            )}
             {dialog === 'parts' && (
               <PartsStudio
                 t={t}
@@ -1981,8 +2018,8 @@ function App() {
                   )}
                 </p>
                 <button className="primary" onClick={source.show}>
-                  <Upload />
-                  {t('Upload photo', 'Importer')}
+                  <Plus />
+                  {headings.importPhoto}
                 </button>
                 <button onClick={() => go({ ...demo(), id: uid() })}>
                   {t('Try the demo', 'Essayer la démo')}
@@ -2011,7 +2048,7 @@ function App() {
                 <div className="row gap-2">
                   <button onClick={source.show}>
                     <Plus />
-                    {t('Import photo or project', 'Importer une photo ou un projet')}
+                    {headings.importPhoto}
                   </button>
                   <button onClick={() => go({ ...demo(), id: uid() })}>{t('Demo car', 'Démo')}</button>
                 </div>

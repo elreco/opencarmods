@@ -1,3 +1,4 @@
+import { sceneAlpha } from '../../../packages/core/matte.mjs'
 import { demoShapes } from './demoShapes'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Brush, PanelTop, ArrowLeftRight, ChevronDown } from 'lucide-react'
@@ -57,11 +58,13 @@ const parts: Record<number, Zone> = {
 function silhouette(mask: HTMLCanvasElement): Shape {
   const { width: w, height: h } = mask
   const data = mask.getContext('2d')!.getImageData(0, 0, w, h).data
-  const runs: number[] = []
+  const runs: number[] = [],
+    edge: number[] = []
   const floor = Array<number>(w).fill(-1)
   const roof = Array<number>(w).fill(h)
   for (let k = 0; k < w * h; k++) {
     if (!data[k * 4 + 3]) continue
+    if (data[k * 4 + 3] < 255) edge.push(k, data[k * 4 + 3])
     if (!k || !data[(k - 1) * 4 + 3]) runs.push(k, 1)
     else runs[runs.length - 1]++
     const x = k % w,
@@ -85,7 +88,7 @@ function silhouette(mask: HTMLCanvasElement): Shape {
     return Math.max(...floor.slice(Math.max(0, x - r), x + r + 1)) / h
   })
   return {
-    matte: { width: w, height: h, runs },
+    matte: { width: w, height: h, runs, edge },
     left: left / w,
     right: right / w,
     top: top / h,
@@ -108,6 +111,18 @@ function region(s: Shape, zone: Zone, flip: boolean): Stroke {
     ]
     return { width: 0, rect: true, erase: false, points: [point(-0.04, a), point(1.04, b)] }
   }
+  // A detected matte already defines the full body. A second, sampled polygon can
+  // cut through steep edges and wheels. Demo silhouettes still need their polygon.
+  if (zone === 'body' && s.matte)
+    return {
+      width: 0,
+      rect: true,
+      erase: false,
+      points: [
+        [s.left, s.top],
+        [Math.min(1, s.right + 1 / s.matte.width), Math.min(1, s.bottom + 1 / s.matte.height)],
+      ],
+    }
   if (zone === 'body' || zone === 'stance') {
     const top: [number, number][] = [],
       lower: [number, number][] = []
@@ -252,6 +267,21 @@ async function aligned(current: string, parent: string, shape: Shape) {
   return outside > 0 && sameOutside / outside > 0.94 && sameInside / inside > 0.42
 }
 export async function sceneOutline(src: string, parent?: string) {
+  const detected = await findOutline(src, parent)
+  // Work on a copy: body edits still need the full detected silhouette.
+  const mask = canvas(detected.width, detected.height)
+  const ctx = mask.getContext('2d')!
+  ctx.drawImage(detected, 0, 0)
+  const { width: w, height: h } = mask
+  const alpha = ctx.getImageData(0, 0, w, h)
+  sceneAlpha(alpha.data, w, h)
+  let core = 0
+  for (let i = 3; i < alpha.data.length; i += 4) if (alpha.data[i] > 127) core++
+  if (core < w * h * 0.015 || core > w * h * 0.95) throw Error('Unclear outline')
+  ctx.putImageData(alpha, 0, 0)
+  return mask
+}
+async function findOutline(src: string, parent?: string) {
   const { detect } = await import('./detect')
   try {
     return await detect(src)
@@ -270,12 +300,12 @@ export async function sceneOutline(src: string, parent?: string) {
 async function locate(src: string, parent?: string, prior?: Shape) {
   const { detect } = await import('./detect')
   try {
-    return { shape: silhouette(await detect(src, 321)) }
+    return { shape: silhouette(await detect(src, 513)) }
   } catch (error) {
     if ((error as Error).message === 'Ambiguous car') throw error
     if (parent && prior && (await aligned(src, parent, prior).catch(() => false)))
       return { shape: prior, inherited: true }
-    return { shape: silhouette(await detect(src, 513)) }
+    return { shape: silhouette(await detect(src, 321)) }
   }
 }
 function presetFor(src?: string) {

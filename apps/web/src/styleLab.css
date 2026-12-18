@@ -245,11 +245,6 @@ span.lookArt::before {
   min-width: 0;
   flex: 1;
 }
-@media (max-width: 1100px) {
-  .top .inspoDirect {
-    display: none;
-  }
-}
 @media (max-width: 850px) {
   .top nav button svg {
     display: none;
@@ -471,9 +466,6 @@ span.lookArt::before {
   }
 }
 @media (min-width: 370px) and (max-width: 442px) {
-  .top .inspoDirect {
-    display: flex;
-  }
   .top nav button {
     font-size: 11px;
   }

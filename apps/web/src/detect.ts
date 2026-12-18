@@ -36,9 +36,35 @@ async function infer(src: string, resolution: number) {
     })
     keepCar(result)
     ctx.putImageData(result, 0, 0)
-    return input
+    return refine(src, input)
   } finally {
     window.clearTimeout(timeout)
+    worker.terminate()
+  }
+}
+async function refine(src: string, coarse: HTMLCanvasElement) {
+  const fine = await resize(src, 1536)
+  const ctx = fine.getContext('2d', { willReadFrequently: true })!
+  const { width: w, height: h } = fine
+  const photo = ctx.getImageData(0, 0, w, h)
+  ctx.clearRect(0, 0, w, h)
+  ctx.drawImage(coarse, 0, 0, w, h)
+  const mask = ctx.getImageData(0, 0, w, h)
+  const worker = new Worker(new URL('./matte.worker.ts', import.meta.url), { type: 'module' })
+  let timeout: number | undefined
+  try {
+    const refined = await new Promise<ImageData>((resolve, reject) => {
+      const fail = () => reject(Error('Edge refinement unavailable'))
+      timeout = window.setTimeout(fail, 6000)
+      worker.onerror = fail
+      worker.onmessageerror = fail
+      worker.onmessage = ({ data }) => resolve(data)
+      worker.postMessage({ photo, mask }, [photo.data.buffer, mask.data.buffer])
+    })
+    ctx.putImageData(refined, 0, 0)
+    return fine
+  } finally {
+    clearTimeout(timeout)
     worker.terminate()
   }
 }

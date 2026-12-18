@@ -56,7 +56,7 @@ export async function exported(src: string, base: string | undefined, type: stri
   if (signed) signature(g, await brandMark())
   return new Promise<Blob>((ok, no) => c.toBlob((blob) => (blob ? ok(blob) : no()), type, 0.96))
 }
-export type Matte = { width: number; height: number; runs: number[] }
+export type Matte = { width: number; height: number; runs: number[]; edge?: number[] }
 export type Stroke = {
   // Runs encode the detected foreground as [start,length] pairs in row-major order.
   // Kept serializable so a user can refine an automatic selection and save the draft.
@@ -79,6 +79,8 @@ function surface(matte: Matte) {
     const end = runs[i] + runs[i + 1]
     for (let p = runs[i]; p < end; p++) image.data[4 * p + 3] = 255
   }
+  const edge = matte.edge ?? []
+  for (let i = 0; i < edge.length; i += 2) image.data[4 * edge[i] + 3] = edge[i + 1]
   ctx.putImageData(image, 0, 0)
   surfaces.set(matte, mask)
   return mask

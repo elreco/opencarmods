@@ -194,25 +194,45 @@ header .top .provider.connect {
   border-color: transparent;
   color: var(--sub);
 }
-.photoType button[aria-pressed='true'] {
-  color: var(--text);
-  background: #ffffff12;
-  border-color: var(--outline);
-}
-.eyebrow .typeSwitch {
+.eyebrow .photoType {
   pointer-events: auto;
-  font-size: 11px;
-  letter-spacing: normal;
+  background: #101115e8;
+  border-color: #ffffff40;
   text-transform: none;
-  padding: 0 8px;
-  gap: 4px;
-  height: 26px;
-  background: #16171bd9;
-  color: #fff;
-  border: 1px solid #ffffff36;
+  letter-spacing: normal;
+  gap: 2px;
 }
-.typeSwitch svg {
-  width: 12px;
+.eyebrow .photoType button {
+  height: 30px;
+  padding-inline: 9px;
+  font-size: 11.5px;
+  gap: 6px;
+  color: #dedfe4;
+  border-radius: 6px;
+}
+.photoType button[aria-pressed='true'],
+.eyebrow .photoType button[aria-pressed='true'] {
+  color: var(--accent-text);
+  border-color: #ff703954;
+  background: var(--accent-tint);
+}
+.photoType button:hover:not(:disabled):not([aria-pressed='true']) {
+  color: white;
+  background: #ffffff17;
+}
+.stageTop .identity:has(.photoType) {
+  container-type: inline-size;
+  width: 65%;
+}
+@container (max-width:230px) {
+  .eyebrow .photoType button[aria-pressed='false'] span {
+    display: none;
+  }
+}
+@container (max-width:148px) {
+  .eyebrow .photoType button span {
+    display: none;
+  }
 }
 .insideTag {
   position: absolute;

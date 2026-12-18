@@ -29,6 +29,46 @@ export function scenes(t: Translate) {
     ],
   ]
 }
+export async function renderScene(
+  src: string,
+  mask: HTMLCanvasElement,
+  id: number,
+  t: Translate,
+  provider: Provider,
+  model: Model | undefined,
+  signal: AbortSignal,
+) {
+  const names = scenes(t)
+  const prompt =
+    'Replace ONLY the environment around the existing car with ' +
+    names[id][1] +
+    '. Render the complete car and every visible tire with clean, realistic edges. Remove any listing banners outside the car. Keep every detail, framing, position, silhouette, scale, camera angle, perspective and light on the vehicle unchanged. Match the environment lighting to the original car. Realistic contact shadows below the same tires. No other cars, people, text or logos.'
+  const result = await generate(
+    provider,
+    [src],
+    prompt,
+    AbortSignal.any([signal, AbortSignal.timeout(310000)]),
+    model,
+  )
+  signal.throwIfAborted()
+  const original = await resize(src),
+    background = await resize(result.image)
+  const out = canvas(original.width, original.height),
+    ctx = out.getContext('2d')!
+  ctx.drawImage(background, 0, 0, out.width, out.height)
+  const fg = original.getContext('2d')!
+  fg.globalCompositeOperation = 'destination-in'
+  fg.drawImage(mask, 0, 0, out.width, out.height)
+  ctx.drawImage(original, 0, 0)
+  signal.throwIfAborted()
+  return {
+    image: out.toDataURL('image/png'),
+    name: names[id][0],
+    prompt,
+    timing: result.timing,
+    sceneId: id,
+  }
+}
 export function Scene({
   t,
   src,
@@ -138,29 +178,9 @@ export function Scene({
     active.current = ctrl
     wait(true)
     error('')
-    const prompt =
-      'Replace ONLY the environment around the existing car with ' +
-      names[id][1] +
-      '. The vehicle will be composited back verbatim. Keep every detail, framing, position, silhouette, scale, camera angle, perspective and light on the vehicle unchanged. Match the environment lighting to the original car. Realistic contact shadows below the same tires. No other cars, people, text or logos.'
     try {
-      const result = await generate(
-        provider,
-        [src],
-        prompt,
-        AbortSignal.any([ctrl.signal, AbortSignal.timeout(310000)]),
-        model,
-      )
-      ctrl.signal.throwIfAborted()
-      const original = await resize(src),
-        background = await resize(result.image)
-      const out = canvas(original.width, original.height),
-        ctx = out.getContext('2d')!
-      ctx.drawImage(background, 0, 0, out.width, out.height)
-      const fg = original.getContext('2d')!
-      fg.globalCompositeOperation = 'destination-in'
-      fg.drawImage(ref.current!, 0, 0, out.width, out.height)
-      ctx.drawImage(original, 0, 0)
-      if (!ctrl.signal.aborted) save(out.toDataURL('image/png'), names[id][0], prompt, result.timing)
+      const result = await renderScene(src, ref.current, id, t, provider, model, ctrl.signal)
+      if (!ctrl.signal.aborted) save(result.image, result.name, result.prompt, result.timing)
     } catch {
       if (!ctrl.signal.aborted)
         error(
@@ -263,8 +283,8 @@ export function Scene({
                             'Protection ajustée · La zone verte reste intacte.',
                           )
                         : t(
-                            'Auto protection · The car in green stays unchanged.',
-                            'Protection auto · La voiture en vert reste intacte.',
+                            'Auto protection · Green keeps the original. Edges blend into the scene.',
+                            'Protection auto · Le vert conserve l’original. Les contours se fondent dans le décor.',
                           )}
               </p>
               {!base ? (

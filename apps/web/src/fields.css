@@ -150,7 +150,6 @@ button.choice[data-state='open']:not(:disabled) {
   header .bar .upload {
     width: 38px;
     height: 38px;
-    background: var(--accent-tint);
     border-radius: 11px;
   }
 }

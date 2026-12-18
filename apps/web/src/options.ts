@@ -324,7 +324,9 @@ export function brief({
           'Paint body panels only' +
           color +
           (style ? ' with a ' + style + ' finish' : ' retaining the existing finish') +
-          (!hex ? ' keeping the original color' : '')
+          (!hex
+            ? ' keeping the original color'
+            : ', covering every visible painted panel including the hood, roof, doors, fenders, bumpers, sills and painted mirror caps, even in shadow. Preserve reflections, seams and unpainted trim')
         )
       case 1:
         return (
@@ -406,7 +408,7 @@ export function brief({
     !copy(2) &&
       !mods[2] &&
       !parts.some((p) => p.target === 1) &&
-      'Keep the existing rim design and wheel positions unless suspension changes require moving them.',
+      'Preserve every visible part of each wheel, its rim design and tire edges. Keep wheel positions unless suspension changes require moving them.',
     !mods[15] && !mods[2] && !copy(2) && !parts.some((p) => p.target === 1) && 'Preserve tire profile.',
     lines?.length &&
       'Only change the selected region. Frame coordinates are percentages from top left (x right, y down). ' +

@@ -145,7 +145,7 @@ test('Vehicle analysis is opt-in and protects suggested areas on the analyzed ph
   await p.route('**/api/edit', (r) => r.fulfill({ json: { image: '/silver.webp' } }))
   await p.locator('.bar .upload').click()
   await p.locator('input[type=file]').first().setInputFiles('apps/web/public/gt3.webp')
-  await p.getByText('Use photo & identify vehicle').click()
+  await p.getByText('Identify vehicle from original').click()
   expect(analysis).toBe(0)
   await p.getByText('Send & identify').click()
   await expect(p.getByLabel('Visible modifications')).toHaveValue('Wing')

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Camera,
+  ClipboardPaste,
   ChevronLeft,
   ChevronRight,
   Check,
@@ -13,12 +14,15 @@ import {
   Settings2,
   Layers,
 } from 'lucide-react'
+import { pasteKey, selectionError, useMediaInput } from './useMediaInput'
 import { maxViews, type Project } from './storage'
 import { photoAccept, collect, positions, selectedImage, viewLabel, viewsOf, withViews } from './views'
 import { Choice } from './Choice'
 import { type Translate } from './options'
 import type { Choice as Model, Provider } from './ai'
 import { SyncViews } from './SyncViews'
+import { unprepared } from './SceneBatch'
+import { scenes } from './Scene'
 import { Showroom } from './Showroom'
 export type ViewMode = 'grid' | 'show' | 'sync' | 'edit' | 'guide' | 'volume'
 export type Shared = {
@@ -32,6 +36,7 @@ export type Shared = {
   connect: () => void
 }
 export function ViewControl({
+  disabled,
   p,
   t,
   open,
@@ -39,6 +44,7 @@ export function ViewControl({
 }: {
   p: Project
   t: Translate
+  disabled: boolean
   open: () => void
   move: (n: number) => void
 }) {
@@ -49,6 +55,7 @@ export function ViewControl({
     <div className="viewSwitch glass">
       {count > 1 && (
         <button
+          disabled={disabled}
           aria-label={t('Previous view', 'Vue précédente')}
           data-tip={t('Previous view', 'Vue précédente')}
           onClick={() => move((i + count - 1) % count)}
@@ -58,6 +65,7 @@ export function ViewControl({
       )}
       <button
         className="openViews"
+        disabled={disabled}
         aria-label={label}
         data-tip={count === 1 ? t('Add views', 'Ajouter des vues') : viewLabel(p, i, t)}
         onClick={open}
@@ -74,6 +82,7 @@ export function ViewControl({
       </button>
       {count > 1 && (
         <button
+          disabled={disabled}
           aria-label={t('Next view', 'Vue suivante')}
           data-tip={t('Next view', 'Vue suivante')}
           onClick={() => move((i + 1) % count)}
@@ -84,7 +93,15 @@ export function ViewControl({
     </div>
   )
 }
-export function ViewStudio(props: Shared & { go: (p: Project) => void; start: ViewMode }) {
+export function ViewStudio(
+  props: Shared & {
+    go: (p: Project) => void
+    start: ViewMode
+    active: boolean
+    saveRender?: () => void
+    prepare?: () => void
+  },
+) {
   const { p, t, busy, wait, go, update, start } = props
   const [mode, setMode] = useState(start),
     [error, warn] = useState(''),
@@ -108,6 +125,8 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
   useEffect(() => () => reader.current?.abort(), [])
   async function add(files: File[], guided = false) {
     if (!files.length || busy || reader.current) return
+    const problem = selectionError(files, room, t)
+    if (problem) return warn(problem)
     const ctrl = new AbortController()
     reader.current = ctrl
     wait(true)
@@ -136,6 +155,10 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
       wait(false)
     }
   }
+  const { dragging, paste } = useMediaInput(props.active && mode === 'grid' && !busy, file, add, warn, t)
+  useEffect(() => {
+    if (error) root.current?.closest('.modal')?.scrollTo(0, 0)
+  }, [error])
   function move(i: number, n: number) {
     remove(undefined)
     const copy = all.slice()
@@ -143,6 +166,8 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
     copy.splice(n, 0, ...copy.splice(i, 1))
     update(withViews(p, copy, copy.indexOf(here)))
   }
+  const remainingScenes = p.defaultScene ? unprepared(p).length : 0
+  const sameType = all.some((v, i) => i !== current && !!v.interior === !!p.interior)
   const title = {
     grid: '',
     edit: t('Organize', 'Organiser'),
@@ -152,7 +177,7 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
     volume: t('3D study · Experimental', 'Étude 3D · Expérimental'),
   }
   return (
-    <div className="viewsPanel" ref={root}>
+    <div className="viewsPanel" data-dragging={dragging} ref={root}>
       {mode !== 'grid' && (
         <div className="viewBar">
           <button
@@ -351,6 +376,26 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
               {t('Organize', 'Organiser')}
             </button>
           </div>
+          {all.length > 1 && (
+            <div className="viewScope">
+              <small>
+                {props.saveRender
+                  ? t(
+                      'This AI render is only on this view. Save it before changing views or applying it to other angles.',
+                      'Ce rendu ne concerne que cette vue. Enregistrez-le avant de changer de vue ou de l’appliquer aux autres angles.',
+                    )
+                  : t(
+                      'Edits affect one view. Showroom compares each saved view with its original.',
+                      'Chaque vue se modifie séparément. Le Showroom compare chaque vue enregistrée à son original.',
+                    )}
+              </small>
+              {props.saveRender && (
+                <button className="primary" onClick={props.saveRender}>
+                  {t('Save version', 'Enregistrer la version')}
+                </button>
+              )}
+            </div>
+          )}
           <div className="viewGrid">
             {all.map((v, i) => (
               <button key={i} aria-pressed={i === current} onClick={() => go(withViews(p, all, i))}>
@@ -365,12 +410,19 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
             {room > 0 && (
               <button className="addView" onClick={() => file.current?.click()}>
                 <Plus />
-                {t('Add photos or video', 'Photos ou vidéo')}
+                {dragging
+                  ? t('Drop to add views', 'Déposez pour ajouter des vues')
+                  : t('Add photos or video', 'Ajouter des photos ou une vidéo')}
               </button>
             )}
           </div>
           {room > 0 && (
-            <div className="viewLine">
+            <div className="viewLine viewInputs">
+              <button className="pastePhoto" onClick={paste}>
+                <ClipboardPaste />
+                {t('Paste', 'Coller')}
+                <kbd>{pasteKey} + V</kbd>
+              </button>
               {next() >= 0 && (
                 <button
                   onClick={() => {
@@ -384,10 +436,24 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
               )}
               <small>
                 {t(
-                  'Add photos or a steady walkaround video (2–120 s, 250 MB max). No AI request on import.',
-                  'Ajoutez des photos ou filmez le tour à vitesse constante (2–120 s, 250 Mo max). Aucun envoi à l’import.',
+                  'Drop photos or a walkaround video here (2–120 s, 250 MB max). No AI request on import.',
+                  'Déposez ici des photos ou une vidéo du tour de la voiture (2–120 s, 250 Mo max). Aucun envoi à l’IA.',
                 )}
               </small>
+            </div>
+          )}
+          {!!remainingScenes && !!p.defaultScene && !props.saveRender && (
+            <div className="viewScope">
+              <small>
+                {t(
+                  'Prepare remaining exterior originals. One AI request each. Credits may apply.',
+                  'Préparer les vues extérieures restantes. Un rendu IA par photo, potentiellement payant.',
+                )}
+              </small>
+              <button onClick={props.prepare ?? props.connect}>
+                {props.prepare ? scenes(t)[p.defaultScene][0] : t('Connect AI', 'Connecter une IA')} ·{' '}
+                {remainingScenes}
+              </button>
             </div>
           )}
           {all.length > 1 && (
@@ -399,33 +465,29 @@ export function ViewStudio(props: Shared & { go: (p: Project) => void; start: Vi
                 </button>
                 <button
                   className="primary syncOpen"
-                  disabled={
-                    !p.versions[p.index].recipe ||
-                    !all.some((v, i) => i !== current && !!v.interior === !!p.interior)
-                  }
+                  disabled={!!props.saveRender || !p.versions[p.index].recipe || !sameType}
                   onClick={() => change('sync')}
                 >
                   <Layers />
                   {t('Apply to other views', 'Appliquer aux vues')}
                 </button>
               </div>
-              {p.versions[p.index].recipe &&
-                !all.some((v, i) => i !== current && !!v.interior === !!p.interior) && (
-                  <small>
-                    {t(
+              <small>
+                {!sameType
+                  ? t(
                       'Add another view of the same type to apply this look.',
                       'Ajoutez une autre vue du même type pour reprendre ce style.',
-                    )}
-                  </small>
-                )}
-              {!p.versions[p.index].recipe && (
-                <small>
-                  {t(
-                    'Generate or select a finished version in the studio to apply its look to other angles.',
-                    'Générez ou choisissez un rendu dans le studio pour appliquer son style aux autres angles.',
-                  )}
-                </small>
-              )}
+                    )
+                  : !props.saveRender && !p.versions[p.index].recipe
+                    ? t(
+                        'Select a saved render to apply its look to other angles.',
+                        'Choisissez un rendu enregistré pour appliquer son style aux autres angles.',
+                      )
+                    : t(
+                        'Apply to other views lets you choose matching angles. Each new render may cost credits.',
+                        '« Appliquer aux vues » permet de choisir les angles du même type. Chaque nouveau rendu peut coûter des crédits.',
+                      )}
+              </small>
             </>
           )}
         </>

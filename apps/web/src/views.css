@@ -45,6 +45,22 @@
   width: min(780px, 96vw);
   overscroll-behavior: contain;
 }
+.modal.views:has(.viewsPanel[data-dragging='true']) {
+  outline: 2px dashed var(--accent);
+  outline-offset: -5px;
+}
+.viewsPanel[data-dragging='true'] .viewGrid .addView {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+.viewLine.viewInputs small {
+  flex-basis: 100%;
+}
+.viewGrid .addView {
+  white-space: normal;
+  text-align: center;
+}
 .viewsPanel,
 .importSet,
 .hullInputs > div,
@@ -558,4 +574,30 @@
 }
 .modal.review details[open] :is(summary, p) {
   width: 100%;
+}
+.stageTop .compareView[aria-disabled='true'],
+.stageTop .compareView[aria-disabled='true']:hover {
+  color: #bbbcc2;
+  background: #141518bf;
+  border-color: #ffffff21;
+  cursor: help;
+}
+.viewScope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.viewScope small {
+  flex: 1 1 200px;
+}
+.viewSwitch b {
+  min-width: 3ch;
+  text-align: center;
+}
+@media (max-width: 440px) {
+  .stageTop .compareView svg {
+    display: none;
+  }
 }
