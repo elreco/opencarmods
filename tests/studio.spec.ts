@@ -613,7 +613,7 @@ test('Comparison divider and actual photo edge track the same point after resize
       const cut = e.parentElement!.querySelector('.split')!.getBoundingClientRect()
       const left = cut.left + cut.width / 2 - rect.left
       const clip = (
-        e.parentElement!.querySelector('img[style]') as HTMLImageElement
+        e.parentElement!.querySelector('.comparisonReference') as HTMLImageElement
       ).style.clipPath.match(/([\d.]+)%/)
       return [left, rect.width * (1 - Number(clip?.[1]) / 100)]
     })

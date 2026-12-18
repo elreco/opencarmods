@@ -416,6 +416,9 @@ aside .helpButton svg {
   height: 100%;
   user-select: none;
 }
+.picture > img:first-child {
+  object-fit: contain;
+}
 .picture canvas {
   cursor: crosshair;
   touch-action: none;

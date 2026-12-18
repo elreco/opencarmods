@@ -254,7 +254,6 @@ export function Canvas({
         >
           <img
             className={live ? 'finalFrame' : undefined}
-            style={{ objectFit: 'contain' }}
             src={display}
             draggable={false}
             onLoad={(e) => setDims([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
@@ -271,6 +270,7 @@ export function Canvas({
           )}
           {before && (
             <img
+              className="comparisonReference"
               src={reference}
               draggable={false}
               style={{ clipPath: 'inset(0 ' + (100 - split) + '% 0 0)' }}
