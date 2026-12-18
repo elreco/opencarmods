@@ -1,7 +1,7 @@
 import { Car } from 'lucide-react'
 import type { Translate } from './options'
 
-function CarSeat() {
+export function CarSeat() {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -22,14 +22,20 @@ export function PhotoType({
   interior,
   change,
   disabled = false,
+  navigation = false,
 }: {
   t: Translate
   interior: boolean
   change: (v: boolean) => void
   disabled?: boolean
+  navigation?: boolean
 }) {
   return (
-    <div className="photoType" role="group" aria-label={t('Photo type', 'Type de photo')}>
+    <div
+      className="photoType"
+      role="group"
+      aria-label={navigation ? t('Switch views', 'Changer de vue') : t('Photo type', 'Type de photo')}
+    >
       {[false, true].map((inside) => {
         const label = inside ? t('Interior', 'Intérieur') : t('Exterior', 'Extérieur')
         return (

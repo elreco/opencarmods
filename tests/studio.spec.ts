@@ -1,4 +1,4 @@
-import { pick } from './pick'
+import { pick, createLocalProject } from './pick'
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 test.use({ serviceWorkers: 'block' })
@@ -233,7 +233,7 @@ test('An empty mask blocks a useless render', async ({ page }) => {
 test('Upload, brush, redact and preserve source', async ({ page }) => {
   await page.locator('.bar .upload').click()
   await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
-  await page.getByText('Use originals', { exact: true }).click()
+  await createLocalProject(page)
   await expect(page.locator('.title span')).toHaveText('silver')
   await page.getByText('Edit area', { exact: true }).click()
   await page.locator('.picture canvas').click()
@@ -423,7 +423,7 @@ test('Auto preview stops on provider error without retries', async ({ page }) =>
 test('Import, body changes and clearing a draft with details', async ({ page }) => {
   await page.locator('.bar .upload').click()
   await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
-  await page.getByText('Use originals', { exact: true }).click()
+  await createLocalProject(page)
   await expect(page.locator('.title span')).toHaveText('silver')
   await page.locator('aside button').nth(3).click()
   await page.getByText('Rear wing', { exact: true }).click()
@@ -605,7 +605,7 @@ test('Body kit edits preserve original pixels outside the locked rectangle', asy
   await connect(page)
   await page.locator('.bar .upload').click()
   await page.locator('input[capture=environment]').setInputFiles('apps/web/public/gt3.webp')
-  await page.getByText('Use originals', { exact: true }).click()
+  await createLocalProject(page)
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', /^data:image/)
   const sample = () =>
     page
@@ -659,7 +659,7 @@ test('Camera, photo import, local car cutout and AI scene create a distinct vers
   await expect(page.locator('input[capture=environment]')).toHaveCount(1)
   await page.locator('input[capture=environment]').setInputFiles('apps/web/public/gt3.webp')
   await expect(page.getByRole('combobox', { name: 'Background' })).toContainText('Private garage')
-  await page.getByText('Use originals', { exact: true }).click()
+  await createLocalProject(page)
   await page.locator('.strip .chosen').click({ button: 'right' })
   await page.getByText('Change background', { exact: true }).click()
   await expect(page.locator('.scenePhoto .previewProcess')).toHaveCount(0, { timeout: 25000 })
@@ -967,7 +967,7 @@ test('Interior and exterior views use separate controls and save cabin settings'
     .first()
     .setInputFiles(['apps/web/public/gt3.webp', 'apps/web/public/silver.webp'])
   await expect(page.locator('.importSet .insideTag')).toHaveCount(1)
-  await page.getByText('Use originals', { exact: true }).click()
+  await createLocalProject(page)
   await expect(page.locator('.eyebrow .photoType [aria-pressed=true]')).toHaveText('Interior')
   await expect(page.locator('.listLink')).toHaveCount(0)
   await page.locator('.materialGrid').getByText('Leather').click()
@@ -1114,5 +1114,38 @@ test('Render commits a blue brush stroke and manual changes never show a stale r
   await page.getByTitle('Miami Teal', { exact: true }).click()
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', src!)
   await expect(page.locator('.generate .primary')).toHaveText('Review changes')
+  expect(calls).toBe(1)
+})
+test('Changing protection offers to keep an unsaved render without another request', async ({
+  page,
+}) => {
+  let calls = 0
+  await page.route('**/api/edit', async (r) => {
+    calls++
+    await r.fulfill({ json: { image: '/wheels.webp' } })
+  })
+  await connect(page)
+  await page.getByTitle('Guards Red', { exact: true }).click()
+  await expect(page.locator('.generate .primary')).toHaveText('Save version', { timeout: 15000 })
+  const picture = page.locator('.picture img').first()
+  const rendered = await picture.getAttribute('src')
+  const full = async () => {
+    await page.locator('.protectionTrigger').click()
+    await page.getByRole('menuitem', { name: 'Full image' }).click()
+  }
+  await full()
+  await page.locator('.changeArea').getByText('Cancel').click()
+  await expect(picture).toHaveAttribute('src', rendered!)
+  await expect(page.locator('.protectionTrigger')).toHaveAttribute('aria-label', 'Auto protection')
+  await full()
+  await page.locator('.changeArea .primary').click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Lava Orange')
+  await expect(page.locator('.chips')).toContainText('Guards Red')
+  await expect(page.locator('.protectionTrigger')).toHaveAttribute('aria-label', 'Full image')
+  await page.locator('.strip').getByText('Guards Red').click()
+  await expect(picture).toHaveAttribute('src', rendered!)
+  await page.locator('.strip').getByText('Lava Orange').click()
+  await expect(page.locator('.chips')).toContainText('Guards Red')
+  await expect(page.locator('.generate .primary')).toHaveText('Render now')
   expect(calls).toBe(1)
 })

@@ -39,6 +39,7 @@ import {
   RotateCcw,
   Plug,
   ListChecks,
+  Layers,
   PencilLine,
   ImagePlus,
   Trash2,
@@ -150,6 +151,8 @@ function App() {
   }
   const [selectedTool, tab] = useState(0),
     [list, setList] = useState<Choice[]>([])
+  type AreaAction = 'edit' | 'auto' | 'full' | 'flip'
+  const [pendingArea, setPendingArea] = useState<AreaAction>('edit')
   const [paint, setPaint] = useState(false)
   const [loading, setLoading] = useState(false)
   const [returnDialog, resume] = useState('')
@@ -229,11 +232,31 @@ function App() {
   const all = categories(t),
     tool = fields[cat]
   const tools = interior ? fields.slice(19, 28) : all
-  const effective = p.draft ? replay(p, p.index, draft).build.mods : applied
-  const { option, hex, amount, camber } = effective[cat] ?? {}
-  const colorName = hex ? names[colors.indexOf(hex)] || hex : t('Original color', 'Couleur d’origine')
+  const effectiveBuild = p.draft ? replay(p, p.index, draft).build : savedBuild.build
+  const effective = effectiveBuild.mods
+  const savedParts = effectiveBuild.parts.filter(
+    (part) =>
+      savedBuild.build.parts.includes(part) &&
+      (cat === 7 ||
+        (cat === 1 && part.target === 13) ||
+        (cat === 2 && part.target === 1) ||
+        (cat === 3 && ((part.target >= 2 && part.target <= 6) || [10, 11].includes(part.target))) ||
+        (cat === 5 && [7, 8].includes(part.target)) ||
+        (cat === 6 && [9, 12].includes(part.target))),
+  )
   const changes = selections(draft, t)
   const count = changes.length
+  const matchingViews = p.others?.filter((v) => !!v.interior === interior) ?? []
+  const syncMode =
+    !count && !paint && matchingViews.length
+      ? current.recipe
+        ? 'sync'
+        : matchingViews.some((v) => v.versions[v.index].recipe)
+          ? 'from'
+          : undefined
+      : undefined
+  const { option, hex, amount, camber } = effective[cat] ?? {}
+  const colorName = hex ? names[colors.indexOf(hex)] || hex : t('Original color', 'Couleur d’origine')
   const summary =
     draft.style || (count === 1 ? changes[0].description : count + t(' changes', ' modifications'))
   const choice = list.find((m) => m.id === models.openrouter)
@@ -280,27 +303,17 @@ function App() {
     if (!on) quick.stop()
     else if (connected && p.draft && count) quick.request(p.draft)
   }
-  function changeType() {
-    if (
-      (count || Object.keys(p.drafts ?? {}).length) &&
-      !confirm(
-        t(
-          'Switch tools and clear this photo’s drafts? Saved versions stay intact.',
-          'Changer d’outils et effacer les brouillons de cette photo ? Les versions restent intactes.',
-        ),
-      )
-    )
-      return
-    quick.stop()
-    go({
-      ...p,
-      interior: !interior,
-      angle: undefined,
-      protectedIndex: undefined,
-      draft: undefined,
-      drafts: undefined,
-      updated: Date.now(),
-    })
+  const lastView = useRef<{ inside?: Version; outside?: Version }>({})
+  useEffect(() => {
+    lastView.current[interior ? 'inside' : 'outside'] = p.versions[0]
+  }, [interior, p.versions])
+  function changeType(inside: boolean) {
+    const all = viewsOf(p)
+    const previous = lastView.current[inside ? 'inside' : 'outside']
+    let index = all.findIndex((v) => v.versions[0] === previous && !!v.interior === inside)
+    if (index < 0) index = all.findIndex((v) => !!v.interior === inside)
+    if (index < 0) return openViews('missing')
+    go(withViews(p, all, index))
   }
   const selectedRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -557,15 +570,14 @@ function App() {
     }
   }
   const batch = useSceneBatch(t, provider, choice, setP, wait, open)
-  function go(project: Project, scene = 0, identify = false) {
+  function go(project: Project, scene = 0) {
     setDetails(false)
-    switchTool(0)
+    if (project.id !== p.id || !!project.interior !== interior) switchTool(0)
     setPaint(false)
     quick.stop()
     setComparison(undefined)
     setP(project)
     if (scene && connected) void batch.start(project)
-    else if (identify) browse('vehicle')
     else open('')
   }
   function choose(index: number) {
@@ -752,11 +764,46 @@ function App() {
   function duplicate(v: Project) {
     go({ ...v, id: uid(), title: v.title.slice(0, 110) + t(' copy', ' copie'), updated: Date.now() })
   }
-  function adjustProtection() {
+  function changeArea(action: AreaAction) {
+    if (busy || loading || quick.loading) return
+    if (quick.image || (area.manual && action !== 'edit')) {
+      setPendingArea(action)
+      open('changeArea')
+      return
+    }
+    applyArea(action)
+  }
+  function applyArea(action: AreaAction, saveCopy = false) {
+    const saved = saveCopy && quick.image
+    // Keep editing the same base with the same choices. Switching to the
+    // saved version here would apply those choices to the render twice.
+    const project = saved
+      ? {
+          ...p,
+          versions: withResult(saved, summary, brief(working), quick.timing).versions,
+          updated: Date.now(),
+        }
+      : p
     quick.stop()
-    if (area.pending) update({ unrestricted: true })
-    if (dialog) open('')
-    setPaint(true)
+    const inReview = dialog === 'review'
+    if (action === 'edit') {
+      if (area.pending) setP({ ...project, draft: { ...draft, unrestricted: true } })
+      else if (saved) setP(project)
+      setPaint(true)
+    } else {
+      const next =
+        action === 'flip'
+          ? { ...draft, flipSide: !draft.flipSide }
+          : { ...draft, lines: [], unrestricted: action === 'full', flipSide: false }
+      setP({ ...project, draft: next })
+      if (inReview && action !== 'auto') {
+        setPrompt(brief(action === 'flip' ? { ...working, lines: area.flipped() } : next))
+        return
+      }
+    }
+    open('')
+    if (saved)
+      notify(t('Version saved. Editing the same base.', 'Version enregistrée. Même photo de départ.'))
   }
   function protection(review: boolean) {
     return (
@@ -765,22 +812,11 @@ function App() {
         area={area}
         t={t}
         review={review}
-        edit={adjustProtection}
-        flip={() => {
-          quick.stop()
-          if (dialog === 'review') setPrompt(brief({ ...working, lines: area.flipped() }))
-          update({ flipSide: !draft.flipSide })
-        }}
-        reset={() => {
-          quick.stop()
-          open('')
-          update({ lines: [], unrestricted: false, flipSide: false })
-        }}
-        disable={() => {
-          quick.stop()
-          if (dialog === 'review') setPrompt(brief(draft.lines.length ? { ...draft, lines: [] } : draft))
-          update({ lines: [], unrestricted: true, flipSide: false })
-        }}
+        disabled={quick.loading || loading || busy}
+        edit={() => changeArea('edit')}
+        flip={() => changeArea('flip')}
+        reset={() => changeArea('auto')}
+        disable={() => changeArea('full')}
       />
     )
   }
@@ -901,6 +937,9 @@ function App() {
     styling: t('Style studio', 'Studio de styles'),
     prepareViews: t('Preparing exterior views', 'Préparation des vues extérieures'),
     scene: t('Change background', 'Changer le décor'),
+    changeArea: quick.image
+      ? t('Keep this render?', 'Garder ce rendu ?')
+      : t('Clear the painted area?', 'Effacer la zone peinte ?'),
     deleteVersion: t('Delete version?', 'Supprimer la version ?'),
     importPhoto: t('New project', 'Nouveau projet'),
     parts: t('Parts & budget', 'Pièces et budget'),
@@ -1154,7 +1193,13 @@ function App() {
               notify={notify}
               photoType={
                 !src.startsWith('/') && (
-                  <PhotoType t={t} interior={interior} disabled={quick.loading} change={changeType} />
+                  <PhotoType
+                    navigation
+                    t={t}
+                    interior={interior}
+                    disabled={quick.loading || loading || busy}
+                    change={changeType}
+                  />
                 )
               }
               stopAuto={() => autoMode(false)}
@@ -1218,7 +1263,7 @@ function App() {
               lines={lines}
               setLines={(lines) => update({ lines, unrestricted: !lines.length })}
               paint={paint}
-              setPaint={(v) => (v ? adjustProtection() : setPaint(false))}
+              setPaint={(v) => (v ? changeArea('edit') : setPaint(false))}
               hide={async () => {
                 if (hasSelection(lines)) add(await redact(src, lines), t('Redacted', 'Masqué'))
                 else notify(t('Brush an area first.', 'Peignez d’abord une zone.'))
@@ -1373,6 +1418,35 @@ function App() {
                         <Link2 />
                         {cat === 7 ? t('Import', 'Importer') : null}
                       </button>
+                    </div>
+                  )}
+                  {savedParts.length > 0 && (
+                    <div className="partsList installedParts">
+                      <small>{t('On this version', 'Sur cette version')}</small>
+                      {savedParts.map((part, i) => (
+                        <button key={i} onClick={() => open('versionInfo')}>
+                          {part.image ? (
+                            <img src={part.image} alt="" />
+                          ) : part.product?.color ? (
+                            <i className="refColor" style={{ background: part.product.color }} />
+                          ) : (
+                            <Box />
+                          )}
+                          <div className="refLabel">
+                            <b>{partName(part, t)}</b>
+                            <small>
+                              {[
+                                part.product && targets(t)[part.target],
+                                part.product?.finish,
+                                part.product?.diameter && part.product.diameter + '″',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </small>
+                          </div>
+                          <ChevronRight />
+                        </button>
+                      ))}
                     </div>
                   )}
                   {cat !== 0 && cat !== 6 && tool.options.length > 0 && (
@@ -1730,17 +1804,30 @@ function App() {
                   <i />
                   Auto
                 </button>
-                <span>
-                  {p.others?.length && quick.image
-                    ? t('Save to apply in Views', 'Enregistrez pour appliquer via Vues')
-                    : !connected
-                      ? t('Connect AI to render', 'Connectez une IA')
-                      : automatic
-                        ? p.others?.length
-                          ? t('This view only · Credits may apply', 'Vue active · Crédits possibles')
-                          : t('Edits can cost credits', 'Chaque rendu peut coûter des crédits')
-                        : t('Manual rendering', 'Rendu manuel')}
-                </span>
+                {matchingViews.length > 0 && quick.image ? (
+                  <button
+                    className="plain saveAndSync"
+                    onClick={() => {
+                      keepPreview()
+                      openViews('sync')
+                    }}
+                  >
+                    <Layers />
+                    {t('Save & apply to views…', 'Enregistrer et appliquer aux vues…')}
+                  </button>
+                ) : (
+                  <span>
+                    {syncMode
+                      ? t('Choose views before rendering', 'Choix des vues avant le rendu')
+                      : !connected
+                        ? t('Connect AI to render', 'Connectez une IA')
+                        : automatic
+                          ? p.others?.length
+                            ? t('This view only · Credits may apply', 'Vue active · Crédits possibles')
+                            : t('Edits can cost credits', 'Chaque rendu peut coûter des crédits')
+                          : t('Manual rendering', 'Rendu manuel')}
+                  </span>
+                )}
                 {count > 0 && connected && !quick.image && (
                   <button
                     className="plain inspectRender"
@@ -1753,22 +1840,35 @@ function App() {
                   </button>
                 )}
               </div>
-              <button
-                className="primary wide"
-                disabled={!count || !ready || loading || quick.loading || area.pending}
-                onClick={renderSelection}
-              >
-                <Aperture />
-                {area.pending
-                  ? t('Finding the car…', 'Repérage de la voiture…')
-                  : quick.image
-                    ? t('Save version', 'Enregistrer la version')
-                    : quick.loading
-                      ? t('Rendering…', 'Rendu en cours…')
-                      : directRender
-                        ? t('Render now', 'Générer maintenant')
-                        : t('Review changes', 'Vérifier les choix')}
-              </button>
+              {syncMode ? (
+                <button
+                  className="primary wide syncShortcut"
+                  disabled={busy || loading || quick.loading}
+                  onClick={() => openViews(syncMode)}
+                >
+                  <Layers />
+                  {syncMode === 'sync'
+                    ? t('Apply to other views', 'Appliquer aux autres vues')
+                    : t('Use a look from another view', 'Reprendre le style d’une vue')}
+                </button>
+              ) : (
+                <button
+                  className="primary wide"
+                  disabled={!count || !ready || loading || quick.loading || area.pending}
+                  onClick={renderSelection}
+                >
+                  <Aperture />
+                  {area.pending
+                    ? t('Finding the car…', 'Repérage de la voiture…')
+                    : quick.image
+                      ? t('Save version', 'Enregistrer la version')
+                      : quick.loading
+                        ? t('Rendering…', 'Rendu en cours…')
+                        : directRender
+                          ? t('Render now', 'Générer maintenant')
+                          : t('Review changes', 'Vérifier les choix')}
+                </button>
+              )}
             </div>
           </section>
         </div>
@@ -1777,7 +1877,10 @@ function App() {
       <Dialog.Root
         open={!!dialog}
         onOpenChange={(v) => {
-          if (!v && !busy && !loading) open(dialog === 'ai' ? returnDialog : '')
+          if (!v && !busy && !loading) {
+            if (dialog === 'importPhoto' && source.profile) source.back()
+            else open(dialog === 'ai' ? returnDialog : '')
+          }
         }}
       >
         <Dialog.Portal>
@@ -1787,10 +1890,16 @@ function App() {
               if (document.querySelector('[role=listbox],[role=menu]')) e.preventDefault()
             }}
             aria-describedby={undefined}
-            className={'modal ' + dialog}
+            className={
+              'modal ' + dialog + (dialog === 'importPhoto' && source.profile ? ' profileStep' : '')
+            }
           >
             <div className="heading row">
-              <Dialog.Title>{headings[dialog]}</Dialog.Title>
+              <Dialog.Title>
+                {dialog === 'importPhoto' && source.profile
+                  ? t('Vehicle details', 'Fiche du véhicule')
+                  : headings[dialog]}
+              </Dialog.Title>
               <Dialog.Close className="plain square" title={t('Close', 'Fermer')} disabled={busy}>
                 <X />
               </Dialog.Close>
@@ -1842,6 +1951,38 @@ function App() {
                   }}
                 />
               </div>
+            )}
+            {dialog === 'changeArea' && (
+              <>
+                {quick.image && <img className="banner" alt="" src={quick.image} />}
+                <p>
+                  {quick.image
+                    ? t(
+                        'Changing the edit area returns to the base photo with your settings. Save this render in Versions to keep it.',
+                        'Le changement de zone reprend la photo de départ avec vos réglages. Enregistrez ce rendu dans Versions pour le garder.',
+                      )
+                    : t(
+                        'Changing modes removes the brush strokes. Your other settings stay the same.',
+                        'Le changement de mode efface les coups de pinceau. Les autres réglages restent identiques.',
+                      )}
+                </p>
+                {quick.image && (
+                  <button className="primary wide" onClick={() => applyArea(pendingArea, true)}>
+                    <Save />
+                    {t('Save version & continue', 'Enregistrer la version et continuer')}
+                  </button>
+                )}
+                <div className="row gap-2">
+                  <button className="grow" onClick={() => open('')}>
+                    {t('Cancel', 'Annuler')}
+                  </button>
+                  <button className="grow" onClick={() => applyArea(pendingArea)}>
+                    {quick.image
+                      ? t('Continue without saving', 'Continuer sans enregistrer')
+                      : t('Clear area', 'Effacer la zone')}
+                  </button>
+                </div>
+              </>
             )}
             {dialog === 'deleteVersion' && p.versions[deleting] && (
               <>
@@ -1901,17 +2042,20 @@ function App() {
               </div>
             )}
             {dialog === 'prepareViews' && <SceneBatch t={t} batch={batch} close={() => open('')} />}
-            {dialog === 'importPhoto' && (
-              <PhotoImport
-                t={t}
-                source={source}
-                connected={connected}
-                connect={() => {
-                  resume('importPhoto')
-                  open('ai')
-                }}
-                provider={AI}
-              />
+            {(dialog === 'importPhoto' || (dialog === 'ai' && returnDialog === 'importPhoto')) && (
+              <div hidden={dialog !== 'importPhoto'}>
+                <PhotoImport
+                  modelProvider={provider}
+                  t={t}
+                  source={source}
+                  connected={connected}
+                  connect={() => {
+                    resume('importPhoto')
+                    open('ai')
+                  }}
+                  provider={AI}
+                />
+              </div>
             )}
             {dialog === 'parts' && (
               <PartsStudio

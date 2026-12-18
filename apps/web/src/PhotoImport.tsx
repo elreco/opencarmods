@@ -1,4 +1,6 @@
 import { pasteKey, selectionError, useMediaInput } from './useMediaInput'
+import { CarProfile } from './CarProfile'
+import type { Provider } from './ai'
 import { PhotoType } from './PhotoType'
 import { isMovie } from './viewVideo'
 import { Choice } from './Choice'
@@ -6,6 +8,8 @@ import { scenes } from './Scene'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
+  ArrowLeft,
+  ScanLine,
   Camera,
   Check,
   ClipboardPaste,
@@ -15,26 +19,26 @@ import {
   LoaderCircle,
   LockKeyhole,
   RotateCw,
+  Trash2,
   Plus,
   X,
 } from 'lucide-react'
-import { photoAccept, collect, newView, viewsOf } from './views'
-import { maxViews, type View } from './storage'
+import { photoAccept, collect, newView, viewsOf, withViews } from './views'
+import { maxViews, type View, type Vehicle } from './storage'
 import { canvas, picture } from './images'
 import { demo, restore, uid, type Project } from './storage'
 import type { Translate } from './options'
 import './import.css'
 
+type Photo = { image: string; interior: boolean; turns: number; areas?: Vehicle['protectedAreas'] }
 type Selection = {
-  interior: boolean
-  image: string
+  vehicle?: Vehicle
+  photos: Photo[]
+  active: number
   name: string
-  size: string
-  turns: number
   scene: number
-  extras: View[]
 }
-async function rotated(picked: Selection) {
+async function rotated(picked: Photo) {
   let image = picked.image
   if (picked.turns) {
     const src = await picture(image)
@@ -51,39 +55,45 @@ export function usePhotoImport(
   t: Translate,
   dialog: string,
   open: (value: string) => void,
-  go: (p: Project, scene?: number, identify?: boolean) => void,
+  go: (p: Project, scene?: number) => void,
   enabled: boolean,
   connecting: boolean,
 ) {
   const [picked, select] = useState<Selection>()
   const [message, error] = useState('')
-  const [working, wait] = useState(false)
+  const [working, wait] = useState<'adding' | 'creating' | 'profile' | ''>('')
+  const [profile, review] = useState('')
+  const queued = useRef<File[][]>([])
   const reading = useRef<AbortController | null>(null)
   const serial = useRef(0)
   const file = useRef<HTMLInputElement>(null)
-  const allowed = enabled && (!dialog || dialog === 'importPhoto' || dialog === 'garage')
+  const allowed = enabled && !profile && (!dialog || dialog === 'importPhoto' || dialog === 'garage')
   useEffect(() => {
     if (dialog !== 'importPhoto' && !connecting) {
       reading.current?.abort()
+      reading.current = null
       serial.current++
-      select(undefined)
+      queued.current = []
+      review('')
       error('')
-      wait(false)
+      wait('')
     }
   }, [dialog, connecting])
   function show() {
     if (enabled) open('importPhoto')
   }
   async function prepare(list: FileList | File[]) {
-    if (!allowed || working || !list.length) return
+    if (!allowed || !list.length) return
+    if (working && working !== 'adding') return
+    if (working === 'adding' || reading.current) {
+      if (queued.current.length < maxViews) queued.current.push(Array.from(list))
+      return
+    }
     show()
     const seq = ++serial.current
     error('')
-    reading.current?.abort()
-    const controller = new AbortController()
-    reading.current = controller
     const files = Array.from(list)
-    const room = maxViews - (picked ? picked.extras.length + 1 : 0)
+    const room = maxViews - (picked?.photos.length ?? 0)
     const f = files[0]
     const archive = !picked && files.length === 1 && /\.opencarmods$/i.test(f.name)
     const problem = !archive && selectionError(files, room, t)
@@ -91,7 +101,9 @@ export function usePhotoImport(
       error(problem)
       return
     }
-    wait(true)
+    const controller = new AbortController()
+    reading.current = controller
+    wait(archive ? 'creating' : 'adding')
     try {
       if (archive) {
         const project = await restore(f)
@@ -104,27 +116,30 @@ export function usePhotoImport(
       } else {
         const fresh = await collect(files, room, controller.signal)
         if (seq !== serial.current) return
+        const photos = fresh.map((v) => ({
+          image: v.versions[0].image,
+          interior: !!v.interior,
+          turns: 0,
+        }))
         if (picked) {
-          select({ ...picked, extras: [...picked.extras, ...fresh] })
+          select(
+            (current) =>
+              current && {
+                ...current,
+                photos: [...current.photos, ...photos],
+                active: current.photos.length,
+              },
+          )
           return
         }
-        const [first, ...extras] = fresh
-        const image = first.versions[0].image
-        const img = await picture(image)
         const name = f.name.replace(/\.[^.]*$/, '').slice(0, 100)
-        if (seq === serial.current)
-          select({
-            interior: !!first.interior,
-            extras,
-            image,
-            name:
-              /^(image|blob|pasted-image|camera)$/i.test(name) || !name
-                ? t('My car', 'Ma voiture')
-                : name,
-            size: img.width + ' × ' + img.height,
-            turns: 0,
-            scene: 1,
-          })
+        select({
+          photos,
+          active: 0,
+          name:
+            /^(image|blob|pasted-image|camera)$/i.test(name) || !name ? t('My car', 'Ma voiture') : name,
+          scene: 1,
+        })
       }
     } catch {
       if (seq === serial.current)
@@ -150,43 +165,94 @@ export function usePhotoImport(
                   ),
         )
     } finally {
-      if (seq === serial.current) wait(false)
+      if (seq === serial.current) {
+        reading.current = null
+        wait('')
+      }
     }
   }
-  async function accept(scene = 0, identify = false) {
+  useEffect(() => {
+    if (working || !allowed || reading.current) return
+    const next = queued.current.shift()
+    if (next) void prepare(next)
+  })
+  async function showProfile() {
     if (!picked || working) return
     const seq = ++serial.current
-    wait(true)
+    wait('profile')
     try {
-      const image = await rotated(picked)
+      const image = await rotated(picked.photos[picked.active])
+      if (seq === serial.current) review(image)
+    } catch {
       if (seq === serial.current)
-        go(
+        error(t('Could not prepare this image.', 'Impossible de préparer cette image.'))
+    } finally {
+      if (seq === serial.current) wait('')
+    }
+  }
+  async function accept(scene = 0) {
+    if (!picked || working) return
+    const seq = ++serial.current
+    wait('creating')
+    try {
+      const all: View[] = []
+      for (const photo of picked.photos) {
+        all.push({
+          ...newView(await rotated(photo)),
+          interior: photo.interior,
+          areas: photo.areas,
+          protectedIndex: photo.areas?.length ? 0 : undefined,
+        })
+        if (seq !== serial.current) return
+      }
+      go(
+        withViews(
           {
             ...demo(),
             id: uid(),
             title: picked.name.trim() || t('My car', 'Ma voiture'),
-            others: picked.extras,
             defaultScene: scene || undefined,
-            interior: picked.interior,
-            versions: [{ image, name: 'Original' }],
-            index: 0,
+            vehicle: picked.vehicle,
           },
-          scene,
-          identify,
-        )
+          all,
+          picked.active,
+        ),
+        scene,
+      )
+      select(undefined)
     } catch {
       error(t('Could not prepare this image.', 'Impossible de préparer cette image.'))
     } finally {
-      if (seq === serial.current) wait(false)
+      if (seq === serial.current) wait('')
     }
   }
-  const { dragging, paste } = useMediaInput(allowed && !working, file, prepare, error, t)
+  const { dragging, paste } = useMediaInput(
+    allowed && (!working || working === 'adding'),
+    file,
+    prepare,
+    error,
+    t,
+  )
   const choose = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.currentTarget.files ?? [])
     e.currentTarget.value = ''
     if (files.length) void prepare(files)
   }
-  return { file, choose, prepare, show, dragging, working, message, picked, select, accept, paste }
+  return {
+    file,
+    choose,
+    show,
+    dragging,
+    working,
+    message,
+    picked,
+    select,
+    accept,
+    paste,
+    profile,
+    showProfile,
+    back: () => review(''),
+  }
 }
 
 export function PhotoImport({
@@ -195,48 +261,77 @@ export function PhotoImport({
   connected,
   connect,
   provider,
+  modelProvider,
 }: {
   t: Translate
   source: ReturnType<typeof usePhotoImport>
   connected: boolean
   connect: () => void
   provider: string
+  modelProvider: Provider
 }) {
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const { picked, working, select, accept, choose, message, paste } = source
   const browse = () => source.file.current?.click()
-  const count = picked ? picked.extras.length + 1 : 0
-  const exteriors = picked
-    ? Number(!picked.interior) + picked.extras.filter((v) => !v.interior).length
-    : 0
+  const count = picked?.photos.length ?? 0
+  const photo = picked?.photos[picked.active]
+  const exteriors = picked?.photos.filter((v) => !v.interior).length ?? 0
   const renders = picked?.scene ? exteriors : 0
-  async function activate(index: number, remove = false) {
-    if (!picked || !index) return
-    const others = picked.extras.slice()
-    const next = others[index - 1]
-    if (remove) others.splice(index - 1, 1)
-    else others[index - 1] = { ...newView(await rotated(picked)), interior: picked.interior }
-    const image = next.versions[0].image
-    const img = await picture(image)
-    select((current) =>
-      current !== picked
-        ? current
-        : {
-            ...picked,
-            interior: !!next.interior,
-            image,
-            size: img.width + ' × ' + img.height,
-            extras: others,
-            turns: 0,
-          },
-    )
+  const [dimensions, size] = useState([0, 0])
+  const activeThumb = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    activeThumb.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [picked?.active, count, source.profile])
+
+  function updatePhoto(patch: Partial<Photo>) {
+    if (!picked) return
+    select({
+      ...picked,
+      photos: picked.photos.map((v, i) => (i === picked.active ? { ...v, ...patch } : v)),
+    })
   }
+  function removePhoto() {
+    if (!picked) return
+    const photos = picked.photos.filter((_, i) => i !== picked.active)
+    select(photos.length ? { ...picked, photos, active: Math.max(0, picked.active - 1) } : undefined)
+  }
+  if (source.profile && picked && photo)
+    return (
+      <div className="importProfile">
+        <button className="plain returnPhotos" onClick={source.back}>
+          <ArrowLeft />
+          {t('Back to photos', 'Retour aux photos')} · {count}
+        </button>
+        <CarProfile
+          t={t}
+          provider={modelProvider}
+          src={source.profile}
+          vehicle={picked.vehicle ? { ...picked.vehicle, protectedAreas: photo.areas } : undefined}
+          connect={connect}
+          save={(vehicle, analyzed) => {
+            select({
+              ...picked,
+              vehicle: vehicle ? { ...vehicle, protectedAreas: undefined } : undefined,
+              photos: picked.photos.map((v, i) => ({
+                ...v,
+                areas: !vehicle
+                  ? undefined
+                  : i === picked.active && analyzed
+                    ? vehicle.protectedAreas
+                    : v.areas,
+              })),
+            })
+            source.back()
+          }}
+        />
+      </div>
+    )
   return (
     <div className="importFlow">
       <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={choose} />
       <input ref={gallery} type="file" hidden multiple accept={photoAccept} onChange={choose} />
-      {working ? (
+      {working && !picked ? (
         <div className="photoWait" role="status">
           <LoaderCircle className="rotor" />
           {t('Preparing views…', 'Préparation des vues…')}
@@ -248,48 +343,73 @@ export function PhotoImport({
               {message}
             </div>
           )}
-          {picked ? (
+          {picked && photo ? (
             <>
               <div className="importPreview">
                 <img
                   alt={t('Selected photo', 'Photo sélectionnée')}
-                  src={picked.image}
+                  src={photo.image}
+                  onLoad={({ currentTarget: img }) => size([img.naturalWidth, img.naturalHeight])}
                   style={{
-                    transform: 'rotate(' + picked.turns * 90 + 'deg)',
-                    ...(picked.turns % 2
+                    transform: 'rotate(' + photo.turns * 90 + 'deg)',
+                    ...(photo.turns % 2
                       ? { width: 'var(--preview-size, min(245px, 27dvh))', height: 'min(82vw, 48dvh)' }
                       : {}),
                   }}
                 />
                 <span>
-                  {picked.turns % 2 ? picked.size.split(' × ').reverse().join(' × ') : picked.size}
+                  {t('View ', 'Vue ')}
+                  {picked.active + 1} ·{' '}
+                  {(photo.turns % 2 ? [...dimensions].reverse() : dimensions).join(' × ')}
                 </span>
                 <button
                   aria-label={t('Rotate right', 'Pivoter à droite')}
                   data-tip={t('Rotate right', 'Pivoter à droite')}
-                  onClick={() => select({ ...picked, turns: (picked.turns + 1) % 4 })}
+                  disabled={working === 'profile'}
+                  onClick={() => updatePhoto({ areas: undefined, turns: (photo.turns + 1) % 4 })}
                 >
                   <RotateCw />
                 </button>
                 <button
                   className="removeSelected"
+                  disabled={!!working}
                   aria-label={t('Remove this view', 'Retirer cette vue')}
                   data-tip={t('Remove this view', 'Retirer cette vue')}
-                  onClick={() => (count > 1 ? activate(1, true) : select(undefined))}
+                  onClick={removePhoto}
                 >
                   <X />
                 </button>
               </div>
               <div className="importViewActions">
                 <b>
-                  {t('Views', 'Vues')} {count}/{maxViews}
+                  {t('Views', 'Vues')}{' '}
+                  <small>
+                    {count}/{maxViews}
+                  </small>
                 </b>
+                {count > 1 && (
+                  <button
+                    className="clearViews"
+                    disabled={!!working}
+                    aria-label={t('Clear all views', 'Retirer toutes les vues')}
+                    data-tip={t('Clear all views', 'Retirer toutes les vues')}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          t(
+                            'Remove all photos and start over?',
+                            'Retirer toutes les photos et recommencer ?',
+                          ),
+                        )
+                      )
+                        select(undefined)
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                )}
                 {count < maxViews && (
                   <>
-                    <button className="addMore" onClick={() => gallery.current?.click()}>
-                      <Plus />
-                      {t('Add views', 'Ajouter des vues')}
-                    </button>
                     <button
                       className="cameraMore"
                       aria-label={t('Take a photo', 'Prendre une photo')}
@@ -303,43 +423,73 @@ export function PhotoImport({
                       onClick={paste}
                     >
                       <ClipboardPaste />
+                      {t('Paste', 'Coller')}
                       <kbd>{pasteKey} + V</kbd>
                     </button>
                   </>
                 )}
               </div>
-              {!!picked.extras.length && (
+              <div className="importRail">
                 <div className="importSet">
-                  <small>
-                    {t(
-                      'Select a view to check its type.',
-                      'Sélectionnez une vue pour vérifier son type.',
-                    )}
-                  </small>
                   <div>
-                    {[{ ...newView(picked.image), interior: picked.interior }, ...picked.extras].map(
-                      (v, i) => (
-                        <button
-                          key={i}
-                          aria-pressed={!i}
-                          aria-label={t('View ', 'Vue ') + (i + 1)}
-                          onClick={() => activate(i)}
-                        >
-                          <img alt="" src={v.versions[0].image} />
-                          {v.interior && (
-                            <small className="insideTag">{t('Interior', 'Habitacle')}</small>
-                          )}
-                        </button>
-                      ),
-                    )}
+                    {picked.photos.map((v, i) => (
+                      <button
+                        key={i}
+                        aria-pressed={i === picked.active}
+                        ref={i === picked.active ? activeThumb : null}
+                        aria-label={t('View ', 'Vue ') + (i + 1)}
+                        onClick={() => select({ ...picked, active: i })}
+                      >
+                        <img
+                          alt=""
+                          className={v.turns % 2 ? 'turned' : undefined}
+                          src={v.image}
+                          style={{ transform: 'rotate(' + v.turns * 90 + 'deg)' }}
+                        />
+                        {v.interior && <small className="insideTag">{t('Interior', 'Intérieur')}</small>}
+                      </button>
+                    ))}
                   </div>
                 </div>
+                {count < maxViews && (
+                  <button
+                    className="addMore"
+                    aria-label={t('Add views', 'Ajouter des vues')}
+                    onClick={() => gallery.current?.click()}
+                  >
+                    {working === 'adding' ? (
+                      <>
+                        <LoaderCircle className="rotor" />
+                        <span role="status">{t('Adding…', 'Ajout…')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus />
+                        {t('Add', 'Ajouter')}
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+              <div className="viewTypeRow">
+                <b aria-live="polite">
+                  {t('View ', 'Vue ')}
+                  {picked.active + 1}
+                </b>
+                <PhotoType
+                  t={t}
+                  interior={photo.interior}
+                  change={(interior) => updatePhoto({ interior, areas: undefined })}
+                />
+              </div>
+              {photo.interior && (
+                <small className="interiorNote">
+                  {t(
+                    'Interior tools for this photo. No background change.',
+                    'Outils de l’habitacle pour cette photo. Son décor reste intact.',
+                  )}
+                </small>
               )}
-              <PhotoType
-                t={t}
-                interior={picked.interior}
-                change={(interior) => select({ ...picked, interior })}
-              />
               <label>
                 {t('Project name', 'Nom du projet')}
                 <input
@@ -351,20 +501,36 @@ export function PhotoImport({
               </label>
               {exteriors > 0 && (
                 <label>
-                  {t('Background', 'Décor')}
+                  <span>
+                    {t('Background', 'Décor')}{' '}
+                    <small aria-hidden="true">
+                      · {t('Exterior views only', 'Vues extérieures uniquement')}
+                    </small>
+                  </span>
                   <Choice value={picked.scene} onValueChange={(v) => select({ ...picked, scene: +v })}>
                     {scenes(t).map(([name], i) => (
                       <option key={i} value={i}>
                         {name}
-                        {i ? ' · ' + t('AI', 'IA') : ''}
+                        {i ? ' · ' + t('AI', 'IA') : ' · ' + t('No AI', 'Sans IA')}
                       </option>
                     ))}
                   </Choice>
                 </label>
               )}
-              {!picked.interior && (
-                <button type="button" className="identifyUpload" onClick={() => accept(0, true)}>
-                  {t('Identify vehicle from original', 'Identifier le véhicule sur l’original')}{' '}
+              {!photo.interior && (
+                <button
+                  type="button"
+                  className="identifyUpload"
+                  disabled={!!working}
+                  onClick={source.showProfile}
+                >
+                  <ScanLine />
+                  <span>
+                    {picked.vehicle
+                      ? picked.vehicle.make + ' ' + picked.vehicle.model
+                      : t('Vehicle details', 'Fiche du véhicule')}
+                  </span>
+                  <small>{picked.vehicle ? t('Edit', 'Modifier') : t('Optional', 'Facultatif')}</small>
                   <ArrowRight />
                 </button>
               )}
@@ -384,25 +550,19 @@ export function PhotoImport({
                 </small>
               )}
               <div className="row gap-2">
-                {renders > 0 ? (
-                  <button onClick={() => accept()}>{t('Use originals', 'Garder les originaux')}</button>
-                ) : (
-                  <button onClick={() => select(undefined)}>{t('Start over', 'Recommencer')}</button>
-                )}
                 <button
                   className="primary grow"
+                  disabled={!!working}
                   onClick={() =>
                     renders && !connected ? connect() : accept(renders ? picked.scene : 0)
                   }
                 >
-                  <Check />
+                  {working === 'creating' ? <LoaderCircle className="rotor" /> : <Check />}
                   {renders
                     ? connected
                       ? t('Create & render', 'Créer et générer') + ' · ' + renders
                       : t('Connect AI', 'Connecter une IA')
-                    : picked.extras.length
-                      ? t('Use views', 'Importer les vues')
-                      : t('Use photo', 'Utiliser la photo')}
+                    : t('Create project', 'Créer le projet')}
                 </button>
               </div>
             </>

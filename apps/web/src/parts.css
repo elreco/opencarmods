@@ -614,13 +614,15 @@
   width: 100%;
   min-width: 0;
 }
-.storeQuery input[type='search'] {
+.partsStudio .storeQuery > :is(button, input) {
+  box-sizing: border-box;
   height: 40px;
+  min-height: 40px;
+  margin: 0;
+}
+.storeQuery input[type='search'] {
   padding: 0 12px;
   font-size: 12px;
-}
-.storeQuery .primary {
-  height: 40px;
 }
 @media (max-width: 600px) {
   .modal form.storeQuery {
@@ -629,4 +631,29 @@
   .storeQuery .choice {
     grid-column: 1/-1;
   }
+}
+.installedParts {
+  gap: 7px;
+}
+.installedParts > small {
+  color: var(--sub);
+  font-weight: 550;
+}
+.installedParts > button {
+  text-align: left;
+  height: auto;
+  padding: 7px;
+  white-space: normal;
+  align-items: center;
+  gap: 10px;
+}
+.installedParts .refLabel small {
+  color: var(--sub);
+}
+.inspector .autoRow .saveAndSync {
+  margin-left: auto;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
+  color: var(--accent-text);
 }

@@ -221,6 +221,18 @@ test('Online stores search and apply the actual product image without a key', as
   const drawer = page.locator('.partsStudio')
   await drawer.getByText('Online stores').click()
   await expect(drawer.locator('.productCard')).toHaveCount(1)
+  for (const width of [1366, 375]) {
+    await page.setViewportSize({ width, height: 812 })
+    const rects = await drawer.locator('.storeQuery > :is(button,input)').evaluateAll((els) =>
+      els.map((el) => {
+        const { offsetHeight: height, offsetTop: top } = el as HTMLElement
+        return { height, top }
+      }),
+    )
+    expect(rects.map((r) => r.height)).toEqual([40, 40, 40])
+    expect(rects[1].top).toBe(rects[2].top)
+    if (width > 600) expect(rects[0].top).toBe(rects[1].top)
+  }
   await pick(drawer.getByLabel('Store', { exact: true }), 'rota')
   await drawer.getByLabel('Search store').fill('Sprint')
   await drawer.getByRole('button', { name: 'Search', exact: true }).click()

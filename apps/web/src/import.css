@@ -144,46 +144,125 @@
   bottom: auto;
 }
 .importFlow:has(.importPreview) {
-  gap: 10px;
   grid-template-columns: minmax(0, 1fr);
-}
-.importFlow:has(.importSet) {
-  --preview-size: clamp(125px, 92dvh - 545px, 245px);
+  --preview-size: clamp(125px, 92dvh - 538px, 245px);
   gap: 8px;
 }
-@media (max-width: 600px), (pointer: coarse) {
-  .importFlow:has(.importSet) {
-    --preview-size: clamp(115px, 92dvh - 602px, 245px);
-  }
-}
-.importFlow .importSet {
-  gap: 5px;
-}
-.importViewActions {
+.importViewActions,
+.viewTypeRow,
+.importRail {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
+}
+.importViewActions,
+.viewTypeRow {
   font-size: 12px;
 }
 .importViewActions b {
   margin-right: auto;
   white-space: nowrap;
 }
-.importViewActions button {
-  padding: 0 10px;
-  min-width: 34px;
+.importViewActions b small {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
 }
-.importViewActions .addMore {
+.importViewActions button {
+  padding: 0 6px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--sub);
+  height: 30px;
+  font-size: 11.5px;
+  gap: 6px;
+}
+.importRail .addMore {
+  flex: 0 0 78px;
+  height: 50px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0;
+  font-size: 11px;
+  border: 1px dashed #ffffff47;
+  color: #d5d5d9;
+  background: #ffffff04;
+}
+.importRail .addMore svg {
+  width: 17px;
+  height: 17px;
   color: var(--accent-text);
 }
-@media (max-width: 440px) {
-  .importViewActions button {
-    min-height: 40px;
-    padding: 0 6px;
-    gap: 4px;
-    font-size: 11px;
+.importRail .addMore:is(:hover, :focus-visible) {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.importRail .importSet {
+  max-width: 100%;
+}
+.importRail .importSet button {
+  overflow: hidden;
+  outline-offset: -2px;
+}
+.importRail .importSet button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.importRail .insideTag {
+  color: white;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.importRail .turned {
+  width: 42px;
+  height: 70px;
+  flex-shrink: 0;
+}
+.viewTypeRow {
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 4px;
+}
+.viewTypeRow .photoType {
+  width: 65%;
+  min-width: 195px;
+}
+.viewTypeRow button {
+  height: 30px;
+  padding: 0 7px;
+  gap: 6px;
+}
+.viewTypeRow b {
+  font-weight: 550;
+}
+.viewTypeRow:has(+ .interiorNote) {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.importFlow .interiorNote {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--edge);
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .importFlow:has(.importPreview) {
+    --preview-size: clamp(115px, 92dvh - 585px, 245px);
   }
-  .importViewActions b {
+  .importViewActions button {
+    height: 36px;
+  }
+  .viewTypeRow button {
+    height: 34px;
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+  .viewTypeRow .photoType {
+    min-width: 180px;
+  }
+  .viewTypeRow b {
     font-size: 11px;
   }
 }
@@ -273,4 +352,59 @@
 }
 .codexPane a {
   font-size: 12px;
+}
+.importFlow .identifyUpload {
+  background: transparent;
+  border: none;
+  padding: 0;
+  gap: 7px;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.importFlow .identifyUpload span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.identifyUpload small {
+  margin-left: auto;
+}
+.importFlow .identifyUpload:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent-text);
+}
+.importFlow .identifyUpload svg:first-child {
+  color: var(--sub);
+}
+.modal.importPhoto.profileStep {
+  width: min(720px, 94vw);
+}
+.importProfile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.importProfile .returnPhotos {
+  justify-self: start;
+  color: var(--accent-text);
+}
+.importProfile .fields label:last-child {
+  grid-column: 1/-1;
+}
+.importProfile .carProfile p {
+  margin: 0;
+  font-size: 12px;
+}
+.importProfile .fields input {
+  min-width: 0;
+  width: 100%;
+}
+.importProfile .row button {
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+}
+@media (max-width: 600px) {
+  .importProfile .fields input {
+    font-size: 16px;
+  }
 }

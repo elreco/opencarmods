@@ -1,3 +1,4 @@
+import { createLocalProject } from './pick'
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 test.use({ serviceWorkers: 'block' })
@@ -145,14 +146,16 @@ test('Vehicle analysis is opt-in and protects suggested areas on the analyzed ph
   await p.route('**/api/edit', (r) => r.fulfill({ json: { image: '/silver.webp' } }))
   await p.locator('.bar .upload').click()
   await p.locator('input[type=file]').first().setInputFiles('apps/web/public/gt3.webp')
-  await p.getByText('Identify vehicle from original').click()
+  await p.locator('.identifyUpload').click()
   expect(analysis).toBe(0)
   await p.getByText('Send & identify').click()
   await expect(p.getByLabel('Visible modifications')).toHaveValue('Wing')
   await expect(p.getByLabel('Current color')).toHaveValue('Orange')
   await expect(p.locator('.identityMap button')).toHaveCount(1)
   await p.getByText('Confirm vehicle').click()
-  await p.keyboard.press('Escape')
+  await expect(p.locator('.importFlow .identifyUpload')).toContainText('BMW M3')
+  await createLocalProject(p)
+  await expect(p.locator('.importPhoto')).toHaveCount(0)
   const sample = () =>
     p
       .locator('.picture img')

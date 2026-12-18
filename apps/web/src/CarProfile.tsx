@@ -29,7 +29,11 @@ export function CarProfile({
   const [error, setError] = useState('')
   const [busy, wait] = useState(false)
   const available = (Object.keys(visionModels) as Vision[]).filter(hasKey)
-  const [id, select] = useState(available.find((p) => p === provider) ?? available[0])
+  const [preferred, select] = useState<Vision>()
+  const id =
+    preferred && available.includes(preferred)
+      ? preferred
+      : (available.find((p) => p === provider) ?? available[0])
   const control = useRef<AbortController | null>(null)
   useEffect(() => () => control.current?.abort(), [])
   async function detect() {

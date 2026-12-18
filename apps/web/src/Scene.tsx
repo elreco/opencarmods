@@ -31,7 +31,7 @@ export function scenes(t: Translate) {
 }
 export async function renderScene(
   src: string,
-  mask: HTMLCanvasElement,
+  preserve: HTMLCanvasElement | null,
   id: number,
   t: Translate,
   provider: Provider,
@@ -39,10 +39,14 @@ export async function renderScene(
   signal: AbortSignal,
 ) {
   const names = scenes(t)
-  const prompt =
-    'Replace ONLY the environment around the existing car with ' +
-    names[id][1] +
-    '. Render the complete car and every visible tire with clean, realistic edges. Remove any listing banners outside the car. Keep every detail, framing, position, silhouette, scale, camera angle, perspective and light on the vehicle unchanged. Match the environment lighting to the original car. Realistic contact shadows below the same tires. No other cars, people, text or logos.'
+  const prompt = preserve
+    ? 'Replace ONLY the environment around the existing car with ' +
+      names[id][1] +
+      '. Render the complete car and every visible tire with clean, realistic edges. Remove any listing banners outside the car. Keep every detail, framing, position, silhouette, scale, camera angle, perspective and light on the vehicle unchanged. Match the environment lighting to the original car. Realistic contact shadows below the same tires. No other cars, people, text or logos.'
+    : 'Rephotograph the exact car in this image in ' +
+      names[id][1] +
+      '. Change only the surroundings and their lighting effects. Lock the camera, crop, perspective, vehicle position, scale and silhouette to the source. Keep all visible tires complete and in the same positions. Preserve the actual paint color, body panels, trim, wheels, glass, cabin, lights, badges, plate lettering and modifications. Do not redesign any part. ' +
+      'Relight the existing surfaces as one photograph. Replace reflections of the previous location on the hood, roof, windows, mirrors and trim with reflections of the new light sources following the panel curvature. Match exposure and white balance. Ground each tire with tight contact shadows and a natural underbody shadow. Match floor reflections to the surface. Remove listing banners outside the car. No halos, double edges, extra vehicles, people or added text.'
   const result = await generate(
     provider,
     [src],
@@ -56,10 +60,14 @@ export async function renderScene(
   const out = canvas(original.width, original.height),
     ctx = out.getContext('2d')!
   ctx.drawImage(background, 0, 0, out.width, out.height)
-  const fg = original.getContext('2d')!
-  fg.globalCompositeOperation = 'destination-in'
-  fg.drawImage(mask, 0, 0, out.width, out.height)
-  ctx.drawImage(original, 0, 0)
+  // A manual background edit explicitly promises to restore the green pixels.
+  // During automatic placement the model's light and reflections must survive.
+  if (preserve) {
+    const fg = original.getContext('2d')!
+    fg.globalCompositeOperation = 'destination-in'
+    fg.drawImage(preserve, 0, 0, out.width, out.height)
+    ctx.drawImage(original, 0, 0)
+  }
   signal.throwIfAborted()
   return {
     image: out.toDataURL('image/png'),

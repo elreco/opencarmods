@@ -393,6 +393,7 @@ export function Protection({
   reset,
   disable,
   flip,
+  disabled = false,
   review = false,
 }: {
   src: string
@@ -402,6 +403,7 @@ export function Protection({
   reset: () => void
   disable: () => void
   flip: () => void
+  disabled?: boolean
   review?: boolean
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -439,6 +441,7 @@ export function Protection({
   const controls = (
     <Menu.Root>
       <Menu.Trigger
+        disabled={disabled}
         aria-label={review ? (failed ? 'Options' : t('Adjust', 'Ajuster')) : label}
         title={label}
         className={review ? 'adjustArea' : 'glass protectionTrigger ' + (lines.length ? 'sel' : '')}

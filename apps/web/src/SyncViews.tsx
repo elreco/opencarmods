@@ -21,7 +21,8 @@ export function SyncViews({
   provider,
   connect,
   done,
-}: Shared & { done: () => void }) {
+  initialTarget,
+}: Shared & { done: () => void; initialTarget?: number }) {
   const all = viewsOf(p),
     current = p.activeView ?? 0,
     source = p.versions[p.index]
@@ -31,7 +32,6 @@ export function SyncViews({
   const include = refs.length + 2 <= max,
     unsupported = refs.length + 1 > max
   const images = include ? [...refs, source.image] : refs
-  const [picked, pick] = useState<number[]>([])
   const [error, warn] = useState(''),
     [progress, report] = useState(''),
     [finished, finish] = useState(false)
@@ -63,6 +63,11 @@ export function SyncViews({
       v.versions.length >= 100 ||
       !!v.draft?.lines?.length,
   )
+  const eligible = all.flatMap((_, i) => (i !== current && !blocked[i] ? [i] : []))
+  const [picked, pick] = useState<number[]>(() =>
+    initialTarget !== undefined && eligible.includes(initialTarget) ? [initialTarget] : [],
+  )
+  const allPicked = eligible.length === picked.length
   async function run() {
     if (!picked.length || busy || ctrl.current || unsupported) return
     if (!hasKey(provider)) return connect()
@@ -183,6 +188,16 @@ export function SyncViews({
           'Chaque rendu part du décor préparé de la vue ou de sa photo originale. Les brouillons restent séparés.',
         )}
       </p>
+      {eligible.length > 1 && (
+        <div className="viewBar">
+          <b>
+            {t('Selected views', 'Vues sélectionnées')} · {picked.length}/{eligible.length}
+          </b>
+          <button className="plain" disabled={busy} onClick={() => pick(allPicked ? [] : eligible)}>
+            {allPicked ? t('Deselect all', 'Tout désélectionner') : t('Select all', 'Tout sélectionner')}
+          </button>
+        </div>
+      )}
       <div className="viewGrid">
         {all.map((v, i) => {
           if (i === current || !!v.interior !== !!p.interior) return null
@@ -264,7 +279,7 @@ export function SyncViews({
           {progress}
           <button onClick={() => ctrl.current?.abort()}>{t('Stop', 'Arrêter')}</button>
         </div>
-      ) : finished ? (
+      ) : finished || !eligible.length ? (
         <button className="primary" onClick={done}>
           <Check />
           {t('View results', 'Voir les résultats')}

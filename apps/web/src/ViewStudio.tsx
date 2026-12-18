@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Camera,
+  Car,
   ClipboardPaste,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +18,8 @@ import {
 import { pasteKey, selectionError, useMediaInput } from './useMediaInput'
 import { maxViews, type Project } from './storage'
 import { photoAccept, collect, positions, selectedImage, viewLabel, viewsOf, withViews } from './views'
+import { CarSeat } from './PhotoType'
+import { isMovie } from './viewVideo'
 import { Choice } from './Choice'
 import { type Translate } from './options'
 import type { Choice as Model, Provider } from './ai'
@@ -24,7 +27,7 @@ import { SyncViews } from './SyncViews'
 import { unprepared } from './SceneBatch'
 import { scenes } from './Scene'
 import { Showroom } from './Showroom'
-export type ViewMode = 'grid' | 'show' | 'sync' | 'edit' | 'guide' | 'volume'
+export type ViewMode = 'grid' | 'show' | 'sync' | 'edit' | 'guide' | 'volume' | 'missing' | 'from'
 export type Shared = {
   p: Project
   t: Translate
@@ -103,6 +106,7 @@ export function ViewStudio(
   },
 ) {
   const { p, t, busy, wait, go, update, start } = props
+  const [from, setFrom] = useState<number>()
   const [mode, setMode] = useState(start),
     [error, warn] = useState(''),
     [deleting, remove] = useState<number>()
@@ -112,6 +116,8 @@ export function ViewStudio(
   const all = viewsOf(p),
     current = p.activeView ?? 0,
     room = maxViews - all.length
+  const missing = mode === 'missing'
+  const needCabin = !p.interior
   const names = positions(t)
   const next = () => names.findIndex((_, i) => !all.some((v) => v.angle === i))
   const [step, guide] = useState(next)
@@ -119,12 +125,15 @@ export function ViewStudio(
   function change(next: ViewMode) {
     warn('')
     remove(undefined)
+    if (next !== 'sync') setFrom(undefined)
     setMode(next)
     if (root.current) root.current.closest('.modal')!.scrollTop = 0
   }
   useEffect(() => () => reader.current?.abort(), [])
   async function add(files: File[], guided = false) {
     if (!files.length || busy || reader.current) return
+    if (missing && files.some(isMovie))
+      return warn(t('Choose a photo for this view.', 'Choisissez une photo pour cette vue.'))
     const problem = selectionError(files, room, t)
     if (problem) return warn(problem)
     const ctrl = new AbortController()
@@ -133,6 +142,11 @@ export function ViewStudio(
     warn('')
     try {
       const fresh = await collect(files, room, ctrl.signal)
+      if (missing) {
+        const views = fresh.map((view) => ({ ...view, interior: needCabin }))
+        go(withViews(p, [...all, ...views], all.length))
+        return
+      }
       if (guided) {
         fresh[0].angle = step
         fresh[0].interior = false
@@ -155,7 +169,13 @@ export function ViewStudio(
       wait(false)
     }
   }
-  const { dragging, paste } = useMediaInput(props.active && mode === 'grid' && !busy, file, add, warn, t)
+  const { dragging, paste } = useMediaInput(
+    props.active && (mode === 'grid' || (missing && room > 0)) && !busy,
+    file,
+    add,
+    warn,
+    t,
+  )
   useEffect(() => {
     if (error) root.current?.closest('.modal')?.scrollTo(0, 0)
   }, [error])
@@ -170,6 +190,8 @@ export function ViewStudio(
   const sameType = all.some((v, i) => i !== current && !!v.interior === !!p.interior)
   const title = {
     grid: '',
+    from: t('Choose a look', 'Choisir un style'),
+    missing: needCabin ? t('Interior', 'Intérieur') : t('Exterior', 'Extérieur'),
     edit: t('Organize', 'Organiser'),
     guide: t('Guided capture', 'Prise de vue guidée'),
     show: 'Showroom',
@@ -196,7 +218,7 @@ export function ViewStudio(
         type="file"
         multiple
         hidden
-        accept={photoAccept}
+        accept={missing ? 'image/*' : photoAccept}
         onChange={(e) => {
           void add(Array.from(e.target.files ?? []))
           e.target.value = ''
@@ -220,8 +242,102 @@ export function ViewStudio(
           {t('Preparing views…', 'Préparation des vues…')}
           <button onClick={() => reader.current?.abort()}>{t('Cancel', 'Annuler')}</button>
         </div>
+      ) : missing ? (
+        <div className="missingView">
+          {needCabin ? <CarSeat /> : <Car />}
+          <strong>
+            {needCabin
+              ? t('No interior photos yet', 'Aucune photo de l’habitacle')
+              : t('No exterior photos yet', 'Aucune photo extérieure')}
+          </strong>
+          {room > 0 ? (
+            <>
+              <p>
+                {needCabin
+                  ? t(
+                      'Add a photo of the seats, dashboard or steering wheel to edit the interior.',
+                      'Ajoutez une photo des sièges, du tableau de bord ou du volant pour modifier l’habitacle.',
+                    )
+                  : t(
+                      'Add a photo showing the whole car to edit the exterior.',
+                      'Ajoutez une photo de la voiture en entier pour modifier l’extérieur.',
+                    )}
+              </p>
+              <button className="primary" onClick={() => file.current?.click()}>
+                <Plus />
+                {needCabin
+                  ? t('Add interior photos', 'Ajouter des photos intérieures')
+                  : t('Add exterior photos', 'Ajouter des photos extérieures')}
+              </button>
+              <div className="viewLine">
+                <button className="captureMissing" onClick={() => camera.current?.click()}>
+                  <Camera />
+                  {t('Take a photo', 'Prendre une photo')}
+                </button>
+                <button className="pastePhoto" onClick={paste}>
+                  <ClipboardPaste />
+                  {t('Paste', 'Coller')}
+                  <kbd>{pasteKey} + V</kbd>
+                </button>
+              </div>
+              <small>
+                {t(
+                  'You can also drop photos here. No AI request on import.',
+                  'Vous pouvez aussi déposer des photos ici. Aucun envoi à l’IA.',
+                )}
+              </small>
+            </>
+          ) : (
+            <p>
+              {t(
+                'All 12 views are in use. Correct a photo type or free up a slot in Organize.',
+                'Les 12 vues sont utilisées. Corrigez un type de photo ou libérez une place dans Organiser.',
+              )}
+            </p>
+          )}
+          <button className="plain" onClick={() => change('edit')}>
+            <Settings2 />
+            {room
+              ? t('Correct a photo type', 'Corriger le type d’une photo')
+              : t('Organize views', 'Organiser les vues')}
+          </button>
+        </div>
+      ) : mode === 'from' ? (
+        <>
+          <p>
+            {t(
+              'Select a saved look from another angle. You can review the target views before rendering.',
+              'Choisissez un rendu enregistré sous un autre angle. Vous pourrez vérifier les vues avant de lancer le rendu.',
+            )}
+          </p>
+          <div className="viewGrid lookSources">
+            {all.map((v, i) =>
+              i !== current && !!v.interior === !!p.interior && v.versions[v.index].recipe ? (
+                <button
+                  key={i}
+                  onClick={() => {
+                    setFrom(i)
+                    change('sync')
+                  }}
+                >
+                  <img src={selectedImage(v)} alt="" />
+                  <span>{viewLabel(v, i, t)}</span>
+                  <small>{v.versions[v.index].name}</small>
+                </button>
+              ) : null,
+            )}
+          </div>
+        </>
       ) : mode === 'sync' ? (
-        <SyncViews {...props} done={() => change('grid')} />
+        <SyncViews
+          {...props}
+          p={from === undefined ? p : withViews(p, all, from)}
+          initialTarget={from === undefined ? undefined : current}
+          update={
+            from === undefined ? update : (next) => update(withViews(next, viewsOf(next), current))
+          }
+          done={() => change('grid')}
+        />
       ) : mode === 'show' || mode === 'volume' ? (
         <Showroom {...props} mode={mode} volume={() => change('volume')} />
       ) : mode === 'guide' ? (
@@ -276,8 +392,8 @@ export function ViewStudio(
         <>
           <p>
             {t(
-              'Set the order for playback. Angle names are optional.',
-              'Choisissez l’ordre de lecture. Les noms des angles sont facultatifs.',
+              'Choose exterior, interior or a specific exterior angle for each photo.',
+              'Choisissez extérieur, intérieur ou un angle extérieur pour chaque photo.',
             )}
           </p>
           {all.map((v, i) => (
@@ -315,11 +431,8 @@ export function ViewStudio(
                   update(withViews(p, copy))
                 }}
               >
-                <option value="">
-                  {t('View ', 'Vue ')}
-                  {i + 1}
-                </option>
-                <option value="interior">{t('Interior', 'Habitacle')}</option>
+                <option value="">{t('Exterior', 'Extérieur')}</option>
+                <option value="interior">{t('Interior', 'Intérieur')}</option>
                 {names.map((name, j) => (
                   <option value={j} key={j} disabled={all.some((w, k) => k !== i && w.angle === j)}>
                     {name}

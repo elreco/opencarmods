@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { pick } from './pick'
+import { pick, createLocalProject } from './pick'
 test.use({ serviceWorkers: 'block' })
 test.beforeEach(async ({ page }) => {
   await page.route('https://openrouter.ai/**', (r) => r.fulfill({ json: { data: [] } }))
@@ -12,7 +12,7 @@ const photos = ['silver', 'wheels', 'gt3'].map((n) => 'apps/web/public/' + n + '
 async function load(p: Page) {
   await p.locator('.bar .upload').click()
   await p.locator('input[type=file]').first().setInputFiles(photos)
-  await p.getByText('Use originals', { exact: true }).click()
+  await createLocalProject(p)
   await expect(p.locator('.openViews')).toContainText('1/3')
 }
 test('View histories, guide, local garage and project roundtrip', async ({ page: p }) => {
@@ -120,10 +120,8 @@ test('Multi-view renders require approval and cache a successful angle before an
   await p.locator('.autoPreview input').uncheck()
   await p.getByText('Send & generate').click()
   await expect(p.locator('.strip .chosen')).toHaveText('Emerald Green', { timeout: 12000 })
-  await p.locator('.openViews').click()
-  await p.locator('.syncOpen').click()
-  await p.locator('.viewGrid button').first().click()
-  await p.locator('.viewGrid button').last().click()
+  await p.locator('.syncShortcut').click()
+  await p.getByText('Select all', { exact: true }).click()
   expect(calls.length).toBe(1)
   await p.getByText('Generate views · 2').click()
   await expect(p.locator('.viewsPanel [role=alert]')).toContainText('Render failed', { timeout: 36000 })
@@ -188,20 +186,34 @@ test('Project and views accept multiple batches, clipboard images and drops with
     )
   await expect(p.locator('.studioActions button')).toHaveText(['Style Studio', 'Garage', 'Shop'])
   await p.getByRole('button', { name: 'New project' }).click()
-  await p.locator('input[type=file]').first().setInputFiles(photos[0])
+  await p.locator('input[type=file]').first().setInputFiles(photos[2])
   await p.getByLabel('Project name').fill('Three angles')
+  await p.locator('.identifyUpload').click()
+  await p.keyboard.press('Escape')
+  await expect(p.getByLabel('Project name')).toHaveValue('Three angles')
   await send('paste')
   await expect(p.locator('.importSet button')).toHaveCount(2, { timeout: 10000 })
+  const thumbs = p.locator('.importSet button')
+  await expect(thumbs.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.locator('.importPreview img')).toHaveAttribute(
+    'src',
+    (await thumbs.nth(1).locator('img').getAttribute('src'))!,
+  )
+  await p.locator('.importFlow .photoType').getByText('Interior', { exact: true }).click()
+  await expect(thumbs.first().locator('.insideTag')).toHaveCount(0)
+  await expect(thumbs.nth(1).locator('.insideTag')).toHaveCount(1)
+  await expect(p.locator('.renderCount')).toContainText('1 exterior view')
   const picker = p.waitForEvent('filechooser')
   await p.locator('.addMore').click()
   await (await picker).setFiles(photos[1])
   await expect(p.locator('.importSet button')).toHaveCount(3)
   await send('drop')
-  await expect(p.locator('.importSet button')).toHaveCount(4)
+  await expect(p.locator('.importSet button')).toHaveCount(4, { timeout: 15000 })
   await p.locator('.removeSelected').click()
   await expect(p.locator('.importSet button')).toHaveCount(3)
+  await thumbs.first().click()
   await expect(p.getByLabel('Project name')).toHaveValue('Three angles')
-  await p.getByText('Use originals', { exact: true }).click()
+  await createLocalProject(p)
   const compare = p.locator('.compareView')
   await expect(compare).toBeDisabled()
   await expect(p.locator('.openViews')).toContainText('1/3')
@@ -252,7 +264,9 @@ test('Private garage automatically prepares only exterior photos and Compare sta
   await p.getByText('Create & render · 2').click()
   await expect(p.locator('.modal')).toHaveCount(0, { timeout: 25000 })
   expect(requests).toHaveLength(2)
-  expect(requests.every((x) => x.includes('premium private garage'))).toBeTruthy()
+  expect(
+    requests.every((x) => x.includes('premium private garage') && x.includes('Relight')),
+  ).toBeTruthy()
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
   const next = p.locator('.viewSwitch button').last()
   const before = await next.boundingBox()
@@ -267,4 +281,126 @@ test('Private garage automatically prepares only exterior photos and Compare sta
   await p.reload()
   await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
   expect(requests).toHaveLength(2)
+})
+test('Uncertain garage framing retains the paid render but opens the original', async ({
+  page: p,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium')
+  let calls = 0
+  await p.route('**/assets/car.worker-*.js', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body: `self.onmessage=({data})=>{
+    if(Array.isArray(data))return self.postMessage([0])
+    let left=${calls ? 175 : 40}
+    for(let i=0;i<data.width*data.height;i++) data.data[i*4+3]=i%data.width>left&&i%data.width<left+260&&i/data.width>90&&i/data.width<250?255:0
+    self.postMessage(data)
+  }`,
+    }),
+  )
+  await p.route('**/api/edit', async (r) => {
+    calls++
+    await r.fulfill({ json: { image: '/gt3.webp' } })
+  })
+  await p.locator('.bar .upload').click()
+  await p.locator('input[type=file]').first().setInputFiles(photos[0])
+  await p.locator('.importFlow .primary.grow').click()
+  await p.locator('.providers').getByText('OpenAI', { exact: true }).click()
+  await p.locator('input[type=password]').fill('test-only')
+  await p.getByText('Use this connection').click()
+  await p.getByText('Create & render · 1').click()
+  await expect(p.locator('.prepareViews [role=alert]')).toContainText('Framing uncertain', {
+    timeout: 20000,
+  })
+  await p.getByText('View project').click()
+  await expect(p.locator('.strip .chosen')).toHaveText('Original')
+  await p.locator('.strip').getByText('Private garage').click()
+  await expect(p.locator('.strip .chosen')).toHaveText('Private garage')
+  expect(calls).toBe(1)
+})
+test('The cabin tab opens a missing view state and switches photos without reclassifying the exterior', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 375, height: 812 })
+  let calls = 0
+  await p.route('**/api/edit', (r) => {
+    calls++
+    return r.abort()
+  })
+  await p.locator('.bar .upload').click()
+  await p.locator('input[type=file]').first().setInputFiles(photos[0])
+  await createLocalProject(p)
+  await p.getByTitle('Emerald Green', { exact: true }).click()
+  const tabs = p.locator('.eyebrow .photoType')
+  const inside = tabs.getByRole('button', { name: 'Interior' })
+  const outside = tabs.getByRole('button', { name: 'Exterior' })
+  await inside.click()
+  await expect(p.locator('.missingView')).toContainText('No interior photos yet')
+  await expect(p.locator('.missingView .captureMissing')).toBeVisible()
+  await p.keyboard.press('Escape')
+  await expect(outside).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.locator('.chips')).toContainText('Emerald Green')
+  await inside.click()
+  await p.locator('.viewsPanel input[multiple]').setInputFiles(photos[1])
+  await expect(inside).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 })
+  await expect(p.locator('.openViews')).toContainText('2/2')
+  await expect(p.locator('.materialGrid')).toBeVisible()
+  await outside.click()
+  await expect(p.locator('.openViews')).toContainText('1/2')
+  await expect(p.locator('.chips')).toContainText('Emerald Green')
+  await inside.click()
+  await expect(p.locator('.openViews')).toContainText('2/2')
+  expect(calls).toBe(0)
+})
+test('Saved product settings follow synchronized photos and stay out of pending edits', async ({
+  page: p,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium')
+  test.setTimeout(80000)
+  let calls = 0
+  await p.route('**/assets/car.worker-*.js', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body: `self.onmessage=({data})=>{
+ if(Array.isArray(data))return self.postMessage([0,0,0])
+ for(let i=0;i<data.width*data.height;i++)data.data[i*4+3]=i%data.width>80&&i%data.width<400&&i/data.width>90&&i/data.width<250?255:0
+ self.postMessage(data)
+ }`,
+    }),
+  )
+  await p.route('**/api/edit', async (r) => {
+    calls++
+    await r.fulfill({ json: { image: '/gt3.webp' } })
+  })
+  await load(p)
+  await p.locator('.connect').click()
+  await p.getByText('OpenAI', { exact: true }).click()
+  await p.locator('input[type=password]').fill('test-only')
+  await p.getByText('Use this connection').click()
+  await p.locator('.listLink').click()
+  const shop = p.locator('.partsStudio')
+  await pick(shop.getByLabel('Brand', { exact: true }), '3M')
+  await shop.locator('.productCard').first().click()
+  await shop.getByText('Try on my car').click()
+  await p.locator('.autoToggle').click()
+  await p.locator('.saveAndSync').click({ timeout: 20000 })
+  await expect(p.locator('.viewSource')).toContainText('3M')
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.installedParts')).toContainText('3M')
+  await expect(p.locator('.chip')).toHaveCount(0)
+  await p.getByLabel('Next view', { exact: true }).click()
+  await expect(p.locator('.installedParts')).toHaveCount(0)
+  await p.locator('.syncShortcut').click()
+  await p.locator('.lookSources button').first().click()
+  await expect(p.locator('.viewGrid button[aria-pressed=true]')).toHaveCount(1)
+  expect(calls).toBe(1)
+  await p.getByText('Generate views · 1').click()
+  await p.getByText('View results', { exact: true }).click({ timeout: 15000 })
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.openViews')).toContainText('2/3')
+  await expect(p.locator('.installedParts')).toContainText('3M')
+  await expect(p.locator('.chip')).toHaveCount(0)
+  expect(calls).toBe(2)
 })
