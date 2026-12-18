@@ -18,9 +18,10 @@ const binary = (bytes: Uint8Array) =>
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '')
-export async function authorize() {
+export async function authorize(model: string) {
   const verifier = binary(crypto.getRandomValues(new Uint8Array(48)))
   sessionStorage.setItem('verifier', verifier)
+  sessionStorage.setItem('openrouterModel', model)
   const challenge = binary(
     new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))),
   )
@@ -39,6 +40,8 @@ export async function callback() {
   if (!code || !verifier) return false
   history.replaceState(null, '', '/')
   sessionStorage.removeItem('verifier')
+  const selected = sessionStorage.getItem('openrouterModel')
+  sessionStorage.removeItem('openrouterModel')
   const r = await fetch(root + '/auth/keys', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -46,27 +49,30 @@ export async function callback() {
   })
   const { key } = await r.json()
   if (!key) throw Error()
+  if (selected) models.openrouter = selected
   keys.openrouter = key
   return true
 }
 export type Choice = { id: string; name: string; max: number; cost?: number; ratios: string[] }
 export async function catalog(): Promise<Choice[]> {
-  const r = await fetch(root + '/images/models')
+  const r = await fetch(root + '/images/models', { signal: AbortSignal.timeout(10000) })
+  if (!r.ok) throw Error('Catalog unavailable')
   const { data } = await r.json()
   return data
     .filter(
       (m: any) =>
-        m.architecture.input_modalities.includes('image') &&
+        m.architecture?.input_modalities?.includes('image') &&
         m.supported_parameters?.input_references?.max > 0 &&
         m.input_image_role !== 'reference',
     )
     .map((m: any) => ({
       id: m.id,
-      name: m.name,
+      name: m.name || m.id,
       max: m.supported_parameters.input_references.max,
       cost: Number(m.pricing?.image),
       ratios: m.supported_parameters.aspect_ratio?.values || [],
     }))
+    .sort((a: Choice, b: Choice) => a.name.localeCompare(b.name))
 }
 export async function estimate(model: string) {
   const response = await fetch(root + '/images/models/' + model + '/endpoints')
@@ -83,8 +89,8 @@ export async function estimate(model: string) {
     String(price.unit)
   )
 }
-export function previewModel(provider: Provider) {
-  if (provider === 'openai' && models.openai.startsWith('gpt-image-')) return models.openai
+export function previewModel(provider: Provider, selected = models[provider]) {
+  if (provider === 'openai' && selected.startsWith('gpt-image-')) return selected
   if (provider === 'gemini') return 'gemini-3.1-flash-image'
   if (provider === 'openrouter') return 'google/gemini-3.1-flash-image'
 }

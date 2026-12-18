@@ -25,6 +25,8 @@ Preview size and stance are visual approximations. Check physical fitment indepe
 
 ## Bring your own AI
 
+Open **Connect AI**, choose a provider and select a model. The hint tells you which model handles previews. OpenRouter loads a live catalog with a built-in fallback. Your selection survives the authorization redirect. Other providers use curated lists, and access depends on your account.
+
 | Connection | How it works |
 | --- | --- |
 | [OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth) | OAuth with PKCE or an API key in the tab. Browser requests go directly to OpenRouter. The model list comes from its image catalog. |

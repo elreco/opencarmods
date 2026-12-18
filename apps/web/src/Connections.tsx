@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Check, KeyRound, ExternalLink } from 'lucide-react'
-import { keys, bridge, models, providers, authorize, catalog, type Choice, type Provider } from './ai'
+import { Check, KeyRound, ExternalLink, ChevronDown } from 'lucide-react'
+import {
+  keys,
+  bridge,
+  models,
+  providers,
+  previewModel,
+  authorize,
+  catalog,
+  type Choice,
+  type Provider,
+} from './ai'
+import { modelOptions } from './modelOptions'
 import type { Translate } from './options'
 export function Connections({
   t,
@@ -25,7 +36,11 @@ export function Connections({
     [value, input] = useState(''),
     [model, choose] = useState(models[active]),
     [pending, wait] = useState(false),
-    [custom, allow] = useState(false)
+    [custom, allow] = useState(false),
+    [fetching, setFetching] = useState(false)
+  const options = modelOptions(id, list)
+  const listed = options.some((option) => option.id === model)
+  const unavailable = id === 'openrouter' && list.length > 0 && !listed
   useEffect(() => {
     fetch('/api/providers')
       .then((r) => r.json())
@@ -38,11 +53,47 @@ export function Connections({
       .catch(() => {})
   }, [])
   useEffect(() => {
+    if (id !== 'openrouter' || list.length) return
+    let current = true
+    setFetching(true)
+    catalog()
+      .then((items) => {
+        if (current) setList(items)
+      })
+      .catch(() => {}) // The bundled models remain selectable offline.
+      .finally(() => {
+        if (current) setFetching(false)
+      })
+    return () => {
+      current = false
+    }
+  }, [id, list.length, setList])
+  function modelNote() {
+    if (unavailable)
+      return t(
+        'Model unavailable. Choose a different model.',
+        'Modèle indisponible. Choisissez un autre modèle.',
+      )
+    if (id === 'claude')
+      return t(
+        'Claude refines the instructions. Choose a separate image provider for rendering.',
+        'Claude affine la consigne. Choisissez un autre fournisseur pour le rendu.',
+      )
+    if (id === 'custom') return t('Model configured by the host.', 'Modèle configuré par l’hébergeur.')
     if (id === 'openrouter' && !list.length)
-      catalog()
-        .then(setList)
-        .catch(() => notify('OpenRouter offline'))
-  }, [id])
+      return fetching
+        ? t('Loading the full catalog…', 'Chargement du catalogue complet…')
+        : t(
+            'Built-in list · OpenRouter catalog unavailable.',
+            'Liste intégrée · Catalogue OpenRouter indisponible.',
+          )
+    if (previewModel(id, model) === model)
+      return t('Used for previews and final renders.', 'Utilisé pour les aperçus et les rendus finaux.')
+    return t(
+      'Final render only. Previews use Gemini 3.1 Flash Image.',
+      'Rendu final uniquement. Aperçus avec Gemini 3.1 Flash Image.',
+    )
+  }
   async function connect() {
     wait(true)
     try {
@@ -103,7 +154,11 @@ export function Connections({
       </div>
       {id === 'openrouter' && (
         <>
-          <button className="wide primary" disabled={saving || pending} onClick={authorize}>
+          <button
+            className="wide primary"
+            disabled={saving || pending || unavailable}
+            onClick={() => authorize(model)}
+          >
             {t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
             <ExternalLink />
           </button>
@@ -129,31 +184,33 @@ export function Connections({
           </a>
         </>
       ) : (
-        <>
-          <label>
-            {t('Model', 'Modèle')}
-            {id === 'openrouter' && list.length ? (
-              <select value={model} onChange={(e) => choose(e.target.value)}>
-                {!list.find((c) => c.id === model) && <option>{model}</option>}
-                {list.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input value={model} onChange={(e) => choose(e.target.value)} />
-            )}
-          </label>
-          {id === 'claude' && (
-            <p>
-              {t(
-                'Claude reviews your photo and refines the instructions. Choose a separate image provider for rendering.',
-                'Claude analyse la photo et affine la consigne. Choisissez un fournisseur d’images séparé pour le rendu.',
+        <div className="modelPicker">
+          <label htmlFor="connectionModel">{t('Model', 'Modèle')}</label>
+          <div className="modelSelect">
+            <select
+              id="connectionModel"
+              value={model}
+              disabled={pending}
+              onChange={(e) => choose(e.target.value)}
+              aria-describedby="modelNote"
+            >
+              {!listed && (
+                <option value={model} disabled={unavailable}>
+                  {model}
+                </option>
               )}
-            </p>
-          )}
-        </>
+              {options.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" />
+          </div>
+          <small id="modelNote" role="status">
+            {modelNote()}
+          </small>
+        </div>
       )}
       <label>
         {id === 'codex'
@@ -196,7 +253,7 @@ export function Connections({
         )}
         <button
           className="primary grow"
-          disabled={pending || (!value.trim() && !keys[id]) || !model.trim()}
+          disabled={pending || unavailable || (!value.trim() && !keys[id]) || !model.trim()}
           onClick={connect}
         >
           <KeyRound />

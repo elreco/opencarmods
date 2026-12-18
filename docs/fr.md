@@ -24,7 +24,9 @@ Ouvrez **Vérifier les choix**. Le studio construit automatiquement les instruct
 
 Vous pouvez aussi utiliser le **Transfert manuel vers ChatGPT**. Vérifiez séparément les dimensions et la compatibilité des pièces sur le véhicule réel.
 
-- **OpenRouter** propose une connexion directe ou une clé personnelle, puis le choix du modèle.
+Dans **Connecter une IA**, choisissez le fournisseur puis le modèle dans la liste. Une indication précise quel modèle traite les aperçus. Les modèles accessibles dépendent de votre compte.
+
+- **OpenRouter** charge son catalogue en direct et propose une liste de secours si le chargement échoue. La connexion par redirection conserve votre choix. Vous pouvez aussi utiliser une clé personnelle.
 - **OpenAI et Gemini** utilisent une clé API personnelle. Le relais du site transmet la clé et les images sans les conserver.
 - **Claude** aide à préciser les instructions. Le rendu nécessite un fournisseur d’images.
 - **ChatGPT via Codex** utilise un connecteur facultatif sur le même ordinateur. La génération dépend des droits du compte. Le transfert manuel reste possible.

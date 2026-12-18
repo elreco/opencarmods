@@ -1248,6 +1248,38 @@ label select {
   border-radius: 6px;
   overflow: auto;
 }
+.modelPicker {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.modelSelect {
+  position: relative;
+  min-width: 0;
+}
+.modelSelect select {
+  appearance: none;
+  padding-right: 34px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  font-weight: 500;
+}
+.modelSelect select:hover {
+  border-color: var(--accent-border);
+}
+.modelSelect svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--quiet);
+  pointer-events: none;
+  width: 15px;
+}
+.modelPicker small {
+  font-size: 11px;
+  line-height: 1.45;
+}
 .providers {
   display: flex;
   flex-wrap: wrap;

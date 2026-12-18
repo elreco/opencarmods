@@ -373,3 +373,72 @@ test('Cancel an auto preview and ignore late results', async ({ page }) => {
   await expect(page.locator('.previewState')).toHaveCount(0)
   await expect(page.locator('.picture img').first()).toHaveAttribute('src', '/gt3.webp')
 })
+test('Model picker stays usable offline and sends the selected model', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.route('https://openrouter.ai/**', (route) => route.abort())
+  await page.route('**/api/providers', (route) => route.fulfill({ json: { custom: 'private-editor' } }))
+  const calls: string[] = []
+  await page.route('**/api/edit', (route) => {
+    calls.push(route.request().postDataJSON().model)
+    return route.fulfill({ json: { image: '/wheels.webp' } })
+  })
+  await page.locator('.connect').click()
+  const picker = page.getByRole('combobox', { name: 'Model', exact: true })
+  const providers = page.locator('.providers')
+  await expect(page.getByText(/Built-in list/)).toBeVisible()
+  await expect(picker.locator('option')).not.toHaveCount(0)
+  await expect(page.locator('.settings input:not([type=password])')).toHaveCount(0)
+  await providers.getByText('Custom API').click()
+  await expect(picker).toHaveValue('private-editor')
+  await providers.getByText('Claude').click()
+  await picker.selectOption('claude-haiku-5-5')
+  await providers.getByText('Google Gemini').click()
+  await picker.selectOption('gemini-3-pro-image')
+  await expect(page.locator('#modelNote')).toContainText('Previews use')
+  await providers.getByText('OpenAI').click()
+  await picker.selectOption('gpt-image-2.6-flare')
+  await page.locator('input[type=password]').fill('test-only')
+  await page.getByText('Use this connection').click()
+  await expect(page.locator('.connect')).toContainText('GPT Image 2.6 Flare')
+  await page.locator('.connect').click()
+  await expect(picker).toHaveValue('gpt-image-2.6-flare')
+  await page.getByText('Use this connection').click()
+  await page.getByTitle('Emerald Green', { exact: true }).click()
+  await page.locator('.generate .primary').click()
+  await page.getByText('Send & generate').click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
+  expect(calls).toEqual(['gpt-image-2.6-flare'])
+})
+test('OpenRouter model survives the authorization redirect', async ({ page }) => {
+  await page.route('https://openrouter.ai/**', (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/auth')
+      return route.fulfill({
+        // WebKit cannot fulfill a synthetic 302. Navigate back from the mocked consent page.
+        contentType: 'text/html',
+        body: `<script>location.replace(${JSON.stringify(url.searchParams.get('callback_url') + '?code=mock-code')})</script>`,
+      })
+    if (url.pathname.endsWith('/auth/keys')) return route.fulfill({ json: { key: 'mock-token' } })
+    const model = {
+      architecture: { input_modalities: ['image', 'text'] },
+      supported_parameters: { input_references: { max: 4 } },
+    }
+    return route.fulfill({
+      json: {
+        data: [
+          { ...model, id: 'google/gemini-nano-banana-3', name: 'Nano Banana 3' },
+          { ...model, id: 'demo/editor', name: 'Test editor' },
+          { ...model, id: 'demo/reference', name: 'Not an editor', input_image_role: 'reference' },
+        ],
+      },
+    })
+  })
+  await page.locator('.connect').click()
+  const picker = page.getByRole('combobox', { name: 'Model', exact: true })
+  await expect(picker.locator('option')).toHaveCount(2)
+  await picker.selectOption('demo/editor')
+  await page.getByText('Continue with OpenRouter').click()
+  await expect(page.locator('.connect')).toContainText('Test editor', { timeout: 10000 })
+  await page.locator('.connect').click()
+  await expect(picker).toHaveValue('demo/editor')
+})

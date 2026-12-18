@@ -44,6 +44,7 @@ import { useQuickPreview } from './useQuickPreview'
 import { Wheel } from './Automotive'
 import { Canvas } from './Canvas'
 import { Connections } from './Connections'
+import { modelName } from './modelOptions'
 import { brief, categories, colors, names, targets, selections, type Settings } from './options'
 import { hasSelection, redact, save, readPhoto, exported, composite, picture } from './images'
 import {
@@ -1020,7 +1021,7 @@ function App() {
                 {keys[provider] ? (
                   <>
                     <i />
-                    <span>{models[provider]}</span>
+                    <span>{modelName(provider,list)}</span>
                   </>
                 ) : (
                   <>
