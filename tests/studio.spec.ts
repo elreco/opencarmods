@@ -23,6 +23,11 @@ test('Hovering the top edge of Open a saved project keeps the import dialog stil
     page
       .locator('.modal.importPhoto, .openArchive')
       .evaluateAll((nodes) => nodes.map((node) => [node.getBoundingClientRect().top, node.clientHeight]))
+  // A slow first frame can look stable while the dialog is still scaling in.
+  await page.locator('.modal.importPhoto').evaluate(async (dialog) => {
+    await document.fonts.ready
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished))
+  })
   await archive.hover({ trial: true })
   await page.mouse.move(0, 0)
   const box = (await archive.boundingBox())!
