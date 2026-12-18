@@ -72,23 +72,23 @@
 }
 .partsStudio button,
 .partsStudio input,
-.partsStudio select {
+.partsStudio .choice {
   font-size: 12px;
 }
 .partsStudio input,
-.partsStudio select {
+.partsStudio .choice {
   height: 36px;
   padding: 0 10px;
 }
 .partsStudio input:focus,
-.partsStudio select:focus {
+.partsStudio .choice:focus {
   border-color: var(--accent);
 }
 .partsStudio label {
   font-size: 11px;
   color: var(--sub);
 }
-.partsStudio label :is(input, select) {
+.partsStudio label :is(input, .choice) {
   margin-top: 5px;
   color: var(--text);
 }
@@ -160,7 +160,7 @@
   margin-right: auto;
   font-size: 11px;
 }
-.shopMeta select {
+.shopMeta .choice {
   width: auto;
   max-width: 29%;
   height: 28px;
@@ -432,14 +432,14 @@
   .shopFilters input {
     grid-column: 1/-1;
   }
-  .partsStudio select,
+  .partsStudio .choice,
   .partsStudio input {
     font-size: 11px;
   }
   .shopMeta {
     gap: 4px;
   }
-  .shopMeta select,
+  .shopMeta .choice,
   .shopMeta button,
   .shopMeta b {
     font-size: 10px;

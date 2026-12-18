@@ -1,0 +1,198 @@
+.previewProcess {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+  background: radial-gradient(ellipse at center, #10111400 28%, #08090c8c 100%);
+}
+.previewProcess div {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#fff4 0.7px, transparent 0.9px) center/14px 14px;
+  mask-image: linear-gradient(90deg, transparent 36%, #000 50%, transparent 64%);
+  mask-size: 300% 100%;
+  animation: dots 3.8s ease-in-out infinite alternate;
+}
+.previewProcess i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  animation: beam 3.8s ease-in-out infinite alternate;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    90deg,
+    transparent 30%,
+    #ff7b3b0a 43%,
+    #ffac7121 50%,
+    #ff7b3b0a 57%,
+    transparent 70%
+  );
+}
+.previewProcess i:after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: linear-gradient(transparent, #ff8546, #fff2ce 50%, #ff8546, transparent);
+  filter: drop-shadow(0 0 5px #ff8a43);
+}
+.stage:has(.previewProcess) .previewState {
+  padding: 6px 6px 6px 12px;
+  gap: 10px;
+  font-size: 11px;
+  border: 1px solid #ffffff20;
+  background: #111216dc;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 6px 22px #0005;
+  border-radius: 12px;
+}
+.previewState time {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+}
+.previewState time + button,
+.previewState:has(time) button {
+  height: 30px;
+  padding: 0 10px;
+}
+.partialFrame,
+.finalFrame {
+  pointer-events: none;
+  animation: resolveFrame 0.55s ease-out;
+}
+@keyframes resolveFrame {
+  from {
+    filter: blur(7px) brightness(1.15);
+  }
+}
+@keyframes dots {
+  from {
+    mask-position: 80% 0;
+  }
+  to {
+    mask-position: 20% 0;
+  }
+}
+@keyframes beam {
+  from {
+    transform: translateX(-60%);
+  }
+  to {
+    transform: translateX(60%);
+  }
+}
+@media (max-width: 380px) {
+  .stage:has(.previewProcess) .previewState {
+    font-size: 10px;
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .previewProcess i,
+  .previewProcess div {
+    display: none;
+  }
+  .partialFrame,
+  .finalFrame,
+  .stage .previewState > svg {
+    animation: none;
+  }
+}
+.picture .split {
+  inset: 0 auto 0 0;
+  width: 2px;
+  transform: translateX(-1px);
+}
+.picture .split span {
+  left: 50%;
+}
+.picture .slider {
+  touch-action: none;
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.picture:has(.slider:focus-visible) .split span {
+  outline: 2px solid var(--accent);
+}
+.brushHelp {
+  position: absolute;
+  top: clamp(10px, 2.7vh, 32px);
+  max-width: min(420px, 94%);
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #e3e3ed;
+  background: #0d0e10e0;
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffffff20;
+}
+.brushHelp strong {
+  display: block;
+  color: #81d9ff;
+}
+@container (max-height:390px) {
+  .brushHelp {
+    top: 10px;
+    left: 12px;
+    max-width: min(420px, calc(100% - 70px));
+    text-align: left;
+    font-size: 10px;
+    padding: 4px 8px;
+    line-height: 1.28;
+  }
+}
+.lockTools {
+  display: grid;
+  gap: 6px;
+}
+.lockTools small {
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.lockTools button {
+  justify-content: flex-start;
+}
+.lockTools button svg {
+  color: var(--accent-text);
+}
+.painting:has(canvas:active) .brushHelp {
+  visibility: hidden;
+}
+.stage.painting {
+  container-type: size;
+}
+@container (max-width:480px) {
+  .stage.painting .tools {
+    max-width: 100%;
+  }
+  .stage.painting .tools input {
+    min-width: 30px;
+    flex-shrink: 1;
+  }
+  .stage.painting .tools button {
+    padding: 0 5px;
+    gap: 3px;
+  }
+}
+.stage.painting .identity {
+  visibility: hidden;
+}
+.stage.painting .stageBottom {
+  justify-content: center;
+}
+@container (max-width:620px) {
+  .stage.painting .brushHelp {
+    top: 10px;
+    left: 12px;
+    max-width: calc(100% - 70px);
+    text-align: left;
+  }
+}

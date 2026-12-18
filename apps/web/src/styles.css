@@ -39,7 +39,7 @@ body {
 }
 button,
 input,
-select {
+.choice {
   font: inherit;
   letter-spacing: inherit;
 }
@@ -751,7 +751,7 @@ label {
   filter: none;
 }
 input,
-select,
+.choice,
 .colorInput {
   min-width: 0;
   width: 100%;
@@ -764,7 +764,7 @@ select,
   outline: none;
 }
 input:focus,
-select:focus,
+.choice:focus,
 .colorInput:focus-within {
   border-color: var(--accent-border);
 }
@@ -939,7 +939,7 @@ select:focus,
   object-fit: contain;
   background: var(--bg);
 }
-.partsList select {
+.partsList .choice {
   padding: 8px;
   font-size: 11px;
 }
@@ -1168,7 +1168,7 @@ input[type='checkbox'] {
   width: auto;
 }
 label input,
-label select {
+label .choice {
   margin-top: 9px;
 }
 .shade {
@@ -1256,25 +1256,6 @@ label select {
 .modelSelect {
   position: relative;
   min-width: 0;
-}
-.modelSelect select {
-  appearance: none;
-  padding-right: 34px;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  font-weight: 500;
-}
-.modelSelect select:hover {
-  border-color: var(--accent-border);
-}
-.modelSelect svg {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--quiet);
-  pointer-events: none;
-  width: 15px;
 }
 .modelPicker small {
   font-size: 11px;

@@ -7,6 +7,8 @@
 !apps/
 !apps/web/
 !apps/web/**
+!apps/connector/
+!apps/connector/**
 !apps/server/
 !apps/server/**
 !packages/

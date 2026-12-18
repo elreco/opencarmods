@@ -1,3 +1,6 @@
+import { Scene } from './Scene'
+import { VersionMenu } from './VersionMenu'
+import { Choice as ChoiceField } from './Choice'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -19,7 +22,9 @@ import {
   Share2,
   FolderOpen,
   ImagePlus,
+  Camera,
   Trash2,
+  LockKeyhole,
   Copy,
   Heart,
   CircleHelp,
@@ -42,11 +47,14 @@ import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/manrope/index.css'
 
 import './styles.css'
-import { projects, archive, restore, uid, demo, useLang, type Project } from './storage'
+import './fields.css'
+import { projects, archive, uid, demo, useLang, type Project } from './storage'
 import { RenderProgress } from './RenderProgress'
 import { useQuickPreview } from './useQuickPreview'
 import { Wheel } from './Automotive'
 import { Canvas } from './Canvas'
+import { PhotoImport, usePhotoImport } from './PhotoImport'
+import { launchCode, pair as pairCodex, reconnect } from './codex'
 import { Connections } from './Connections'
 import { modelName } from './modelOptions'
 import { PartsStudio, type Section } from './PartsStudio'
@@ -62,7 +70,7 @@ import {
   selections,
   type Settings,
 } from './options'
-import { hasSelection, redact, save, readPhoto, exported, composite, picture } from './images'
+import { hasSelection, redact, save, readPhoto, exported, composite } from './images'
 import {
   models,
   generate,
@@ -70,6 +78,10 @@ import {
   keys,
   providers,
   callback,
+  saveAccess,
+  restoreAccess,
+  hasKey,
+  claudeRouter,
   catalog,
   type Provider,
   type Choice,
@@ -131,7 +143,6 @@ function App() {
     }
   }, [dialog, provider, assistant])
   const ctrl = useRef<AbortController | null>(null),
-    file = useRef<HTMLInputElement>(null),
     parts = useRef<HTMLInputElement>(null),
     edited = useRef<HTMLInputElement>(null)
   const current = p.versions[p.index],
@@ -268,13 +279,68 @@ function App() {
       )
     }
   }
-  function go(project: Project) {
+  const [sceneId, setScene] = useState(1)
+  const [deleting, targetVersion] = useState(0)
+  function removeVersion() {
+    if (!deleting || !p.versions[deleting]) return
+    quick.stop()
+    const remap = (i: number) => (i === deleting ? 0 : i > deleting ? i - 1 : i)
+    const index = p.index === deleting ? deleting - 1 : remap(p.index)
+    const reference = remap(baseIndex)
+    baseSelect(reference === index ? 0 : reference)
+    const versions = p.versions
+      .filter((_, i) => i !== deleting)
+      .map((v) => (v.sourceIndex === undefined ? v : { ...v, sourceIndex: remap(v.sourceIndex) }))
+    setP({
+      ...p,
+      versions,
+      index,
+      updated: Date.now(),
+      draft: p.index === deleting ? { ...draft, lines: [] } : p.draft,
+    })
+    setPaint(false)
+    open('')
+  }
+  function versionActions(i: number) {
+    return {
+      t,
+      id: i,
+      locked: busy || quick.loading || loading,
+      choose: () => choose(i),
+      scene: () => {
+        if (p.versions.length >= 100) {
+          notify(t('Project full', 'Projet plein'))
+          return
+        }
+        quick.stop()
+        choose(i)
+        setPaint(false)
+        setScene(1)
+        open('scene')
+      },
+      download: async () => {
+        try {
+          save(await exported(p.versions[i].image, undefined, 'image/png'), 'opencarmods-' + i + '.png')
+        } catch {
+          notify(t('Export failed', 'Export impossible'))
+        }
+      },
+      remove: () => {
+        if (i) {
+          targetVersion(i)
+          open('deleteVersion')
+        }
+      },
+    }
+  }
+  function go(project: Project, scene = 0) {
     setDetails(false)
     switchTool(0)
     setPaint(false)
     baseSelect(0)
     setP(project)
-    open('')
+    if (scene) setScene(scene)
+    open(scene ? 'scene' : '')
   }
   function choose(index: number) {
     if (index === p.index) return
@@ -316,24 +382,70 @@ function App() {
     document.documentElement.lang = fr ? 'fr' : 'en'
   }, [fr])
   useEffect(() => {
-    projects
-      .get(localStorage.getItem('current') || 'demo')
-      .then((v) => {
-        if (v) setP(v)
-      })
-      .catch(() => notify('IndexedDB unavailable'))
-      .finally(() => loaded(true))
-    callback()
-      .then((ok) => {
-        if (ok) {
-          notify('OpenRouter ✓')
+    const code = launchCode()
+    const access = restoreAccess()
+      .then(async (last) => {
+        try {
+          if (code) {
+            notify(t('Connecting to Codex…', 'Connexion à Codex…'))
+            await pairCodex(code)
+            await saveAccess('codex')
+            selectProvider('codex')
+            notify(t('Codex connected', 'Codex connecté'))
+            return
+          }
+          if (await callback()) {
+            selectProvider('openrouter')
+            notify('OpenRouter ✓')
+          } else {
+            selectProvider(last)
+            if (last === 'codex' && (await reconnect(AbortSignal.timeout(3500))) !== 'connected')
+              throw Error()
+          }
+        } catch {
+          notify(
+            code || last === 'codex'
+              ? t(
+                  'Start the Codex connector to reconnect.',
+                  'Lancez le connecteur Codex pour vous reconnecter.',
+                )
+              : t('Connection unavailable', 'Connexion indisponible'),
+          )
+        }
+        if (keys.openrouter)
           catalog()
             .then(setList)
             .catch(() => {})
+      })
+      .catch(() => notify(t('Local connections unavailable', 'Connexions locales indisponibles')))
+    const project = projects
+      .get(localStorage.getItem('current') || 'demo')
+      .then((v) => {
+        if (v) {
+          setP(v)
+          try {
+            const lastScene = JSON.parse(sessionStorage.getItem('sceneEdit') || 'null')
+            if (lastScene?.project === v.id + ':' + v.index && [1, 2, 3, 4].includes(lastScene.id)) {
+              setScene(lastScene.id)
+              open('scene')
+            }
+          } catch {
+            /* Skip corrupt drafts. */
+          }
         }
       })
-      .catch(() => notify('OpenRouter OAuth error'))
+      .catch(() => notify('IndexedDB unavailable'))
+    void Promise.all([project, access]).finally(() => loaded(true))
   }, [])
+  useEffect(() => {
+    if (ready && dialog !== 'scene' && !(dialog === 'ai' && returnDialog === 'scene')) {
+      try {
+        sessionStorage.removeItem('sceneEdit')
+      } catch {
+        /* No session storage. */
+      }
+    }
+  }, [ready, dialog, returnDialog])
   useEffect(() => {
     if (!ready) return
     // Slider and keyboard updates should not rewrite a large project on each event.
@@ -344,8 +456,24 @@ function App() {
       void keep(p)
       return
     }
-    const timer = window.setTimeout(() => void keep(p), 120)
-    return () => window.clearTimeout(timer)
+    let queued = true
+    const flush = () => {
+      if (queued) {
+        queued = false
+        void keep(p)
+      }
+    }
+    const timer = window.setTimeout(flush, 120)
+    const visibility = () => {
+      if (document.hidden) flush()
+    }
+    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('pagehide', flush)
+    }
   }, [p, ready])
   useEffect(() => {
     if (dialog === 'garage') void refresh()
@@ -373,28 +501,7 @@ function App() {
     window.addEventListener('keydown', keyboard)
     return () => window.removeEventListener('keydown', keyboard)
   })
-  async function upload(f?: File) {
-    if (!f || busy || loading || !ready) return
-    setLoading(true)
-    try {
-      if (f.name.endsWith('.opencarmods')) {
-        const v = await restore(f)
-        for (const i of v.versions) await picture(i.image)
-        go(v)
-      } else
-        go({
-          ...demo(),
-          id: uid(),
-          title: f.name.replace(/\.[^.]*$/, '').slice(0, 100) || 'My car',
-          versions: [{ image: await readPhoto(f), name: 'Original' }],
-          index: 0,
-        })
-    } catch {
-      error()
-    } finally {
-      setLoading(false)
-    }
-  }
+  const source = usePhotoImport(t, dialog, open, go, ready && !busy && !loading)
   function duplicate(v: Project) {
     go({ ...v, id: uid(), title: v.title.slice(0, 110) + t(' copy', ' copie'), updated: Date.now() })
   }
@@ -420,8 +527,8 @@ function App() {
       setPaint(true)
       notify(
         t(
-          'Empty mask. Brush an area or clear the mask.',
-          'Masque vide. Peignez une zone ou effacez le masque.',
+          'Empty selection. Brush an area or clear the selection.',
+          'Zone vide. Peignez une zone ou effacez la sélection.',
         ),
       )
       return
@@ -439,7 +546,7 @@ function App() {
   async function run() {
     if (!count || ctrl.current || loading) return
     const id = assistant ? 'claude' : provider
-    if (!keys[id]) {
+    if (!hasKey(id)) {
       connect(true)
       return
     }
@@ -489,6 +596,11 @@ function App() {
     }
   }
   const headings: Record<string, string> = {
+    scene: t('Change background', 'Changer le décor'),
+    deleteVersion: t('Delete version?', 'Supprimer la version ?'),
+    importPhoto: source.picked
+      ? t('Your new project', 'Votre nouveau projet')
+      : t('Add your car', 'Ajouter votre voiture'),
     parts: t('Parts & budget', 'Pièces et budget'),
     quick: t('AI preview', 'Aperçu IA'),
     ai: t('AI connections', 'Connexions IA'),
@@ -513,22 +625,21 @@ function App() {
     if (/^#[0-9a-f]{6}$/i.test(v)) change({ hex: v.toUpperCase() })
   }
   return (
-    <div
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault()
-        if (!dialog) upload(e.dataTransfer.files[0])
-      }}
-    >
+    <div>
+      {source.dragging && (
+        <div className="dragTarget">
+          <span>
+            <ImagePlus />
+            {t('Drop to preview', 'Déposez pour prévisualiser')}
+          </span>
+        </div>
+      )}
       <input
         hidden
-        ref={file}
+        ref={source.file}
         type="file"
-        accept="image/jpeg,image/webp,image/png,image/avif,.opencarmods"
-        onChange={(e) => {
-          upload(e.target.files?.[0])
-          e.target.value = ''
-        }}
+        accept="image/jpeg,image/webp,image/png,image/avif,image/heic,image/heif,.heic,.heif,.opencarmods"
+        onChange={source.choose}
       />
       <input
         hidden
@@ -603,12 +714,9 @@ function App() {
             </button>
             <i className="divider" />
             <div className="bar row">
-              <button
-                className="upload"
-                title={t('Upload photo', 'Importer')}
-                onClick={() => file.current?.click()}
-              >
-                <ImagePlus />
+              <button className="upload" title={t('Upload photo', 'Importer')} onClick={source.show}>
+                <ImagePlus className="desktopGlyph" />
+                <Camera className="mobileGlyph" />
                 <span>{t('Upload photo', 'Importer')}</span>
               </button>
               <button
@@ -736,6 +844,18 @@ function App() {
                   <Columns2 />
                   {t('Compare versions', 'Comparer les versions')}
                 </button>
+                <VersionMenu {...versionActions(p.index)} />
+                {p.index > 0 && (
+                  <button
+                    className="plain trashVersion"
+                    disabled={quick.loading}
+                    title={t('Delete version', 'Supprimer la version')}
+                    aria-label={t('Delete version', 'Supprimer la version')}
+                    onClick={versionActions(p.index).remove}
+                  >
+                    <Trash2 />
+                  </button>
+                )}
               </div>
               <div
                 className="strip"
@@ -751,21 +871,22 @@ function App() {
                 }}
               >
                 {p.versions.map((v, i) => (
-                  <button
-                    key={i}
-                    aria-pressed={p.index === i}
-                    title={v.prompt || v.name}
-                    className={p.index === i ? 'chosen' : ''}
-                    onClick={() => choose(i)}
-                  >
-                    <img src={v.image} alt="" />
-                    {p.index === i && (
-                      <i>
-                        <Check />
-                      </i>
-                    )}
-                    <span>{!i ? t('Original', 'Original') : v.name}</span>
-                  </button>
+                  <VersionMenu key={i} {...versionActions(i)}>
+                    <button
+                      aria-pressed={p.index === i}
+                      title={v.prompt || v.name}
+                      className={p.index === i ? 'chosen' : ''}
+                      onClick={() => choose(i)}
+                    >
+                      <img src={v.image} alt="" />
+                      {p.index === i && (
+                        <i>
+                          <Check />
+                        </i>
+                      )}
+                      <span>{!i ? t('Original', 'Original') : v.name}</span>
+                    </button>
+                  </VersionMenu>
                 ))}
                 <button
                   className="add"
@@ -798,6 +919,48 @@ function App() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.18 }}
             >
+              {(cat === 3 || cat === 7 || lines.length > 0) && (
+                <div className="lockTools">
+                  {quick.image ? (
+                    <>
+                      <button onClick={keepPreview}>
+                        <LockKeyhole />
+                        {t('Lock in this preview', 'Figer cet aperçu')}
+                      </button>
+                      <small>
+                        {t(
+                          'Use it as your base before changing another part. Preview resolution applies.',
+                          'Utilisez-le comme base avant de changer une autre pièce. Résolution de l’aperçu.',
+                        )}
+                      </small>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        disabled={quick.loading}
+                        className={lines.length ? 'sel' : ''}
+                        onClick={() => {
+                          quick.stop()
+                          setPaint(true)
+                        }}
+                      >
+                        <LockKeyhole />
+                        {lines.length
+                          ? t('Edit locked area', 'Ajuster la zone')
+                          : t('Lock everything else', 'Verrouiller le reste')}
+                      </button>
+                      <small>
+                        {lines.length
+                          ? t('Only the blue area can change.', 'Seule la zone bleue peut changer.')
+                          : t(
+                              'Outline the part and leave space for its new shape. Paint and wrap stay intact outside.',
+                              'Entourez la pièce en laissant de la place pour sa nouvelle forme. Peinture et covering restent intacts ailleurs.',
+                            )}
+                      </small>
+                    </>
+                  )}
+                </div>
+              )}
               {[1, 2, 3, 7].includes(cat) && (
                 <div className="browseRow">
                   <button
@@ -983,13 +1146,13 @@ function App() {
                           </small>
                         </div>
                       ) : (
-                        <select
+                        <ChoiceField
                           aria-label={t('Location', 'Emplacement') + ' ' + (i + 1)}
                           value={part.target}
-                          onChange={(e) =>
+                          onValueChange={(choice) =>
                             update({
                               parts: photos.map((x, j) =>
-                                i === j ? { ...x, target: Number(e.target.value) } : x,
+                                i === j ? { ...x, target: Number(choice) } : x,
                               ),
                             })
                           }
@@ -999,7 +1162,7 @@ function App() {
                               {target}
                             </option>
                           ))}
-                        </select>
+                        </ChoiceField>
                       )}
                       <button
                         className="plain square"
@@ -1064,7 +1227,7 @@ function App() {
                 <b>{t('Your build', 'Modifications')}</b>
                 <span>{count}</span>
                 {count > 0 && (
-                  <button className="plain" onClick={() => update({ mods: {}, parts: [] })}>
+                  <button className="plain" onClick={() => update({ mods: {}, parts: [], lines: [] })}>
                     {t('Clear all', 'Tout effacer')}
                   </button>
                 )}
@@ -1111,8 +1274,8 @@ function App() {
                       )
                     : quick.image
                       ? t(
-                          'Keep the preview or render again at full quality.',
-                          'Gardez l’aperçu ou relancez en qualité finale.',
+                          'Keep the preview as your base before editing another part.',
+                          'Figez cet aperçu avant de modifier une autre pièce.',
                         )
                       : connected
                         ? t(
@@ -1162,13 +1325,69 @@ function App() {
       >
         <Dialog.Portal>
           <Dialog.Overlay className="shade" />
-          <Dialog.Content aria-describedby={undefined} className={'modal ' + dialog}>
+          <Dialog.Content
+            onEscapeKeyDown={(e) => {
+              if (document.querySelector('[role=listbox],[role=menu]')) e.preventDefault()
+            }}
+            aria-describedby={undefined}
+            className={'modal ' + dialog}
+          >
             <div className="heading row">
               <Dialog.Title>{headings[dialog]}</Dialog.Title>
               <Dialog.Close className="plain square" title={t('Close', 'Fermer')} disabled={busy}>
                 <X />
               </Dialog.Close>
             </div>
+            {dialog === 'deleteVersion' && p.versions[deleting] && (
+              <>
+                <img className="banner" alt="" src={p.versions[deleting].image} />
+                <strong>{p.versions[deleting].name}</strong>
+                <p>
+                  {t(
+                    'This permanently deletes this version. The original and other versions are kept.',
+                    'Cette version sera supprimée définitivement. L’original et les autres versions seront conservés.',
+                  )}
+                </p>
+                <div className="row gap-2">
+                  <button onClick={() => open('')}>{t('Cancel', 'Annuler')}</button>
+                  <button className="primary grow" onClick={removeVersion}>
+                    <Trash2 />
+                    {t('Delete version', 'Supprimer la version')}
+                  </button>
+                </div>
+              </>
+            )}
+            {(dialog === 'scene' || (dialog === 'ai' && returnDialog === 'scene')) && (
+              <div hidden={dialog !== 'scene'}>
+                <Scene
+                  t={t}
+                  src={src}
+                  project={p.id + ':' + p.index}
+                  id={sceneId}
+                  setId={setScene}
+                  provider={provider}
+                  model={choice}
+                  connect={() => {
+                    resume('scene')
+                    open('ai')
+                  }}
+                  busy={busy}
+                  wait={wait}
+                  save={(image, name, prompt) => {
+                    setP({
+                      ...p,
+                      index: p.versions.length,
+                      versions: [...p.versions, { image, name, prompt, sourceIndex: p.index }],
+                      updated: Date.now(),
+                      draft: p.draft ? { ...draft, lines: [] } : undefined,
+                    })
+                    baseSelect(p.index)
+                    open('')
+                  }}
+                />
+              </div>
+            )}
+            {dialog === 'importPhoto' && <PhotoImport t={t} source={source} />}
             {dialog === 'parts' && (
               <PartsStudio
                 t={t}
@@ -1190,7 +1409,7 @@ function App() {
               <Connections
                 {...{
                   t,
-                  active: provider,
+                  active: assistant && returnDialog === 'review' ? 'claude' : provider,
                   setActive: selectProvider,
                   saving: saved !== null && saved !== p,
                   close: () => open(returnDialog),
@@ -1236,8 +1455,8 @@ function App() {
                 </h2>
                 <p>
                   {t(
-                    'Select changes across categories. Your build updates immediately. Review and confirm once to generate the whole image. The shield in Mask hides a plate before sending.',
-                    'Choisissez des modifications dans plusieurs catégories. Le récapitulatif se met à jour immédiatement. Vérifiez et confirmez pour générer un seul rendu. Le bouclier dans Masque permet de cacher une plaque avant l’envoi.',
+                    'Select changes across categories. Your build updates immediately. Review and confirm once to generate the whole image. The shield in Edit area hides a plate before sending.',
+                    'Choisissez des modifications dans plusieurs catégories. Le récapitulatif se met à jour immédiatement. Vérifiez et confirmez pour générer un seul rendu. Le bouclier dans Zone à modifier permet de cacher une plaque avant l’envoi.',
                   )}
                 </p>
                 <p>
@@ -1252,7 +1471,7 @@ function App() {
                     'Générez avec votre fournisseur, comparez et exportez. Les projets restent dans ce navigateur. Téléchargez une sauvegarde. Les rendus ne garantissent pas la compatibilité des pièces.',
                   )}
                 </p>
-                <button className="primary" onClick={() => file.current?.click()}>
+                <button className="primary" onClick={source.show}>
                   <Upload />
                   {t('Upload photo', 'Importer')}
                 </button>
@@ -1265,7 +1484,7 @@ function App() {
             {dialog === 'garage' && (
               <>
                 <div className="row gap-2">
-                  <button onClick={() => file.current?.click()}>
+                  <button onClick={source.show}>
                     <Plus />
                     {t('Import photo or project', 'Importer une photo ou un projet')}
                   </button>
@@ -1459,8 +1678,8 @@ function App() {
                     {lines.length > 0 && (
                       <small>
                         {t(
-                          'The full photo is sent. The mask is applied locally afterwards.',
-                          'La photo entière est envoyée. Le masque est appliqué ensuite sur cet appareil.',
+                          'The full photo is sent. Only the blue area will change.',
+                          'La photo entière est envoyée. Seule la zone bleue sera modifiée.',
                         )}
                       </small>
                     )}
@@ -1562,17 +1781,19 @@ function App() {
                         )}{' '}
                         {providers[assistant ? 'claude' : provider]} ·{' '}
                         {models[assistant ? 'claude' : provider]}{' '}
-                        {assistant || !['codex', 'openrouter'].includes(provider)
-                          ? t('via our stateless relay.', 'via notre relais sans stockage.')
-                          : '.'}{' '}
+                        {assistant && claudeRouter
+                          ? 'via OpenRouter.'
+                          : assistant || !['codex', 'openrouter'].includes(provider)
+                            ? t('via our stateless relay.', 'via notre relais sans stockage.')
+                            : '.'}{' '}
                         {t(
                           'Provider quotas or charges apply.',
                           'Quotas et tarifs du fournisseur applicables.',
                         )}{' '}
                         {lines.length > 0 &&
                           t(
-                            'The whole photo is sent. Only masked areas will change.',
-                            'La photo entière est envoyée. Seule la zone du masque sera modifiée.',
+                            'The whole photo is sent. Only the blue area will change.',
+                            'La photo entière est envoyée. Seule la zone bleue sera modifiée.',
                           )}
                       </small>
                     )}
@@ -1609,7 +1830,7 @@ function App() {
                       onClick={run}
                     >
                       <ArrowRight />
-                      {!keys[assistant ? 'claude' : provider]
+                      {!hasKey(assistant ? 'claude' : provider)
                         ? t('Connect AI', 'Connecter une IA')
                         : assistant
                           ? t('Refine prompt', 'Améliorer la consigne')
@@ -1620,7 +1841,7 @@ function App() {
                         {t('Back to review', 'Retour au récapitulatif')}
                       </button>
                     )}
-                    {!assistant && keys.claude && prompt === brief(draft) && (
+                    {!assistant && hasKey('claude') && prompt === brief(draft) && (
                       <button onClick={() => assist(true)}>
                         {t('Optional analysis with Claude', 'Analyse facultative avec Claude')}
                       </button>

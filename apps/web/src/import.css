@@ -1,0 +1,240 @@
+.mobileSources,
+.mobileGlyph {
+  display: none;
+}
+.modal.importPhoto {
+  width: min(496px, 94vw);
+}
+.importFlow,
+.deskSources {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.importFlow p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--sub);
+}
+.importFlow .dropArea,
+.photoWait {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 210px;
+  height: auto;
+  padding: 21px 12px;
+  border: 1px dashed #ffffff38;
+  background: radial-gradient(ellipse at top, #ff6b3511, transparent 70%), var(--bg);
+  border-radius: 13px;
+  white-space: normal;
+}
+.importFlow .dropArea:hover {
+  border-color: var(--accent);
+}
+.dropArea span {
+  background: var(--accent-tint);
+  color: var(--accent);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 6px;
+}
+.dropArea span svg {
+  width: 24px;
+  height: 24px;
+}
+.dropArea b {
+  font: 600 16px var(--display);
+  letter-spacing: -0.03em;
+}
+.dropArea strong {
+  margin-top: 12px;
+  background: var(--accent);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 9px 15px;
+  color: #121212;
+}
+.importFlow small {
+  font-weight: 420;
+  color: var(--quiet);
+  font-size: 11px;
+}
+.privatePhoto,
+.importFlow .plain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.privatePhoto svg {
+  width: 13px;
+  flex-shrink: 0;
+}
+.importFlow .openArchive {
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+  border-radius: 0;
+  height: auto;
+  justify-content: flex-start;
+}
+.openArchive small {
+  margin-left: auto;
+}
+.pastePhoto kbd {
+  font-size: 10px;
+  font-family: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--outline);
+  border-radius: 5px;
+}
+.importError {
+  padding: 10px;
+  color: #ffaf8a;
+  background: var(--accent-tint);
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.importPreview {
+  height: min(285px, 35dvh);
+  background: #0b0b0d;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  position: relative;
+}
+.importPreview img {
+  position: absolute;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+.importPreview button,
+.importPreview span {
+  position: absolute;
+  bottom: 10px;
+  background: #131416be;
+  color: white;
+  backdrop-filter: blur(14px);
+  border: 1px solid #fff2;
+}
+.importPreview button {
+  right: 10px;
+  width: 36px;
+  padding: 0;
+}
+.importPreview span {
+  left: 10px;
+  font-size: 10px;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.dragTarget {
+  position: fixed;
+  inset: 10px;
+  background: #111216dc;
+  backdrop-filter: blur(8px);
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  z-index: 999;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.dragTarget span {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  font: 600 22px var(--display);
+}
+.dragTarget svg {
+  width: 42px;
+  height: 42px;
+  color: var(--accent);
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .deskSources,
+  .desktopGlyph {
+    display: none;
+  }
+  .bar .upload .mobileGlyph {
+    display: block;
+    width: 18px;
+    height: 18px;
+    color: var(--accent-text);
+  }
+  .mobileSources {
+    display: grid;
+    gap: 10px;
+  }
+  .mobileSources button {
+    min-height: 52px;
+    padding-inline: 16px;
+    font-size: 14px;
+    gap: 12px;
+    justify-content: flex-start;
+  }
+  .mobileSources button svg:first-child {
+    width: 20px;
+    height: 20px;
+  }
+  .mobileSources button svg:last-child {
+    margin-left: auto;
+  }
+  .importFlow input {
+    font-size: 16px;
+  }
+  .importFlow .row button {
+    min-height: 42px;
+    white-space: normal;
+  }
+  .importFlow .openArchive small {
+    font-size: 9px;
+  }
+  .importFlow .openArchive {
+    font-size: 11px;
+  }
+}
+.codexPane {
+  display: grid;
+  gap: 14px;
+}
+.localStatus,
+.settings .getConnector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  padding: 12px;
+  line-height: 1.55;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.localStatus svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.settings .getConnector,
+.settings .routerClaude {
+  background: var(--accent);
+  color: #151515;
+  justify-content: center;
+  text-decoration: none;
+  font-weight: 600;
+}
+.settings small {
+  line-height: 1.5;
+}
+.codexPane form {
+  padding: 10px 0;
+}
+.codexPane a {
+  font-size: 12px;
+}

@@ -1,0 +1,298 @@
+import { useEffect, useRef, useState } from 'react'
+import { Brush, Eraser, Undo2, RefreshCw, LoaderCircle, ArrowRight } from 'lucide-react'
+import { Choice } from './Choice'
+import { canvas, resize, drawMask, type Stroke } from './images'
+import { generate, models, providers, keys, type Choice as Model, type Provider } from './ai'
+import type { Translate } from './options'
+import './scene.css'
+
+export function scenes(t: Translate) {
+  return [
+    [t('Original background', 'Décor d’origine'), ''],
+    [
+      t('Private garage', 'Garage privé'),
+      'a premium private garage with warm linear ceiling lights, dark concrete walls and polished concrete flooring',
+    ],
+    [
+      t('Photo studio', 'Studio photo'),
+      'a minimalist photographic studio with a seamless light grey cyclorama and soft studio lights',
+    ],
+    [
+      t('City at night', 'Ville de nuit'),
+      'a quiet city street at blue hour with soft architectural lighting and distant buildings',
+    ],
+    [
+      t('Mountain road', 'Route de montagne'),
+      'a dry scenic mountain turnout, asphalt in the foreground and distant alpine peaks in daylight',
+    ],
+  ]
+}
+export function Scene({
+  t,
+  src,
+  project,
+  id,
+  setId,
+  provider,
+  model,
+  connect,
+  save,
+  busy,
+  wait,
+}: {
+  t: Translate
+  src: string
+  project: string
+  id: number
+  setId: (n: number) => void
+  provider: Provider
+  model?: Model
+  connect: () => void
+  save: (image: string, name: string, prompt: string) => void
+  busy: boolean
+  wait: (v: boolean) => void
+}) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const active = useRef<AbortController | null>(null)
+  const stroke = useRef<Stroke | null>(null)
+  const [base, setBase] = useState<HTMLCanvasElement>()
+  const [loading, setLoading] = useState(true)
+  const [lines, setLines] = useState<Stroke[]>(() => {
+    try {
+      const data = JSON.parse(sessionStorage.getItem('sceneEdit') || 'null')
+      if (data?.project === project && Array.isArray(data.lines)) return data.lines
+    } catch {
+      /* The original is available in the garage. */
+    }
+    return []
+  })
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('sceneEdit', JSON.stringify({ project, id, lines }))
+    } catch {
+      /* Storage is optional for cutout recovery. */
+    }
+  }, [project, id, lines])
+  const [erase, setErase] = useState(false)
+  const [width, size] = useState(3)
+  const [message, error] = useState('')
+  const [decoded, decode] = useState(false)
+  const [valid, validate] = useState(false)
+  const names = scenes(t)
+  useEffect(() => {
+    let stale = false
+    import('./detect')
+      .then((module) => module.detect(src))
+      .then((mask) => {
+        if (!stale) setBase(mask)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!stale) setLoading(false)
+      })
+    return () => {
+      stale = true
+      active.current?.abort()
+    }
+  }, [src])
+  function paint(all: Stroke[]) {
+    const c = ref.current!
+    drawMask(c, all, base)
+  }
+  useEffect(() => {
+    if (!decoded || loading || !ref.current) return
+    paint(lines)
+    const test = canvas(96, 96),
+      ctx = test.getContext('2d')!
+    ctx.drawImage(ref.current, 0, 0, 96, 96)
+    const pixels = ctx.getImageData(0, 0, 96, 96).data
+    let n = 0
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 127) n++
+    validate(n > 30 && n < 96 * 96 * 0.99)
+  }, [lines, base, loading, decoded])
+  function position(e: React.PointerEvent<HTMLCanvasElement>): [number, number] {
+    const r = e.currentTarget.getBoundingClientRect()
+    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
+  }
+  async function run() {
+    if (!keys[provider]) return connect()
+    if (!valid || active.current || !ref.current || loading) return
+    const ctrl = new AbortController()
+    active.current = ctrl
+    wait(true)
+    error('')
+    const prompt =
+      'Replace ONLY the environment around the existing car with ' +
+      names[id][1] +
+      '. The vehicle will be composited back verbatim. Keep every detail, framing, position, silhouette, scale, camera angle, perspective and light on the vehicle unchanged. Match the environment lighting to the original car. Realistic contact shadows below the same tires. No other cars, people, text or logos.'
+    try {
+      const result = await generate(
+        provider,
+        [src],
+        prompt,
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(310000)]),
+        model,
+      )
+      ctrl.signal.throwIfAborted()
+      const original = await resize(src),
+        background = await resize(result.image)
+      const out = canvas(original.width, original.height),
+        ctx = out.getContext('2d')!
+      ctx.drawImage(background, 0, 0, out.width, out.height)
+      const fg = original.getContext('2d')!
+      fg.globalCompositeOperation = 'destination-in'
+      fg.drawImage(ref.current!, 0, 0, out.width, out.height)
+      ctx.drawImage(original, 0, 0)
+      if (!ctrl.signal.aborted) save(out.toDataURL('image/png'), names[id][0], prompt)
+    } catch {
+      if (!ctrl.signal.aborted)
+        error(
+          t(
+            'Could not render the scene. Check the connection and credits.',
+            'Rendu impossible. Vérifiez la connexion et les crédits.',
+          ),
+        )
+    } finally {
+      active.current = null
+      wait(false)
+    }
+  }
+  return (
+    <div className="sceneFlow">
+      <Choice
+        aria-label={t('Background', 'Décor')}
+        value={id}
+        onValueChange={(v) => setId(+v)}
+        disabled={busy}
+      >
+        {names.slice(1).map(([label], i) => (
+          <option key={i} value={i + 1}>
+            {label}
+          </option>
+        ))}
+      </Choice>
+      <div className="scenePhoto">
+        <img
+          src={src}
+          alt={t('Car to preserve', 'Voiture à conserver')}
+          onLoad={(e) => {
+            const c = ref.current!
+            c.width = e.currentTarget.naturalWidth
+            c.height = e.currentTarget.naturalHeight
+            decode(true)
+          }}
+        />
+        <canvas
+          ref={ref}
+          style={{ opacity: busy ? 0 : 0.46 }}
+          onPointerDown={(e) => {
+            if (loading || busy || !e.isPrimary) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            stroke.current = { points: [position(e)], width: width / 100, erase }
+            paint([...lines, stroke.current])
+          }}
+          onPointerMove={(e) => {
+            if (stroke.current && e.isPrimary) {
+              stroke.current.points.push(position(e))
+              paint([...lines, stroke.current])
+            }
+          }}
+          onLostPointerCapture={() => {
+            if (stroke.current) setLines([...lines, stroke.current])
+            stroke.current = null
+          }}
+        />
+        {(busy || loading) && (
+          <div className="previewProcess">
+            <div />
+            <i />
+            <b role="status">
+              <LoaderCircle className="rotor" />
+              {busy
+                ? t('Creating the scene…', 'Création du décor…')
+                : t('Finding your car…', 'Repérage de la voiture…')}
+            </b>
+          </div>
+        )}
+      </div>
+      {busy ? (
+        <button onClick={() => active.current?.abort()}>{t('Cancel', 'Annuler')}</button>
+      ) : (
+        <>
+          <p>
+            {!base && !loading
+              ? t(
+                  'Car not detected. Paint the entire car in green.',
+                  'Voiture non détectée. Peignez toute la voiture en vert.',
+                )
+              : t(
+                  'Green keeps the original pixels. Check wheels, windows, mirrors and spoilers. Brush in missing areas or erase excess green.',
+                  'Le vert conserve les pixels d’origine. Vérifiez les roues, vitres, rétros et ailerons. Complétez au pinceau ou gommez le surplus.',
+                )}
+          </p>
+          <div className="sceneTools row gap-2">
+            <button
+              disabled={loading}
+              className={!erase ? 'sel' : ''}
+              title={t('Protect', 'Protéger')}
+              onClick={() => setErase(false)}
+            >
+              <Brush />
+              {t('Protect', 'Protéger')}
+            </button>
+            <button
+              disabled={loading}
+              className={erase ? 'sel' : ''}
+              title={t('Erase', 'Gommer')}
+              onClick={() => setErase(true)}
+            >
+              <Eraser />
+            </button>
+            <input
+              type="range"
+              min=".5"
+              step=".5"
+              max="18"
+              aria-label={t('Brush size', 'Taille du pinceau')}
+              value={width}
+              onChange={(e) => size(+e.target.value)}
+            />
+            <button
+              disabled={!lines.length}
+              onClick={() => setLines(lines.slice(0, -1))}
+              title={t('Undo', 'Annuler')}
+            >
+              <Undo2 />
+            </button>
+            <button
+              disabled={!lines.length}
+              onClick={() => setLines([])}
+              title={t('Reset selection', 'Réinitialiser la sélection')}
+            >
+              <RefreshCw />
+            </button>
+          </div>
+          <small>
+            {keys[provider]
+              ? providers[provider] +
+                ' · ' +
+                (model?.name && provider === 'openrouter' ? model.name : models[provider]) +
+                ' · '
+              : ''}
+            {t(
+              'One AI request with the whole photo. Charges may apply. The original stays in Versions.',
+              'Un envoi de la photo entière à l’IA, potentiellement payant. L’original reste dans Versions.',
+            )}
+          </small>
+          {message && <p role="alert">{message}</p>}
+          <button className="primary" disabled={!!keys[provider] && (!valid || loading)} onClick={run}>
+            {!keys[provider]
+              ? t('Connect AI', 'Connecter une IA')
+              : t('Generate background', 'Générer le décor')}
+            <ArrowRight />
+          </button>
+        </>
+      )}
+    </div>
+  )
+}

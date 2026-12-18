@@ -8,7 +8,7 @@ import {
 } from '../../../packages/core/parts.mjs'
 import { identify, visionModels } from '../../../packages/core/identify.mjs'
 import type { Product, Vehicle } from './storage'
-import { keys } from './ai'
+import { keys, claudeRouter, claudeModelID, models } from './ai'
 import { resize, readPhoto } from './images'
 import type { Translate } from './options'
 
@@ -135,6 +135,13 @@ export async function recognize(provider: Vision, src: string, signal: AbortSign
   const key = keys[provider]
   const image = (await resize(src, 1024)).toDataURL('image/jpeg', 0.9)
   const body = { provider, key, image }
+  if (provider === 'claude' && claudeRouter)
+    return identify(
+      fetch,
+      { image, key: keys.openrouter, provider: 'openrouter' },
+      signal,
+      claudeModelID(models.claude),
+    )
   if (provider === 'openrouter') return identify(fetch, body, signal)
   const res = await fetch('/api/identify', {
     method: 'POST',

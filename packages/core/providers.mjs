@@ -9,6 +9,7 @@ export const job = z.object({
 })
 export const relay = job.extend({
   quick: z.boolean().optional(),
+  progress: z.boolean().optional(),
   provider: z.enum(['openai', 'gemini', 'claude', 'custom']),
   model: z.string().regex(/^[a-zA-Z0-9._/-]{1,100}$/),
   key: z
@@ -26,7 +27,10 @@ export const defaults = {
   codex: 'ChatGPT',
 }
 export const split = (url) => ({ mimeType: url.slice(5, url.indexOf(';')), data: url.split(',')[1] })
-export function buildRequest({ provider, model, key, prompt, images, quick = false }, custom) {
+export function buildRequest(
+  { provider, model, key, prompt, images, quick = false, progress = false },
+  custom,
+) {
   let headers = { 'content-type': 'application/json' },
     body,
     url
@@ -86,6 +90,10 @@ export function buildRequest({ provider, model, key, prompt, images, quick = fal
       if (quick && provider === 'openai') {
         form.set('quality', 'low')
         form.set('output_format', 'jpeg')
+        if (progress) {
+          form.set('stream', 'true')
+          form.set('partial_images', '2')
+        }
       }
       images.forEach((v, i) => {
         const { data, mimeType } = split(v)

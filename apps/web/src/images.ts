@@ -25,7 +25,8 @@ export async function readPhoto(file: File, max = 2400) {
     id.startsWith('\xff\xd8\xff') ||
     id.startsWith('\x89PNG\r\n\x1a\n') ||
     (id.startsWith('RIFF') && id.slice(8, 12) === 'WEBP') ||
-    id.slice(4, 12) === 'ftypavif'
+    (id.slice(4, 8) === 'ftyp' &&
+      ['avif', 'heic', 'heix', 'hevc', 'hevx', 'mif1'].includes(id.slice(8, 12)))
   if (!valid || file.size > 25_000_000) throw Error('Photo')
   const url = URL.createObjectURL(file)
   try {
@@ -52,12 +53,19 @@ export async function exported(src: string, base: string | undefined, type: stri
   }
   return new Promise<Blob>((ok, no) => c.toBlob((blob) => (blob ? ok(blob) : no()), type, 0.96))
 }
-export type Stroke = { points: [number, number][]; width: number; erase: boolean }
-export function drawMask(c: HTMLCanvasElement, lines: Stroke[]) {
+export type Stroke = { rect?: boolean; points: [number, number][]; width: number; erase: boolean }
+export function drawMask(c: HTMLCanvasElement, lines: Stroke[], base?: HTMLCanvasElement) {
   const g = c.getContext('2d')!
   g.clearRect(0, 0, c.width, c.height)
+  if (base) g.drawImage(base, 0, 0, c.width, c.height)
   for (const line of lines) {
     g.globalCompositeOperation = line.erase ? 'destination-out' : 'source-over'
+    if (line.rect) {
+      const [[x, y], [a, b] = [x, y]] = line.points
+      g.fillStyle = '#53cbff'
+      g.fillRect(x * c.width, y * c.height, (a - x) * c.width, (b - y) * c.height)
+      continue
+    }
     g.lineCap = 'round'
     g.lineJoin = 'round'
     g.strokeStyle = '#53cbff'
@@ -83,7 +91,7 @@ function maskFor(c: HTMLCanvasElement, lines: Stroke[]) {
   return m
 }
 export async function composite(src: string, edit: string, lines: Stroke[], quick = false) {
-  const c = await resize(src, quick ? 1024 : undefined),
+  const c = await resize(src, quick && !lines.length ? 1024 : undefined),
     g = c.getContext('2d')!,
     img = await picture(edit)
   const layer = canvas(c.width, c.height),
@@ -94,7 +102,7 @@ export async function composite(src: string, edit: string, lines: Stroke[], quic
     ctx.drawImage(maskFor(c, lines), 0, 0)
   }
   g.drawImage(layer, 0, 0)
-  return quick ? c.toDataURL('image/jpeg', 0.94) : c.toDataURL('image/png')
+  return quick && !lines.length ? c.toDataURL('image/jpeg', 0.94) : c.toDataURL('image/png')
 }
 export async function redact(src: string, lines: Stroke[]) {
   const c = await resize(src)

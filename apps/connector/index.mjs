@@ -1,55 +1,80 @@
-import Fastify from 'fastify'
-import { randomBytes } from 'node:crypto'
-import { job } from '../../packages/core/providers.mjs'
+import { connector } from './bridge.mjs'
+import { spawn, execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { runCodex } from './codex.mjs'
-const app = Fastify({ logger: false, bodyLimit: 16 * 1024 * 1024 })
-const origin = new URL(process.env.OCM_ORIGIN || 'https://opencarmods.fly.dev').origin
-const pin = randomBytes(12).toString('hex')
-const token = randomBytes(32).toString('hex')
-let paired = false,
-  busy = false
-app.addHook('onRequest', async (req, res) => {
-  if (req.headers.host !== '127.0.0.1:49381' || req.headers.origin !== origin)
-    return res.code(403).send()
-  res.headers({
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Private-Network': 'true',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Cache-Control': 'no-store',
-  })
-  if (req.method === 'OPTIONS') return res.code(204).send()
-  if (req.url !== '/pair' && (!paired || req.headers.authorization !== 'Bearer ' + token))
-    return res.code(401).send()
-})
-app.options('/*', async () => {})
-app.post('/pair', async (req, res) => {
-  if (paired || req.body?.pin !== pin) return res.code(403).send()
-  paired = true
-  try {
-    await runCodex(null, AbortSignal.timeout(15000))
-    return { token }
-  } catch {
-    paired = false
-    return res.code(503).send({ error: 'Run codex login first' })
+
+function configureWindows() {
+  if (process.platform !== 'win32') return
+  if (existsSync('D:/')) {
+    const temp = join('D:/CodexTemp', process.env.USERNAME || 'user', 'opencarmods-connector')
+    mkdirSync(temp, { recursive: true })
+    process.env.TEMP = process.env.TMP = temp
+    process.env.OCM_RENDER_DIR ??= 'D:/CodexArtifacts/opencarmods/connector'
   }
-})
-app.post('/edit', async (req, res) => {
-  const parsed = job.safeParse(req.body)
-  if (!parsed.success) return res.code(400).send()
-  if (busy) return res.code(429).send()
-  busy = true
-  const ctrl = new AbortController()
-  res.raw.once('close', () => ctrl.abort())
+  if (process.env.CODEX_BIN) return
   try {
-    return await runCodex(parsed.data, AbortSignal.any([ctrl.signal, AbortSignal.timeout(300000)]))
+    const root = execFileSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        '(Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1).InstallLocation',
+      ],
+      { windowsHide: true, encoding: 'utf8' },
+    ).trim()
+    const exe = join(root, 'app', 'resources', 'codex.exe')
+    if (root && existsSync(exe)) process.env.CODEX_BIN = exe
   } catch {
-    return res.code(502).send({ error: 'Image editing unavailable' })
-  } finally {
-    busy = false
+    /* Fall back to the CLI on PATH. */
   }
+}
+async function start() {
+  configureWindows()
+  const url = new URL(process.env.OCM_ORIGIN || 'https://opencarmods.fly.dev')
+  if (
+    url.protocol !== 'https:' &&
+    !(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname))
+  )
+    throw Error('Use HTTPS or a loopback studio.')
+  const { app, pin } = connector(url.origin)
+  try {
+    await app.listen({ port: 49381, host: '127.0.0.1' })
+  } catch (e) {
+    if (e.code === 'EADDRINUSE')
+      throw Error(
+        'Connector already running. In OpenCarMods choose Connect AI > ChatGPT · Codex. To switch browsers, close the previous connector first.',
+      )
+    throw e
+  }
+  console.log(
+    'OpenCarMods · Codex\nOnly ' + url.origin + ' can connect. Close this window to disconnect.',
+  )
+  const launch = process.argv.includes('--open')
+  if (launch) {
+    try {
+      await runCodex(null, AbortSignal.timeout(15000))
+    } catch {
+      console.log(
+        'Sign in with ChatGPT in the Codex app or run codex login, then relaunch.\nConnectez-vous dans Codex puis relancez le connecteur.',
+      )
+      await app.close()
+      process.exitCode = 1
+      return
+    }
+  }
+  console.log('Manual pairing code / Code de secours: ' + pin)
+  if (launch) {
+    const target = url.origin + '/#ocm-codex=' + pin
+    const cmd =
+      process.platform === 'win32' ? 'rundll32.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open'
+    const args = process.platform === 'win32' ? ['url.dll,FileProtocolHandler', target] : [target]
+    const browser = spawn(cmd, args, { windowsHide: true, stdio: 'ignore' })
+    browser.on('error', () => console.log('Open ' + url.origin + ' and use the manual code.'))
+  }
+}
+start().catch((e) => {
+  console.error(e.message)
+  process.exitCode = 1
 })
-await app.listen({ port: 49381, host: '127.0.0.1' })
-console.log(
-  'Pair only with ' + origin + ' using this one-time code: ' + pin + '\nPress Ctrl+C to disconnect.',
-)

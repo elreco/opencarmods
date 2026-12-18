@@ -1,0 +1,71 @@
+.modal.scene {
+  width: min(720px, 94vw);
+}
+.sceneFlow {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.scenePhoto {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  place-self: center;
+  max-width: 100%;
+  isolation: isolate;
+}
+.scenePhoto img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 44dvh;
+}
+.scenePhoto canvas {
+  filter: hue-rotate(-60deg);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+.scenePhoto b {
+  position: absolute;
+  inset: auto 0 12px;
+  width: fit-content;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #101114db;
+  border: 1px solid #fff2;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+.sceneTools input {
+  min-width: 36px;
+  flex: 1;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.sceneFlow small {
+  font-size: 11px;
+  color: var(--sub);
+}
+.sceneTools button {
+  padding: 0 9px;
+}
+.sceneFlow .sceneTools button.sel {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  border-color: var(--accent-border);
+}
+@media (max-width: 440px) {
+  .sceneTools button {
+    padding: 0 6px;
+  }
+  .sceneTools {
+    gap: 5px;
+  }
+}

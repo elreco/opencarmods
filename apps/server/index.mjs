@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream'
+import { frames } from './frames.mjs'
 import { productURL, fetchProduct } from './product.mjs'
 import { identify, identification } from '../../packages/core/identify.mjs'
 import Fastify from 'fastify'
@@ -93,6 +95,16 @@ export async function server(transport = fetch) {
       if (!r.ok) {
         await r.body?.cancel()
         return res.code(r.status >= 400 ? r.status : 502).send({ error: 'Provider rejected request' })
+      }
+      if (
+        parsed.data.provider === 'openai' &&
+        parsed.data.quick &&
+        parsed.data.progress &&
+        r.headers.get('content-type')?.includes('text/event-stream')
+      ) {
+        res.type('application/x-ndjson').header('X-Accel-Buffering', 'no')
+        await res.send(Readable.from(frames(r.body), { objectMode: false }))
+        return
       }
       return unpack(parsed.data.provider, await r.json())
     } catch (e) {

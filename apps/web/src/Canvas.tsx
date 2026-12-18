@@ -5,6 +5,8 @@ import {
   Plus,
   Minus,
   Brush,
+  SquareDashed,
+  LockKeyhole,
   Undo2,
   Eraser,
   Trash2,
@@ -19,6 +21,20 @@ import {
 import { drawMask, type Stroke } from './images'
 import type { Translate } from './options'
 import type { useQuickPreview } from './useQuickPreview'
+import './scan.css'
+function Elapsed() {
+  const [start] = useState(Date.now)
+  const [seconds, update] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => update(Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [start])
+  return (
+    <time aria-hidden="true">
+      {String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}
+    </time>
+  )
+}
 export function Canvas({
   t,
   src,
@@ -70,6 +86,7 @@ export function Canvas({
     [pan, setPan] = useState([0, 0]),
     [width, setWidth] = useState(4),
     [erase, setErase] = useState(false)
+  const [rect, rectangle] = useState(false)
   const mask = useRef<HTMLCanvasElement>(null),
     drag = useRef<number[]>([]),
     drawing = useRef<Stroke | null>(null)
@@ -83,7 +100,7 @@ export function Canvas({
   const widthRatio = size[0] / dims[0],
     heightRatio = size[1] / dims[1]
   // Keep the entire imported photo accessible. Only the demo has known safe margins.
-  const immersive = demo && !paint && !full && zoom === 1
+  const immersive = demo && !before && !paint && !full && zoom === 1
   const ratio = immersive
     ? Math.min(Math.max(widthRatio, heightRatio), widthRatio * 1.09, heightRatio * 1.19)
     : Math.min(widthRatio, heightRatio)
@@ -116,11 +133,18 @@ export function Canvas({
     setZoom(Math.min(4, Math.max(1, n)))
     setPan([0, 0])
   }
+  function moveSplit(e: React.PointerEvent<HTMLDivElement>) {
+    const bounds = e.currentTarget.getBoundingClientRect()
+    setSplit(Math.max(0, Math.min(100, ((e.clientX - bounds.left) * 100) / bounds.width)))
+  }
   const compare = t('Compare', 'Comparer')
   function point(e: React.PointerEvent<HTMLCanvasElement>): [number, number] {
     const r = e.currentTarget.getBoundingClientRect()
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]
   }
+  useEffect(() => {
+    if (quick.loading) setBefore(false)
+  }, [quick.loading])
   const modeSwitch = !paint && !before
   return (
     <div
@@ -167,17 +191,72 @@ export function Canvas({
           onLostPointerCapture={() => (drag.current = [])}
         >
           <img
+            className={live ? 'finalFrame' : undefined}
             src={display}
             draggable={false}
             onLoad={(e) => setDims([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
             alt={t('Vehicle preview', 'Aperçu du véhicule')}
           />
+          {quick.partial && !before && !paint && (
+            <img
+              className="partialFrame"
+              draggable={false}
+              key={quick.partial.index}
+              src={quick.partial.image}
+              alt=""
+            />
+          )}
           {before && (
             <img
               src={reference}
               draggable={false}
               style={{ clipPath: 'inset(0 ' + (100 - split) + '% 0 0)' }}
             />
+          )}
+          {before && !side && (
+            <>
+              <div className="split" style={{ left: split + '%' }}>
+                <span>
+                  <ChevronLeft />
+                  <ChevronRight />
+                </span>
+              </div>
+              <div
+                aria-label={compare}
+                className="slider"
+                role="slider"
+                tabIndex={0}
+                aria-valuenow={Math.round(split)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                onKeyDown={(e) => {
+                  const step = e.shiftKey ? 10 : 1
+                  const values: Record<string, number> = {
+                    ArrowLeft: split - step,
+                    ArrowDown: split - step,
+                    ArrowRight: split + step,
+                    ArrowUp: split + step,
+                    Home: 0,
+                    End: 100,
+                    PageUp: split + 10,
+                    PageDown: split - 10,
+                  }
+                  if (Object.hasOwn(values, e.key)) {
+                    e.preventDefault()
+                    setSplit(Math.max(0, Math.min(100, values[e.key])))
+                  }
+                }}
+                onPointerDown={(e) => {
+                  e.preventDefault()
+                  e.currentTarget.focus({ preventScroll: true })
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  moveSplit(e)
+                }}
+                onPointerMove={(e) => {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) moveSplit(e)
+                }}
+              />
+            </>
           )}
           {paint && !before && (
             <canvas
@@ -187,41 +266,50 @@ export function Canvas({
               style={{ pointerEvents: paint ? 'auto' : 'none', opacity: paint ? 0.52 : 0 }}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId)
-                drawing.current = { width: width / 100, points: [point(e)], erase }
+                drawing.current = { width: width / 100, points: [point(e)], erase, rect }
                 drawMask(e.currentTarget, [...lines, drawing.current])
               }}
               onPointerMove={(e) => {
                 if (drawing.current) {
-                  drawing.current.points.push(point(e))
+                  if (drawing.current.rect) drawing.current.points[1] = point(e)
+                  else drawing.current.points.push(point(e))
                   drawMask(e.currentTarget, [...lines, drawing.current])
                 }
               }}
               onLostPointerCapture={() => {
-                if (drawing.current) setLines([...lines, drawing.current])
+                if (drawing.current && (!drawing.current.rect || drawing.current.points.length === 2))
+                  setLines([...lines, drawing.current])
                 drawing.current = null
               }}
             />
           )}
         </div>
       )}
-      {before && !side && (
-        <>
-          <div className="split" style={{ left: split + '%' }}>
-            <span>
-              <ChevronLeft />
-              <ChevronRight />
-            </span>
-          </div>
-          <input
-            aria-label={compare}
-            className="slider"
-            type="range"
-            min="0"
-            max="100"
-            value={split}
-            onChange={(e) => setSplit(+e.target.value)}
-          />
-        </>
+      {paint && (
+        <div className="brushHelp">
+          <strong>
+            {rect
+              ? t('Drag a box around the part', 'Encadrez la pièce en glissant')
+              : erase
+                ? t('Erase the blue selection', 'Effacez la sélection bleue')
+                : t('Paint the area to change', 'Peignez la zone à modifier')}
+          </strong>
+          {lines.length
+            ? t(
+                'Everything outside the blue area is locked.',
+                'Tout ce qui est hors du bleu est verrouillé.',
+              )
+            : t(
+                'Only blue areas change. Use Black out to hide a plate before sending.',
+                'Seul le bleu changera. Pour cacher une plaque avant l’envoi, peignez-la puis choisissez Occulter.',
+              )}
+        </div>
+      )}
+      {quick.loading && modeSwitch && (
+        <div className="previewProcess" aria-hidden="true">
+          <div />
+          <i />
+        </div>
       )}
       <div className="stageTop row">
         {before ? (
@@ -234,7 +322,7 @@ export function Canvas({
             <div className="eyebrow">
               <i />
               {paint
-                ? t('Mask', 'Masque')
+                ? t('Edit area', 'Zone à modifier')
                 : pending
                   ? pending +
                     t(
@@ -249,7 +337,7 @@ export function Canvas({
           </div>
         )}
         <div className="row gap-2">
-          {!paint && (live || display !== base) && (
+          {!paint && !quick.loading && (live || display !== base) && (
             <button
               className={'glass ' + (before ? 'sel' : '')}
               onClick={() => {
@@ -275,12 +363,21 @@ export function Canvas({
           {quick.loading ? (
             <>
               <LoaderCircle />
-              {t('Generating preview…', 'Création de l’aperçu…')}
+              {quick.partial
+                ? t('Refining preview…', 'Affinage de l’aperçu…')
+                : t('Generating preview…', 'Création de l’aperçu…')}{' '}
+              <Elapsed />
             </>
           ) : live ? (
-            <button onClick={saveQuick}>
-              <Check />
-              {t('Keep preview', 'Conserver l’aperçu')}
+            <button
+              onClick={saveQuick}
+              title={t(
+                'Save as the base for your next edits',
+                'Enregistrer comme base des prochaines modifications',
+              )}
+            >
+              <LockKeyhole />
+              {t('Keep preview as base', 'Figer comme base')}
             </button>
           ) : null}
           {(quick.auto || quick.loading) && (
@@ -300,20 +397,37 @@ export function Canvas({
           {paint ? (
             <div className="glass row tools">
               <button
-                className={!erase ? 'sel' : ''}
+                className={!erase && !rect ? 'sel' : ''}
                 title={t('Brush', 'Pinceau')}
-                onClick={() => setErase(false)}
+                onClick={() => {
+                  rectangle(false)
+                  setErase(false)
+                }}
               >
                 <Brush />
               </button>
               <button
                 className={erase ? 'sel' : ''}
                 title={t('Erase', 'Gommer')}
-                onClick={() => setErase(true)}
+                onClick={() => {
+                  rectangle(false)
+                  setErase(true)
+                }}
               >
                 <Eraser />
               </button>
+              <button
+                title={t('Rectangle', 'Rectangle')}
+                className={rect ? 'sel' : ''}
+                onClick={() => {
+                  rectangle(true)
+                  setErase(false)
+                }}
+              >
+                <SquareDashed />
+              </button>
               <input
+                disabled={rect}
                 aria-label={t('Brush size', 'Taille du pinceau')}
                 type="range"
                 min=".5"
@@ -334,9 +448,14 @@ export function Canvas({
                 title={t('Black out selection before upload', 'Occulter la sélection avant envoi')}
               >
                 <Shield />
-                {t('Redact', 'Masquer')}
+                {t('Black out', 'Occulter')}
               </button>
-              <button className="sel" title="OK" onClick={() => setPaint(false)}>
+              <button
+                className="sel"
+                aria-label={t('Done', 'Terminer')}
+                title="OK"
+                onClick={() => setPaint(false)}
+              >
                 <Check />
               </button>
             </div>
@@ -345,14 +464,16 @@ export function Canvas({
               <div className="row edits">
                 {historyControls}
                 <button
-                  title={t('Mask', 'Masque')}
+                  title={t('Edit area', 'Zone à modifier')}
                   className={'glass ' + (lines.length ? 'sel' : '')}
+                  disabled={quick.loading}
                   onClick={() => setPaint(true)}
                 >
-                  <Brush />
+                  {lines.length ? <LockKeyhole /> : <Brush />}
                   <span>
-                    {t('Mask', 'Masque')}
-                    {lines.length ? ' •' : ''}
+                    {lines.length
+                      ? t('Area locked', 'Zone verrouillée')
+                      : t('Edit area', 'Zone à modifier')}
                   </span>
                 </button>
               </div>

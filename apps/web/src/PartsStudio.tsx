@@ -1,3 +1,4 @@
+import { Choice } from './Choice'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -438,16 +439,16 @@ export function PartsStudio({
               </label>
               <label>
                 {t('Location', 'Emplacement')}
-                <select
+                <Choice
                   value={selected.target}
-                  onChange={(e) => update({ target: +e.target.value, diameter: undefined })}
+                  onValueChange={(choice) => update({ target: +choice, diameter: undefined })}
                 >
                   {options.map((v, i) => (
                     <option key={i} value={i}>
                       {v}
                     </option>
                   ))}
-                </select>
+                </Choice>
               </label>
               <label>
                 {t('Finish', 'Finition')}
@@ -460,9 +461,9 @@ export function PartsStudio({
               {selected.target === 1 && (
                 <label>
                   {t('Diameter', 'Diamètre')}
-                  <select
+                  <Choice
                     value={selected.diameter ?? ''}
-                    onChange={(e) => update({ diameter: +e.target.value || undefined })}
+                    onValueChange={(choice) => update({ diameter: +choice || undefined })}
                   >
                     <option value="">{t('As pictured', 'Comme sur la photo')}</option>
                     {(selected.sizes.length
@@ -473,7 +474,7 @@ export function PartsStudio({
                         {n}″
                       </option>
                     ))}
-                  </select>
+                  </Choice>
                 </label>
               )}
               <label>
@@ -499,14 +500,14 @@ export function PartsStudio({
               </label>
               <label>
                 {t('Currency', 'Devise')}
-                <select
+                <Choice
                   value={selected.currency}
-                  onChange={(e) => update({ currency: e.target.value as Product['currency'] })}
+                  onValueChange={(choice) => update({ currency: choice as Product['currency'] })}
                 >
                   {productSchema.shape.currency.unwrap().options.map((v) => (
                     <option key={v}>{v}</option>
                   ))}
-                </select>
+                </Choice>
               </label>
               <div className="span">{linkField}</div>
             </div>
@@ -730,11 +731,11 @@ export function PartsStudio({
               value={query}
               onChange={(e) => search(e.target.value)}
             />
-            <select
+            <Choice
               aria-label={t('Category', 'Catégorie')}
               value={group}
-              onChange={(e) => {
-                filter(+e.target.value)
+              onValueChange={(choice) => {
+                filter(+choice)
                 setBrand('')
                 setFinish('')
                 size('')
@@ -746,11 +747,11 @@ export function PartsStudio({
                   {n === 13 ? t('Wraps', 'Coverings') : options[n]}
                 </option>
               ))}
-            </select>
-            <select
+            </Choice>
+            <Choice
               aria-label={t('Brand', 'Marque')}
               value={brand}
-              onChange={(e) => setBrand(e.target.value)}
+              onValueChange={(choice) => setBrand(choice)}
             >
               <option value="">{t('All brands', 'Toutes les marques')}</option>
               {[...new Set(all.filter((v) => !group || v.target === group).map((v) => v.brand))]
@@ -758,7 +759,7 @@ export function PartsStudio({
                 .map((n) => (
                   <option key={n}>{n}</option>
                 ))}
-            </select>
+            </Choice>
             <button
               title={t('Favorites', 'Favoris')}
               className={liked ? 'sel' : ''}
@@ -773,10 +774,10 @@ export function PartsStudio({
               {matches.length} {t('results', 'résultats')}
             </b>
             {(group === 1 || !group) && (
-              <select
+              <Choice
                 aria-label={t('Filter diameter', 'Filtrer le diamètre')}
                 value={diameter}
-                onChange={(e) => size(e.target.value)}
+                onValueChange={(choice) => size(choice)}
               >
                 <option value="">{t('Diameter', 'Diamètre')}</option>
                 {[...new Set(all.flatMap((v) => v.sizes))]
@@ -786,12 +787,12 @@ export function PartsStudio({
                       {n}″
                     </option>
                   ))}
-              </select>
+              </Choice>
             )}
-            <select
+            <Choice
               aria-label={t('Filter finish', 'Filtrer la finition')}
               value={finish}
-              onChange={(e) => setFinish(e.target.value)}
+              onValueChange={(choice) => setFinish(choice)}
             >
               <option value="">{t('All finishes', 'Toutes finitions')}</option>
               {[...new Set(all.filter((v) => !group || v.target === group).map((v) => v.finish))]
@@ -799,7 +800,7 @@ export function PartsStudio({
                 .map((n) => (
                   <option key={n}>{n}</option>
                 ))}
-            </select>
+            </Choice>
             <button className="plain" onClick={() => reset()}>
               {t('Clear filters', 'Effacer les filtres')}
             </button>

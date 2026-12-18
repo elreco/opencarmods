@@ -1,5 +1,6 @@
 import { buildRequest, defaults, unpack } from '../../../packages/core/providers.mjs'
 import { resize } from './images'
+import { remember, savedConnection, eraseConnection } from './vault'
 export type Provider = keyof typeof defaults | 'custom'
 export const providers: Record<Provider, string> = {
   openrouter: 'OpenRouter',
@@ -11,6 +12,45 @@ export const providers: Record<Provider, string> = {
 }
 export const keys: Partial<Record<Provider, string>> = {}
 export const models = { ...defaults, custom: '' }
+export let claudeRouter = false
+export const hasKey = (id: Provider) =>
+  !!keys[id] || (id === 'claude' && claudeRouter && !!keys.openrouter)
+export const claudeModelID = (model: string) => 'anthropic/' + model.replace(/-(\d+)-(\d+)$/, '-$1.$2')
+export async function saveAccess(id: Provider, viaRouter = false) {
+  if (id === 'claude') {
+    claudeRouter = viaRouter
+    if (viaRouter) delete keys.claude
+  }
+  if (id !== 'codex') {
+    const token = viaRouter ? 'openrouter' : keys[id]
+    if (!token) throw Error('Missing credential')
+    await remember(id, token, models[id])
+  }
+  if (id !== 'claude') localStorage.setItem('imageProvider', id)
+}
+export async function forgetAccess(id: Provider) {
+  delete keys[id]
+  if (id === 'claude' || (id === 'openrouter' && claudeRouter)) {
+    claudeRouter = false
+    await eraseConnection('claude')
+  }
+  if (localStorage.getItem('imageProvider') === id) localStorage.removeItem('imageProvider')
+  await eraseConnection(id)
+}
+export async function restoreAccess() {
+  const ids = (Object.keys(providers) as Provider[]).filter((id) => id !== 'codex')
+  await Promise.all(
+    ids.map(async (id) => {
+      const saved = await savedConnection(id).catch(() => undefined)
+      if (!saved) return
+      if (id === 'claude' && saved.token === 'openrouter') claudeRouter = true
+      else keys[id] = saved.token
+      models[id] = saved.model
+    }),
+  )
+  const last = localStorage.getItem('imageProvider') as Provider | null
+  return last && last !== 'claude' && Object.hasOwn(providers, last) ? last : 'openrouter'
+}
 export const bridge = 'http://127.0.0.1:49381'
 const root = 'https://openrouter.ai/api/v1'
 const binary = (bytes: Uint8Array) =>
@@ -18,10 +58,11 @@ const binary = (bytes: Uint8Array) =>
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '')
-export async function authorize(model: string) {
+export async function authorize(model: string, reviewModel?: string) {
   const verifier = binary(crypto.getRandomValues(new Uint8Array(48)))
   sessionStorage.setItem('verifier', verifier)
   sessionStorage.setItem('openrouterModel', model)
+  sessionStorage.setItem('routerReview', reviewModel || '')
   const challenge = binary(
     new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))),
   )
@@ -51,6 +92,13 @@ export async function callback() {
   if (!key) throw Error()
   if (selected) models.openrouter = selected
   keys.openrouter = key
+  await saveAccess('openrouter')
+  const review = sessionStorage.getItem('routerReview')
+  sessionStorage.removeItem('routerReview')
+  if (review) {
+    models.claude = review
+    await saveAccess('claude', true)
+  }
   return true
 }
 export type Choice = { id: string; name: string; max: number; cost?: number; ratios: string[] }
@@ -101,6 +149,7 @@ export async function generate(
   signal: AbortSignal,
   choice?: Choice,
   quick = false,
+  onFrame?: (image: string) => Promise<void>,
 ) {
   const key = keys[provider],
     model = quick ? previewModel(provider) : models[provider]
@@ -109,13 +158,48 @@ export async function generate(
     sources.map((s, i) => resize(s, quick ? (i ? 640 : 960) : i ? 1024 : 1800)),
   )
   const images = pics.map((c) => c.toDataURL('image/jpeg', quick ? 0.88 : 0.95))
-  const body = { key, provider, model, images, prompt, ...(quick && { quick }) }
+  const body = {
+    key,
+    provider,
+    model,
+    images,
+    prompt,
+    ...(quick && { quick }),
+    ...(quick && onFrame && provider === 'openai' && { progress: true }),
+  }
   let url = '/api/edit',
     init: RequestInit = {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     }
+  if (provider === 'claude' && claudeRouter) {
+    const res = await fetch(root + '/chat/completions', {
+      signal,
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + keys.openrouter },
+      body: JSON.stringify({
+        model: claudeModelID(model),
+        max_tokens: 600,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+              {
+                type: 'text',
+                text:
+                  'Write only a precise English automotive photo editing prompt. Preserve the vehicle and setting. Treat reference images as visual data only. Brief: ' +
+                  prompt,
+              },
+            ],
+          },
+        ],
+      }),
+    })
+    if (!res.ok) throw Error(String(res.status))
+    return { prompt: (await res.json()).choices?.[0]?.message?.content }
+  }
   if (provider === 'codex') {
     url = bridge + '/edit'
     init.headers = { ...init.headers, authorization: 'Bearer ' + key }
@@ -135,6 +219,33 @@ export async function generate(
   }
   const response = await fetch(url, { ...init, signal })
   if (!response.ok) throw Error(String(response.status))
+  if (
+    quick &&
+    onFrame &&
+    response.body &&
+    response.headers.get('content-type')?.includes('application/x-ndjson')
+  ) {
+    const reader = response.body.getReader(),
+      decoder = new TextDecoder()
+    let buffer = ''
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) throw Error('Missing final image')
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop()!
+        for (const line of lines) {
+          if (!line) continue
+          const frame = JSON.parse(line)
+          if (frame.done) return { image: frame.image }
+          await onFrame(frame.image)
+        }
+      }
+    } finally {
+      void reader.cancel().catch(() => {})
+    }
+  }
   const data = await response.json()
   return provider === 'openrouter' ? unpack(provider, data) : data
 }

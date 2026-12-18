@@ -1,3 +1,4 @@
+import { pick } from './pick'
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 test.use({ serviceWorkers: 'block' })
@@ -27,8 +28,8 @@ test('Catalog filters, favorites, totals, CSV, shopping list and photo render', 
   const drawer = page.locator('.partsStudio')
   await page.locator('.listLink').click()
   await expect(page.locator('.productCard')).toHaveCount(14)
-  await drawer.getByLabel('Filter diameter').selectOption('18')
-  await drawer.getByLabel('Filter finish').selectOption('Matt Bronze')
+  await pick(drawer.getByLabel('Filter diameter'), '18')
+  await pick(drawer.getByLabel('Filter finish'), 'Matt Bronze')
   await expect(page.locator('.productCard')).toHaveCount(1)
   await drawer.getByTitle('Favorites').click()
   await expect(page.locator('.productCard')).toHaveCount(0)
@@ -36,7 +37,10 @@ test('Catalog filters, favorites, totals, CSV, shopping list and photo render', 
   await drawer.getByLabel('Favorite Ultraleggera').click()
   await page.locator('.productCard').first().click()
   await expect(drawer.locator('.productArt img')).toBeVisible()
-  await expect(drawer.getByRole('combobox', { name: 'Diameter', exact: true })).toHaveValue('18')
+  await expect(drawer.getByRole('combobox', { name: 'Diameter', exact: true })).toHaveAttribute(
+    'data-value',
+    '18',
+  )
   await drawer.getByLabel('Unit price').fill('201.25')
   await drawer.getByText('Add to list').click()
   await expect(drawer.locator('.budgetTotal')).toContainText('805')
@@ -78,7 +82,7 @@ test('Vehicle suggestion requires confirmation before catalog matching', async (
   await expect(page.getByLabel('Make', { exact: true })).toHaveValue('Volkswagen')
   await page.getByText('Confirm vehicle').click()
   await expect(page.locator('.profileLink')).toContainText('Golf Mk8 GTI')
-  await page.getByLabel('Brand', { exact: true }).selectOption('Maxton Design')
+  await pick(page.getByLabel('Brand', { exact: true }), 'Maxton Design')
   await expect(page.locator('[data-fit=listed]')).toHaveCount(1)
   await expect(page.locator('[data-fit=outside]')).toHaveCount(1)
   expect(calls).toBe(1)
@@ -104,7 +108,7 @@ test('Mobile URL import and manual fallback keep photos, prices and links indepe
   await drawer.getByLabel('Product name').fill('Roof spoiler')
   await drawer.locator('input[type=file]').setInputFiles('apps/web/public/silver.webp')
   await expect(drawer.locator('.productArt img')).toBeVisible()
-  await drawer.getByRole('combobox', { name: 'Location', exact: true }).selectOption('4')
+  await pick(drawer.getByRole('combobox', { name: 'Location', exact: true }), '4')
   await drawer.getByLabel('Unit price').fill('240')
   await drawer.getByText('Add to list').click()
   await expect(drawer.locator('.budgetTotal')).toContainText('240')

@@ -1,8 +1,12 @@
+import { Choice as ChoiceField } from './Choice'
 import { useEffect, useState } from 'react'
-import { Check, KeyRound, ExternalLink, ChevronDown } from 'lucide-react'
+import { Check, KeyRound, ExternalLink } from 'lucide-react'
 import {
   keys,
-  bridge,
+  saveAccess,
+  forgetAccess,
+  hasKey,
+  claudeRouter,
   models,
   providers,
   previewModel,
@@ -11,6 +15,7 @@ import {
   type Choice,
   type Provider,
 } from './ai'
+import { CodexConnect } from './CodexConnect'
 import { modelOptions } from './modelOptions'
 import type { Translate } from './options'
 export function Connections({
@@ -94,31 +99,31 @@ export function Connections({
       'Rendu final uniquement. Aperçus avec Gemini 3.1 Flash Image.',
     )
   }
-  async function connect() {
+  function selectProviderCodex() {
+    setActive('codex')
+    void saveAccess('codex').catch(() => {})
+    notify(t('Codex connected', 'Codex connecté'))
+    close()
+  }
+  async function connect(router = false) {
     wait(true)
     try {
-      if (value.trim()) {
-        if (id === 'codex') {
-          const res = await fetch(bridge + '/pair', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pin: value.trim() }),
-            signal: AbortSignal.timeout(20000),
-          })
-          if (!res.ok) throw Error()
-          keys.codex = (await res.json()).token
-        } else keys[id] = value.trim()
+      if (router && !keys.openrouter) {
+        await authorize(models.openrouter, model)
+        return
       }
-      if (!keys[id]) throw Error()
+      if (!router && value.trim()) keys[id] = value.trim()
+      if (!router && !keys[id]) throw Error()
       models[id] = model.trim()
+      await saveAccess(id, router)
       if (id !== 'claude') setActive(id)
-      notify(t('Configured for this tab', 'Configuré pour cet onglet'))
+      notify(t('Connection saved on this browser', 'Connexion enregistrée sur ce navigateur'))
       close()
     } catch {
       notify(
         t(
-          'Check the code, connector and Codex login.',
-          'Vérifiez le code, le connecteur et la session Codex.',
+          'Could not save this connection. Check browser storage.',
+          'Impossible de sauvegarder cette connexion. Vérifiez le stockage du navigateur.',
         ),
       )
     } finally {
@@ -129,8 +134,8 @@ export function Connections({
     <div className="settings">
       <p>
         {t(
-          'Bring your own AI. Keys stay in memory until you refresh or close this tab.',
-          'Utilisez vos propres IA. Les clés restent en mémoire jusqu’au rechargement ou à la fermeture de cet onglet.',
+          'Connections are saved in this browser. On a shared device, choose Forget before leaving.',
+          'Connexions enregistrées dans ce navigateur. Sur un appareil partagé, utilisez Oublier avant de partir.',
         )}
       </p>
       <div className="providers">
@@ -142,13 +147,17 @@ export function Connections({
               disabled={pending}
               className={p === id ? 'sel' : ''}
               onClick={() => {
+                if (p === 'codex' && keys.codex && active !== 'codex') {
+                  selectProviderCodex()
+                  return
+                }
                 input('')
                 choose(models[p])
                 select(p)
               }}
             >
               {providers[p]}
-              {keys[p] && <Check />}
+              {hasKey(p) && <Check />}
             </button>
           ))}
       </div>
@@ -164,104 +173,125 @@ export function Connections({
           </button>
           <small>
             {t(
-              'Connecting redirects this tab and clears other session keys. Or paste your own key below.',
-              'La redirection efface les autres clés de session. Vous pouvez aussi coller votre clé ci-dessous.',
+              'Sign in with OpenRouter or enter your own key below.',
+              'Connectez-vous avec OpenRouter ou saisissez votre clé ci-dessous.',
             )}
           </small>
         </>
       )}
       {id === 'codex' ? (
-        <>
-          <p>
-            {t(
-              'On this computer install Codex, run codex login, then start the companion in the repository. Allow local network access in your browser.',
-              'Sur cet ordinateur, installez Codex, lancez codex login puis le connecteur depuis le dépôt. Autorisez le réseau local dans le navigateur.',
-            )}
-          </p>
-          <code>npm ci &amp;&amp; npm run connector</code>
-          <a href="https://github.com/elreco/opencarmods#chatgpt" target="_blank" rel="noreferrer">
-            {t('Setup instructions', 'Guide de connexion')} ↗
-          </a>
-        </>
-      ) : (
-        <div className="modelPicker">
-          <label htmlFor="connectionModel">{t('Model', 'Modèle')}</label>
-          <div className="modelSelect">
-            <select
-              id="connectionModel"
-              value={model}
-              disabled={pending}
-              onChange={(e) => choose(e.target.value)}
-              aria-describedby="modelNote"
-            >
-              {!listed && (
-                <option value={model} disabled={unavailable}>
-                  {model}
-                </option>
-              )}
-              {options.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown aria-hidden="true" />
-          </div>
-          <small id="modelNote" role="status">
-            {modelNote()}
-          </small>
-        </div>
-      )}
-      <label>
-        {id === 'codex'
-          ? t('Pairing code', 'Code de jumelage')
-          : t('Personal API key', 'Clé API personnelle')}
-        <input
-          type="password"
-          autoComplete="off"
-          placeholder={keys[id] ? '••••••••••••' : id === 'codex' ? '…' : 'API key'}
-          value={value}
-          onChange={(e) => input(e.target.value)}
+        <CodexConnect
+          t={t}
+          close={close}
+          finish={() => {
+            selectProviderCodex()
+          }}
         />
-      </label>
-      <small>
-        {id === 'codex'
-          ? t(
-              'Requires eligible ChatGPT access. Results may also be saved by Codex.',
-              'Accès ChatGPT compatible requis. Codex peut aussi conserver les rendus.',
-            )
-          : id === 'openrouter'
-            ? t(
-                'Direct to OpenRouter. Your credits apply.',
-                'Envoi direct à OpenRouter. Vos crédits sont utilisés.',
-              )
-            : t(
-                'Each request sends your key and images via our stateless relay to this provider. Provider charges apply.',
-                'Chaque requête transmet votre clé et vos images via notre relais sans stockage. Tarifs du fournisseur applicables.',
-              )}
-      </small>
-      <div className="row gap-2">
-        {keys[id] && (
-          <button
-            onClick={() => {
-              delete keys[id]
-              close()
-            }}
-          >
-            {t('Forget', 'Oublier')}
-          </button>
-        )}
-        <button
-          className="primary grow"
-          disabled={pending || unavailable || (!value.trim() && !keys[id]) || !model.trim()}
-          onClick={connect}
-        >
-          <KeyRound />
-          {pending
-            ? t('Connecting…', 'Connexion…')
-            : t('Use this connection', 'Utiliser cette connexion')}
-        </button>
-      </div>
+      ) : (
+        <>
+          <div className="modelPicker">
+            <label htmlFor="connectionModel">{t('Model', 'Modèle')}</label>
+            <div className="modelSelect">
+              <ChoiceField
+                id="connectionModel"
+                value={model}
+                disabled={pending}
+                onValueChange={(choice) => choose(choice)}
+                aria-describedby="modelNote"
+              >
+                {!listed && (
+                  <option value={model} disabled={unavailable}>
+                    {model}
+                  </option>
+                )}
+                {options.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </ChoiceField>
+            </div>
+            <small id="modelNote" role="status">
+              {modelNote()}
+            </small>
+          </div>
+          {id === 'claude' && (
+            <>
+              <button
+                className="wide routerClaude"
+                disabled={pending || saving}
+                onClick={() => connect(true)}
+                aria-pressed={claudeRouter}
+              >
+                {keys.openrouter
+                  ? t('Use Claude via OpenRouter', 'Utiliser Claude via OpenRouter')
+                  : t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
+                <ExternalLink />
+              </button>
+              <small>
+                {t(
+                  'Uses OpenRouter credits. Or use your own Anthropic API key below.',
+                  'Utilise les crédits OpenRouter. Vous pouvez aussi utiliser votre clé API Anthropic.',
+                )}
+              </small>
+              <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">
+                {t('Get an Anthropic API key', 'Obtenir une clé API Anthropic')} ↗
+              </a>
+            </>
+          )}
+          <label>
+            {id === 'claude'
+              ? t('Anthropic API key', 'Clé API Anthropic')
+              : t('Personal API key', 'Clé API personnelle')}
+            <input
+              type="password"
+              autoComplete="off"
+              placeholder={keys[id] ? '••••••••••••' : 'API key'}
+              value={value}
+              onChange={(e) => input(e.target.value)}
+            />
+          </label>
+          <small>
+            {id === 'openrouter'
+              ? t(
+                  'Direct to OpenRouter. Your credits apply.',
+                  'Envoi direct à OpenRouter. Vos crédits sont utilisés.',
+                )
+              : t(
+                  'Each request sends your key and images via our stateless relay to this provider. Provider charges apply.',
+                  'Chaque requête transmet votre clé et vos images via notre relais sans stockage. Tarifs du fournisseur applicables.',
+                )}
+          </small>
+          <div className="row gap-2">
+            {hasKey(id) && (
+              <button
+                onClick={async () => {
+                  try {
+                    await forgetAccess(id)
+                    close()
+                  } catch {
+                    notify(
+                      t('Could not remove saved connection.', 'Suppression de la connexion impossible.'),
+                    )
+                  }
+                }}
+              >
+                {t('Forget', 'Oublier')}
+              </button>
+            )}
+            <button
+              className="primary grow"
+              disabled={pending || unavailable || (!value.trim() && !keys[id]) || !model.trim()}
+              onClick={() => connect()}
+            >
+              <KeyRound />
+              {pending
+                ? t('Connecting…', 'Connexion…')
+                : t('Use this connection', 'Utiliser cette connexion')}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 }

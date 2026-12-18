@@ -1,0 +1,5 @@
+DeepLab v3 MobileNet v2 Pascal VOC (1-byte quantized), TensorFlow Authors
+https://www.kaggle.com/models/tensorflow/deeplab/TfJs/pascal-1-quantized
+Apache License 2.0. See LICENSE.txt. Unmodified TensorFlow.js graph and weights from
+https://tfhub.dev/tensorflow/tfjs-model/deeplab/pascal/1/default/1/model.json?tfjs-format=file
+https://tfhub.dev/tensorflow/tfjs-model/deeplab/pascal/1/default/1/group1-shard1of1?tfjs-format=file

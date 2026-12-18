@@ -1,10 +1,11 @@
+import { Choice } from './Choice'
 import { useState, useRef, useEffect } from 'react'
 import { ScanLine, LoaderCircle, Check, Plug } from 'lucide-react'
 import { vehicleSchema } from '../../../packages/core/parts.mjs'
 import { visionModels } from '../../../packages/core/identify.mjs'
 import type { Translate } from './options'
 import type { Vehicle } from './storage'
-import { keys, providers, type Provider } from './ai'
+import { hasKey, claudeRouter, claudeModelID, models, providers, type Provider } from './ai'
 import { blankVehicle, recognize, type Vision } from './catalog'
 
 export function CarProfile({
@@ -26,7 +27,7 @@ export function CarProfile({
   const [suggested, suggest] = useState(false)
   const [error, setError] = useState('')
   const [busy, wait] = useState(false)
-  const available = (Object.keys(visionModels) as Vision[]).filter((id) => keys[id])
+  const available = (Object.keys(visionModels) as Vision[]).filter(hasKey)
   const [id, select] = useState(available.find((p) => p === provider) ?? available[0])
   const control = useRef<AbortController | null>(null)
   useEffect(() => () => control.current?.abort(), [])
@@ -78,18 +79,20 @@ export function CarProfile({
           <b>{t('Vehicle identification', 'Identification du véhicule')}</b>
           {id ? (
             <>
-              <select
+              <Choice
                 aria-label={t('Vision provider', 'Fournisseur d’analyse')}
                 disabled={busy}
                 value={id}
-                onChange={(e) => select(e.target.value as Vision)}
+                onValueChange={(choice) => select(choice as Vision)}
               >
                 {available.map((p) => (
                   <option key={p} value={p}>
-                    {providers[p]} · {visionModels[p]}
+                    {p === 'claude' && claudeRouter
+                      ? 'OpenRouter · ' + claudeModelID(models.claude)
+                      : providers[p] + ' · ' + visionModels[p]}
                   </option>
                 ))}
-              </select>
+              </Choice>
               <small>
                 {t(
                   'One request sends the full photo to this model. Credits may apply.',

@@ -34,6 +34,13 @@ export function useQuickPreview({
   )
   const [permission, authorize] = useState<typeof scope>()
   const [loading, setLoading] = useState(false)
+  const [frame, setFrame] = useState<{
+    scope: Map<string, string>
+    prompt: string
+    image: string
+    index: number
+  }>()
+  const partial = frame?.scope === scope && frame.prompt === prompt && loading ? frame : undefined
   const active = useRef<AbortController | null>(null)
   const auto = enabled && permission === scope
   const image = enabled ? scope.get(prompt) : undefined
@@ -42,6 +49,7 @@ export function useQuickPreview({
     authorize(undefined)
     active.current?.abort()
     active.current = null
+    setFrame(undefined)
     setLoading(false)
   }
   useEffect(() => {
@@ -57,6 +65,7 @@ export function useQuickPreview({
     const ctrl = new AbortController()
     active.current = ctrl
     authorize(automatic ? scope : undefined)
+    setFrame(undefined)
     setLoading(true)
     try {
       const result = await generate(
@@ -66,6 +75,16 @@ export function useQuickPreview({
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(180000)]),
         list.find((m) => m.id === model),
         true,
+        async (image) => {
+          if (ctrl.signal.aborted) return
+          try {
+            const preview = await composite(src, image, lines, true)
+            if (!ctrl.signal.aborted)
+              setFrame((old) => ({ scope, prompt, image: preview, index: (old?.index ?? 0) + 1 }))
+          } catch {
+            /* Ignore incomplete intermediate images. The final result is still required. */
+          }
+        },
       )
       ctrl.signal.throwIfAborted()
       const picture = await composite(src, result.image, lines, true)
@@ -88,6 +107,7 @@ export function useQuickPreview({
     } finally {
       if (active.current === ctrl) {
         active.current = null
+        setFrame(undefined)
         setLoading(false)
       }
     }
@@ -111,5 +131,5 @@ export function useQuickPreview({
     )
     return () => window.clearTimeout(id)
   }, [scope, prompt, auto, paused, loading, image])
-  return { image, loading, auto, model, start, stop }
+  return { image, partial, loading, auto, model, start, stop }
 }

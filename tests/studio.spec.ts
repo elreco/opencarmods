@@ -1,3 +1,4 @@
+import { pick } from './pick'
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 test.use({ serviceWorkers: 'block' })
@@ -129,7 +130,8 @@ test('Mobile build combines independent settings in one confirmed render', async
 test('Part locations survive reload, errors without automatic retries', async ({ page }) => {
   await page.locator('aside button').nth(7).click()
   await page.locator('input[type=file]').nth(1).setInputFiles('apps/web/public/silver.webp')
-  await page.getByLabel('Location 1').selectOption({ label: 'Spoiler' })
+  await page.getByLabel('Location 1').click()
+  await page.getByRole('option', { name: 'Spoiler' }).click()
   await expect(page.locator('.chip')).toContainText('Spoiler')
   await expect(page.locator('.save')).toHaveAttribute('aria-busy', 'false')
   await page.reload()
@@ -180,21 +182,23 @@ test('Cancel a render and preserve the selection without retrying', async ({ pag
 })
 test('An empty mask blocks a useless render', async ({ page }) => {
   await page.getByTitle('GT Silver').click()
-  await page.getByText('Mask', { exact: true }).click()
+  await page.getByText('Edit area', { exact: true }).click()
   await page.getByTitle('Erase', { exact: true }).click()
   await page.locator('.picture canvas').click()
   await page.getByTitle('OK', { exact: true }).click()
   await page.locator('.generate .primary').click()
-  await expect(page.getByText(/Empty mask/)).toBeVisible()
+  await expect(page.getByText(/Empty selection/)).toBeVisible()
   await expect(page.locator('.review')).toHaveCount(0)
   await expect(page.locator('.chip')).toContainText('GT Silver')
 })
 test('Upload, brush, redact and preserve source', async ({ page }) => {
+  await page.locator('.bar .upload').click()
   await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
+  await page.getByText('Use photo', { exact: true }).click()
   await expect(page.locator('.title span')).toHaveText('silver')
-  await page.getByText('Mask', { exact: true }).click()
+  await page.getByText('Edit area', { exact: true }).click()
   await page.locator('.picture canvas').click()
-  await page.getByText('Redact', { exact: true }).click()
+  await page.getByText('Black out', { exact: true }).click()
   await expect(page.locator('.strip .chosen')).toHaveText('Redacted')
   await page.getByTitle('Undo', { exact: true }).click()
   await expect(page.locator('.strip .chosen')).toHaveText('Original')
@@ -330,7 +334,9 @@ test('Auto preview stops on provider error without retries', async ({ page }) =>
   await expect(page.locator('.generate .primary')).toBeEnabled()
 })
 test('Import, body changes and clearing a draft with details', async ({ page }) => {
+  await page.locator('.bar .upload').click()
   await page.locator('input[type=file]').first().setInputFiles('apps/web/public/silver.webp')
+  await page.getByText('Use photo', { exact: true }).click()
   await expect(page.locator('.title span')).toHaveText('silver')
   await page.locator('aside button').nth(3).click()
   await page.getByText('Rear wing', { exact: true }).click()
@@ -386,22 +392,24 @@ test('Model picker stays usable offline and sends the selected model', async ({ 
   const picker = page.getByRole('combobox', { name: 'Model', exact: true })
   const providers = page.locator('.providers')
   await expect(page.getByText(/Built-in list/)).toBeVisible()
-  await expect(picker.locator('option')).not.toHaveCount(0)
+  await picker.click()
+  await expect(page.getByRole('option')).not.toHaveCount(0)
+  await page.keyboard.press('Escape')
   await expect(page.locator('.settings input:not([type=password])')).toHaveCount(0)
   await providers.getByText('Custom API').click()
-  await expect(picker).toHaveValue('private-editor')
+  await expect(picker).toHaveAttribute('data-value', 'private-editor')
   await providers.getByText('Claude').click()
-  await picker.selectOption('claude-haiku-5-5')
+  await pick(picker, 'claude-haiku-5-5')
   await providers.getByText('Google Gemini').click()
-  await picker.selectOption('gemini-3-pro-image')
+  await pick(picker, 'gemini-3-pro-image')
   await expect(page.locator('#modelNote')).toContainText('Previews use')
   await providers.getByText('OpenAI').click()
-  await picker.selectOption('gpt-image-2.6-flare')
+  await pick(picker, 'gpt-image-2.6-flare')
   await page.locator('input[type=password]').fill('test-only')
   await page.getByText('Use this connection').click()
   await expect(page.locator('.connect')).toContainText('GPT Image 2.6 Flare')
   await page.locator('.connect').click()
-  await expect(picker).toHaveValue('gpt-image-2.6-flare')
+  await expect(picker).toHaveAttribute('data-value', 'gpt-image-2.6-flare')
   await page.getByText('Use this connection').click()
   await page.getByTitle('Emerald Green', { exact: true }).click()
   await page.locator('.generate .primary').click()
@@ -435,10 +443,166 @@ test('OpenRouter model survives the authorization redirect', async ({ page }) =>
   })
   await page.locator('.connect').click()
   const picker = page.getByRole('combobox', { name: 'Model', exact: true })
-  await expect(picker.locator('option')).toHaveCount(2)
-  await picker.selectOption('demo/editor')
+  await picker.click()
+  await expect(page.getByRole('option')).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await pick(picker, 'demo/editor')
   await page.getByText('Continue with OpenRouter').click()
   await expect(page.locator('.connect')).toContainText('Test editor', { timeout: 10000 })
   await page.locator('.connect').click()
-  await expect(picker).toHaveValue('demo/editor')
+  await expect(picker).toHaveAttribute('data-value', 'demo/editor')
+})
+test('A saved API connection survives reload and can be forgotten', async ({ page }) => {
+  await connect(page)
+  await expect(page.locator('.connect')).toHaveAttribute('title', 'OpenAI')
+  await page.reload()
+  await expect(page.locator('.connect')).toHaveAttribute('title', 'OpenAI')
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('test-only')
+  await page.locator('.connect').click()
+  await page.getByText('Forget', { exact: true }).click()
+  await expect(page.locator('.ai')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('.connect')).toContainText('Connect AI')
+})
+test('Version menus protect the original and delete the selected version only', async ({ page }) => {
+  await page.locator('.strip button').first().click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Original protected' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  )
+  await page.keyboard.press('Escape')
+  await page.locator('.moreVersion').click()
+  await page.getByRole('menuitem', { name: 'Delete version' }).click()
+  await page.locator('.deleteVersion .primary').click()
+  await expect(page.locator('.strip button:not(.add)')).toHaveCount(2)
+  await page.locator('.save[aria-busy=false]').waitFor()
+  await page.reload()
+  await expect(page.locator('.strip button:not(.add)')).toHaveCount(2)
+})
+test('Comparison divider and actual photo edge track the same point after resize', async ({ page }) => {
+  await page.getByText('Compare', { exact: true }).click()
+  for (const width of [1220, 390]) {
+    await page.setViewportSize({ width, height: 820 })
+    const slider = page.locator('.slider')
+    await slider.click({ position: { x: 72, y: 100 } })
+    const [offset, clip] = await slider.evaluate((e) => {
+      const rect = e.getBoundingClientRect()
+      const cut = e.parentElement!.querySelector('.split')!.getBoundingClientRect()
+      const left = cut.left + cut.width / 2 - rect.left
+      const clip = (
+        e.parentElement!.querySelector('img[style]') as HTMLImageElement
+      ).style.clipPath.match(/([\d.]+)%/)
+      return [left, rect.width * (1 - Number(clip?.[1]) / 100)]
+    })
+    expect(Math.abs(offset - 72)).toBeLessThan(2)
+    expect(Math.abs(offset - clip)).toBeLessThan(1)
+    await slider.press('Home')
+    await slider.press('ArrowRight')
+    await expect(slider).toHaveAttribute('aria-valuenow', '1')
+  }
+})
+test('Body kit edits preserve original pixels outside the locked rectangle', async ({ page }) => {
+  let prompt = ''
+  await page.route('**/api/edit', (route) => {
+    prompt = route.request().postDataJSON().prompt
+    return route.fulfill({ json: { image: '/silver.webp' } })
+  })
+  await connect(page)
+  const sample = () =>
+    page
+      .locator('.picture img')
+      .first()
+      .evaluate(async (el: HTMLImageElement) => {
+        await el.decode()
+        const c = document.createElement('canvas')
+        c.width = el.naturalWidth
+        c.height = el.naturalHeight
+        const g = c.getContext('2d')!
+        g.drawImage(el, 0, 0)
+        return [g.getImageData(0, 0, 32, 32), g.getImageData(c.width / 2, c.height / 2, 32, 32)].map(
+          (p) => Array.from(p.data),
+        )
+      })
+  const [original, center] = await sample()
+  await page.locator('aside button').nth(3).click()
+  await page.getByText('Widebody', { exact: true }).click()
+  await page.getByText('Lock everything else').click()
+  await page.getByTitle('Rectangle', { exact: true }).click()
+  const box = (await page.locator('.picture canvas').boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.7)
+  await page.mouse.up()
+  await page.getByTitle('OK', { exact: true }).click()
+  await page.locator('.generate .primary').click()
+  await page.getByText('Send & generate').click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Widebody')
+  const [outside, inside] = await sample()
+  expect(outside).toEqual(original)
+  expect(inside).not.toEqual(center)
+  expect(prompt).toContain('LOCK existing paint')
+  expect(prompt).toContain('fender flares')
+  expect(prompt).toContain('bounding box')
+})
+test('Camera, photo import, local car cutout and AI scene create a distinct version', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Run the real local segmentation model once')
+  await page.setViewportSize({ width: 390, height: 844 })
+  let calls = 0
+  await page.route('**/api/edit', (route) => {
+    calls++
+    return route.fulfill({ json: { image: '/silver.webp' } })
+  })
+  await page.locator('.bar .upload').click()
+  await expect(page.locator('input[capture=environment]')).toHaveCount(1)
+  await page.locator('input[capture=environment]').setInputFiles('apps/web/public/gt3.webp')
+  await pick(page.getByRole('combobox', { name: 'Background' }), '1')
+  await page.getByText('Check cutout').click()
+  await expect(page.locator('.scenePhoto .previewProcess')).toHaveCount(0, { timeout: 25000 })
+  await expect(page.locator('.sceneFlow p')).toContainText('Green keeps')
+  await page.route('https://openrouter.ai/**', (route) => route.abort())
+  await page.locator('.sceneFlow .primary').click()
+  await page.getByText('OpenAI', { exact: true }).click()
+  await page.locator('input[type=password]').fill('test-only')
+  await page.getByText('Use this connection').click()
+  expect(calls).toBe(0)
+  await page.getByText('Generate background').click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Private garage')
+  expect(calls).toBe(1)
+  await expect(page.locator('.strip button').first()).toHaveText('Original')
+})
+test('Claude via OpenRouter only analyzes after confirmation and preserves the image connection', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  await page.route('https://openrouter.ai/**', (route) => {
+    if (route.request().url().endsWith('/chat/completions')) {
+      requests.push(route.request().postDataJSON().model)
+      return route.fulfill({
+        json: { choices: [{ message: { content: 'Fit the rear wing and preserve the paint.' } }] },
+      })
+    }
+    return route.fulfill({ json: { data: [], endpoints: [] } })
+  })
+  await page.locator('.connect').click()
+  await page.locator('input[type=password]').fill('fake-key')
+  await page.getByText('Use this connection').click()
+  await expect(page.locator('.modal')).toHaveCount(0)
+  await page.locator('.connect').click()
+  await page.locator('.providers').getByText('Claude').click()
+  await page.getByText('Use Claude via OpenRouter').click()
+  await expect(page.locator('.modal')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.connect')).toHaveAttribute('title', 'OpenRouter')
+  await page.locator('aside button').nth(3).click()
+  await page.getByText('Rear wing', { exact: true }).click()
+  await page.locator('.generate .primary').click()
+  await page.getByText('Optional analysis with Claude').click()
+  expect(requests).toEqual([])
+  await page.getByText('Refine prompt').click()
+  await expect(page.getByText('Send & generate')).toBeVisible()
+  expect(requests).toEqual(['anthropic/claude-sonnet-4.6'])
 })

@@ -4,6 +4,14 @@
 
 Cliquez sur **EN** pour passer en français. Aucune inscription à OpenCarMods n’est nécessaire.
 
+## Importer et changer le décor
+
+Sur mobile, choisissez la caméra arrière ou la galerie. Sur ordinateur, glissez la photo dans le studio, collez-la avec Ctrl/⌘ + V ou ouvrez le sélecteur. Vérifiez l’orientation et le nom du projet.
+
+Gardez le décor d’origine ou choisissez le garage, le studio, la ville ou la montagne. Le studio repère la voiture dans le navigateur. **Le vert conserve les pixels de la voiture.** Vérifiez surtout les roues, les vitres, les rétros et l’aileron. Complétez au pinceau si nécessaire. Après confirmation, le studio envoie la photo entière au modèle, replace la partie protégée sur le résultat et garde l’original dans les versions. Un contour imprécis peut laisser un raccord visible.
+
+Pour changer le décor plus tard, sélectionnez une version et ouvrez **⋯ → Changer le décor**. Le même menu permet de télécharger le PNG et de supprimer une version après confirmation. Sur ordinateur, le clic droit ouvre aussi le menu. L’original est protégé.
+
 ## Préparer les modifications
 
 Importez une photo ou utilisez la Porsche de démonstration. Les trois versions de la démo sont déjà disponibles. Choisissez une peinture, des jantes et une hauteur de caisse. Chaque choix apparaît immédiatement dans **Modifications**. Cliquez sur une ligne pour l’ajuster ou sur la croix pour la retirer. Utilisez **Ajouter des précisions** pour affiner les choix, par exemple « Garder le toit noir ».
@@ -21,11 +29,15 @@ Ouvrez le sac à côté de **Versions** ou choisissez **Catalogue** dans les out
 
 ## Essayer un réglage
 
+Pour essayer un kit sur un covering, enregistrez le covering comme rendu ou utilisez **Figer comme base** avant de choisir la pièce. Les choix en attente sont régénérés ensemble. Dans **Kit carrosserie → Verrouiller le reste**, utilisez le pinceau ou le rectangle pour entourer la pièce. Laissez de la place à sa nouvelle forme. **Seule la zone bleue est modifiable.** Hors du bleu, le studio reprend les pixels de la version de départ. Sans sélection, l’IA peut modifier toute la photo.
+
+Le balayage et le chronomètre indiquent que la génération est en cours. Les aperçus OpenAI peuvent afficher jusqu’à deux images intermédiaires pendant le même appel.
+
 Cliquez sur **Aperçu IA** sous la photo. Vérifiez le modèle et les photos avant l’envoi. Avec OpenAI, le studio demande une image JPEG de qualité réduite à GPT Image. Avec Gemini ou OpenRouter, il demande un aperçu de 512 px à Gemini 3.1 Flash Image. Codex et les API personnalisées conservent le parcours de rendu classique.
 
 **Aperçu auto** est désactivé par défaut. Si vous l’activez pour cette photo, chaque pause de 1,2 seconde dans vos réglages peut déclencher une nouvelle requête payante. Le studio attend que vous fermiez les précisions avec **Terminer**. Il garde en mémoire les quatre derniers aperçus. Changer de photo, de référence, de masque ou de connexion désactive le mode auto. Arrêter une génération ne garantit pas son remboursement.
 
-Choisissez **Conserver l’aperçu** pour l’enregistrer comme version sans nouvel envoi. Pour un rendu en qualité normale, utilisez **Rendu final**. Le modèle sélectionné repart de la photo de travail et le résultat peut varier.
+Choisissez **Figer comme base** pour l’enregistrer comme version sans nouvel envoi. Pour un rendu en qualité normale, utilisez **Rendu final**. Le modèle sélectionné repart de la photo de travail et le résultat peut varier.
 
 ## Générer un rendu groupé
 
@@ -37,14 +49,16 @@ Dans **Connecter une IA**, choisissez le fournisseur puis le modèle dans la lis
 
 - **OpenRouter** charge son catalogue en direct et propose une liste de secours si le chargement échoue. La connexion par redirection conserve votre choix. Vous pouvez aussi utiliser une clé personnelle.
 - **OpenAI et Gemini** utilisent une clé API personnelle. Le relais du site transmet la clé et les images sans les conserver.
-- **Claude** aide à préciser les instructions. Le rendu nécessite un fournisseur d’images.
+- **Claude**, avec une clé Anthropic ou via OpenRouter, aide à préciser les instructions. Le rendu nécessite un fournisseur d’images.
 - **ChatGPT via Codex** utilise un connecteur facultatif sur le même ordinateur. La génération dépend des droits du compte. Le transfert manuel reste possible.
 
-Les clés sont oubliées au rechargement. Les fournisseurs peuvent facturer les requêtes. Le masque limite les pixels remplacés au retour du rendu. Il ne cache pas la photo envoyée. Pour masquer une plaque avant envoi, utilisez le bouclier dans **Masque** puis vérifiez la nouvelle version.
+Les clés et les modèles sont enregistrés automatiquement dans ce navigateur. Les clés chiffrées dans IndexedDB sont exclues des exports. Toute personne utilisant ce profil peut se servir des connexions. Sur un appareil partagé, utilisez **Oublier** puis fermez les autres onglets du studio. Les fournisseurs peuvent facturer les requêtes. La sélection ne cache pas la photo envoyée. Pour masquer une plaque avant envoi, utilisez **Zone à modifier → Occulter** puis vérifiez la nouvelle version.
 
 ## Connecter ChatGPT
 
-Installez Node.js 22.16 ou supérieur et la CLI Codex, puis ouvrez un terminal à la racine du dépôt.
+Installez Node.js 22.16 ou supérieur et connectez-vous à ChatGPT dans Codex. [Téléchargez le connecteur](https://opencarmods.fly.dev/OpenCarMods-Connector.zip), décompressez-le puis ouvrez **OpenCarMods.cmd** sous Windows ou lancez `sh OpenCarMods.command` sous macOS ou Linux. Le studio s’ouvre automatiquement. Autorisez l’accès au réseau local si le navigateur le demande et gardez le connecteur ouvert. Le même navigateur peut se reconnecter après actualisation.
+
+Pour un jumelage manuel avec la CLI Codex, ouvrez un terminal à la racine du dépôt.
 
 ```sh
 npm ci
