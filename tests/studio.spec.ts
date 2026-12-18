@@ -15,6 +15,25 @@ async function connect(page: Page, review = false) {
   await page.locator('input[type=password]').fill('test-only')
   await page.getByText('Use this connection').click()
 }
+test('Hovering the top edge of Open a saved project keeps the import dialog still', async ({ page }) => {
+  await page.locator('.bar .upload').click()
+  const archive = page.locator('.openArchive')
+  await archive.waitFor()
+  const geometry = () =>
+    page
+      .locator('.modal.importPhoto, .openArchive')
+      .evaluateAll((nodes) => nodes.map((node) => [node.getBoundingClientRect().top, node.clientHeight]))
+  await archive.hover({ trial: true })
+  await page.mouse.move(0, 0)
+  const box = (await archive.boundingBox())!
+  const before = await geometry()
+  await page.mouse.move(box.x + 32, box.y + 2)
+  for (let frame = 0; frame < 5; frame++) {
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    expect(await geometry()).toEqual(before)
+  }
+  await expect(page.locator('.openArchive:hover')).toBeVisible()
+})
 test('Generate, save, reopen, compare and export', async ({ page }) => {
   await page.route('**/api/edit', (route) => route.fulfill({ json: { image: '/wheels.webp' } }))
   await connect(page)

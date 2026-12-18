@@ -119,14 +119,14 @@ small {
 .wide {
   width: 100%;
 }
-.plain,
-.plain:hover:not(:disabled) {
+.plain {
   background: none;
   border: 0;
   padding: 0;
   color: var(--sub);
 }
 .plain:hover:not(:disabled) {
+  background: none;
   color: white;
 }
 .square {

@@ -52,7 +52,8 @@
   border-bottom: 1px solid var(--edge);
 }
 .modal.parts > .partsStudio {
-  padding: 0 22px 20px;
+  --gutter: 22px;
+  padding: 0 var(--gutter) 20px;
   overflow: auto;
   overscroll-behavior: contain;
   flex-shrink: 1;
@@ -114,10 +115,11 @@
   z-index: 3;
   background: var(--panel);
   border-bottom: 1px solid var(--edge);
-  gap: 20px;
+  margin-inline: calc(-1 * var(--gutter));
+  gap: 0;
 }
-.partsTabs button,
-.partsTabs button:not(:disabled):hover {
+.partsTabs button {
+  flex: 1;
   background: none;
   border-radius: 0;
   padding: 0 1px;
@@ -126,13 +128,16 @@
   border-bottom: 2px solid transparent;
   color: var(--sub);
   font-weight: 520;
-}
-.partsTabs button.current,
-.partsTabs .current:not(:disabled):hover {
-  border-bottom-color: var(--accent);
-  color: white;
+  outline-offset: -3px;
 }
 .partsTabs button:not(:disabled):hover {
+  border-color: transparent;
+  background: #ffffff06;
+  color: white;
+}
+.partsTabs button.current,
+.partsTabs button.current:not(:disabled):hover {
+  border-bottom-color: var(--accent);
   color: white;
 }
 .profileLink span {
@@ -146,11 +151,11 @@
 }
 .shopFilters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 36px;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(158px, 1fr)) 36px;
   gap: 8px;
 }
-.shopFilters button {
-  width: 36px;
+.shopFilters button[aria-pressed] {
+  height: 36px;
   padding: 0;
 }
 .shopMeta {
@@ -414,35 +419,52 @@
     padding: 13px;
   }
   .modal.parts > .partsStudio {
-    padding: 0 12px 14px;
+    --gutter: 12px;
+    padding: 0 var(--gutter) 14px;
     gap: 10px;
     scrollbar-gutter: auto;
-  }
-  .partsTabs {
-    justify-content: space-between;
-    gap: 2px;
   }
   .partsTabs button {
     font-size: 11px;
     gap: 3px;
   }
   .shopFilters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-columns: repeat(2, minmax(0, 1fr) 42px);
   }
   .shopFilters input {
-    grid-column: 1/-1;
+    grid-column: span 3;
+    height: 42px;
+  }
+  .shopFilters button[aria-pressed] {
+    grid-column: 4;
+    grid-row: 1;
+    height: 42px;
+  }
+  .shopFilters .choice {
+    grid-column: span 2;
+    padding: 0 7px;
+    gap: 4px;
   }
   .partsStudio .choice,
   .partsStudio input {
     font-size: 11px;
   }
   .shopMeta {
-    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
   }
-  .shopMeta .choice,
-  .shopMeta button,
-  .shopMeta b {
-    font-size: 10px;
+  .shopMeta .choice {
+    max-width: none;
+    grid-row: 1;
+    font-size: 11px;
+  }
+  .shopMeta b + .choice:has(+ .plain) {
+    grid-column: 1/-1;
+  }
+  .shopMeta .plain {
+    justify-self: end;
+    padding: 0;
   }
   .productGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -527,9 +549,6 @@
   .partsStudio .shopActions {
     bottom: -14px;
   }
-  .shopMeta {
-    flex-wrap: wrap;
-  }
 }
 .buildSuggestions {
   display: flex;
@@ -554,21 +573,25 @@
   gap: 8px;
 }
 .storeSwitch {
-  border-bottom: 1px solid var(--edge);
-  gap: 14px;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--edge);
 }
 .storeSwitch button {
+  flex: 1;
   background: none;
   color: var(--sub);
   font-size: 12px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border-radius: 7px;
   padding: 0 2px;
 }
 .storeSwitch button[aria-pressed='true'] {
-  color: var(--accent-text);
-  border-color: var(--accent);
+  color: white;
+  background: #ffffff10;
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
 .storeStatus {
   justify-content: center;

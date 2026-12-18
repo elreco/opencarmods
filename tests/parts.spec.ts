@@ -24,6 +24,35 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page.locator('main[aria-busy=false]').waitFor()
 })
+test('Catalog tabs fill both rows and filter values stay visible including on small screens', async ({
+  page,
+}) => {
+  await page.locator('.lang').click()
+  await page.locator('.listLink').click()
+  const drawer = page.locator('.partsStudio')
+  await expect(drawer.getByLabel('Marque', { exact: true })).toHaveText('Toutes les marques')
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1366, 641, 375, 320]) {
+    await page.setViewportSize({ width, height: 812 })
+    for (const row of ['.partsTabs', '.storeSwitch']) {
+      const gap = await drawer.locator(row).evaluate((el) => {
+        const buttons = Array.from(el.querySelectorAll('button'))
+        return el.clientWidth - buttons.reduce((total, b) => total + b.offsetWidth, 0)
+      })
+      expect(Math.abs(gap)).toBeLessThan(12)
+    }
+    const clipped = await drawer
+      .locator('.shopFilters .choice > span, .shopMeta .choice > span')
+      .evaluateAll((labels) =>
+        labels.filter((e) => !e.clientWidth || e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+      )
+    expect(clipped, 'Filter labels at ' + width).toEqual([])
+  }
+  await pick(drawer.getByLabel('Catégorie', { exact: true }), '13')
+  await pick(drawer.getByLabel('Marque', { exact: true }), '3M')
+  await expect(drawer.getByLabel('Marque', { exact: true })).toHaveText('3M')
+  await expect(drawer.locator('.productCard')).toHaveCount(8)
+})
 test('Catalog filters, favorites, totals, CSV, shopping list and photo render', async ({ page }) => {
   const drawer = page.locator('.partsStudio')
   await page.locator('.listLink').click()

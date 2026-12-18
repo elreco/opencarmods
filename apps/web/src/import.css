@@ -79,10 +79,13 @@
 }
 .importFlow .openArchive {
   border-top: 1px solid var(--edge);
-  padding-top: 12px;
+  padding: 12px 0 0;
   border-radius: 0;
   height: auto;
+  min-height: 40px;
   justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
 }
 .openArchive small {
   margin-left: auto;
