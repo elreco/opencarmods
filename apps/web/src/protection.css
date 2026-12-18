@@ -1,0 +1,92 @@
+.protection {
+  display: grid;
+  gap: 9px;
+  border-radius: 11px;
+  padding: 10px;
+  background: #ffffff04;
+  border: 1px solid var(--outline);
+}
+.areaInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.areaInfo canvas {
+  width: 37%;
+  height: auto;
+  max-height: 92px;
+  object-fit: contain;
+  background: #0e0f11;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.areaInfo b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 570;
+  font-size: 12px;
+  color: var(--text);
+}
+.areaInfo b svg {
+  color: #7ed7ff;
+  width: 13px;
+  height: 13px;
+}
+.areaInfo small {
+  display: block;
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 3px;
+}
+.areaActions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.areaActions button {
+  font-size: 11px;
+  min-height: 29px;
+  height: auto;
+  padding: 5px 8px;
+  flex-grow: 1;
+}
+.checkArea .areaInfo canvas {
+  max-height: 145px;
+  width: 50%;
+}
+@media (max-width: 480px) {
+  .areaActions button {
+    min-height: 34px;
+  }
+  .areaInfo canvas {
+    max-height: 72px;
+  }
+  .areaInfo b {
+    font-size: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .form .protection {
+    padding: 7px;
+    gap: 6px;
+  }
+  .form .protection .areaInfo canvas {
+    width: 26%;
+    max-height: 46px;
+  }
+  .form .protection .areaInfo small {
+    margin-top: 0;
+    font-size: 10px;
+  }
+  .form .protection .areaActions button {
+    min-height: 30px;
+  }
+  .form:has(.protection) {
+    gap: 13px;
+  }
+}
+.modal:has(.checkArea canvas) .reviewPics:has(img:only-child) {
+  display: none;
+}

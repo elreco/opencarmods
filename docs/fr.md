@@ -29,7 +29,13 @@ Ouvrez le sac à côté de **Versions** ou choisissez **Catalogue** dans les out
 
 ## Essayer un réglage
 
-Pour essayer un kit sur un covering, enregistrez le covering comme rendu ou utilisez **Figer comme base** avant de choisir la pièce. Les choix en attente sont régénérés ensemble. Dans **Kit carrosserie → Verrouiller le reste**, utilisez le pinceau ou le rectangle pour entourer la pièce. Laissez de la place à sa nouvelle forme. **Seule la zone bleue est modifiable.** Hors du bleu, le studio reprend les pixels de la version de départ. Sans sélection, l’IA peut modifier toute la photo.
+Pour essayer un kit sur un covering, enregistrez le covering comme rendu ou utilisez **Figer comme base** avant de choisir la pièce. Les choix en attente sont régénérés ensemble.
+
+**Protection auto** s’active sans tracé quand le brouillon contient uniquement des jantes, des éléments de kit ou des références compatibles (jantes, pare-chocs, aileron, bas de caisse, diffuseur, échappement). Le navigateur repère la silhouette puis estime une zone d’après la pièce. Cette étape utilise le processeur ou le GPU de votre appareil, sans requête d’image payante. Le même détourage sert pour les autres pièces de la photo en cours.
+
+**Seule la zone bleue est modifiable.** Vérifiez sa position sur la miniature. **Inverser** change de côté si le studio a confondu l’avant et l’arrière. **Ajuster** permet une retouche facultative au pinceau. **Image entière** désactive la protection. Hors du bleu, le studio reprend les pixels de la version de départ. Le modèle reçoit la photo complète.
+
+Si la voiture est mal détectée ou si le brouillon mélange un kit avec une modification globale comme une peinture, le rendu peut concerner la photo entière. Le studio ne détermine pas les contours exacts de chaque pièce. Une sélection manuelle reste prioritaire.
 
 Le balayage et le chronomètre indiquent que la génération est en cours. Les aperçus OpenAI peuvent afficher jusqu’à deux images intermédiaires pendant le même appel.
 

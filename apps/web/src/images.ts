@@ -53,13 +53,27 @@ export async function exported(src: string, base: string | undefined, type: stri
   }
   return new Promise<Blob>((ok, no) => c.toBlob((blob) => (blob ? ok(blob) : no()), type, 0.96))
 }
-export type Stroke = { rect?: boolean; points: [number, number][]; width: number; erase: boolean }
+export type Stroke = {
+  polygon?: boolean
+  rect?: boolean
+  points: [number, number][]
+  width: number
+  erase: boolean
+}
 export function drawMask(c: HTMLCanvasElement, lines: Stroke[], base?: HTMLCanvasElement) {
   const g = c.getContext('2d')!
   g.clearRect(0, 0, c.width, c.height)
   if (base) g.drawImage(base, 0, 0, c.width, c.height)
   for (const line of lines) {
     g.globalCompositeOperation = line.erase ? 'destination-out' : 'source-over'
+    if (line.polygon) {
+      g.beginPath()
+      for (const [x, y] of line.points) g.lineTo(x * c.width, y * c.height)
+      g.closePath()
+      g.fillStyle = '#53cbff'
+      g.fill()
+      continue
+    }
     if (line.rect) {
       const [[x, y], [a, b] = [x, y]] = line.points
       g.fillStyle = '#53cbff'

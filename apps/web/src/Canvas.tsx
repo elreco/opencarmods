@@ -50,6 +50,7 @@ export function Canvas({
   rendered,
   review,
   lines,
+  automaticZone,
   setLines,
   paint,
   setPaint,
@@ -68,6 +69,7 @@ export function Canvas({
   original: string
   rendered: boolean
   review: () => void
+  automaticZone: boolean
   lines: Stroke[]
   setLines: (v: Stroke[]) => void
   paint: boolean
@@ -97,6 +99,17 @@ export function Canvas({
     setSource(false)
     setBefore(false)
   }, [src, quick.image, pending])
+  const flash = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = flash.current
+    if (!c || !automaticZone || !lines.length) return
+    drawMask(c, lines)
+    const anim = c.animate(
+      [{ opacity: 0.42, offset: 0 }, { opacity: 0.42, offset: 0.55 }, { opacity: 0 }],
+      { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800 },
+    )
+    return () => anim.cancel()
+  }, [automaticZone, lines, dims])
   const widthRatio = size[0] / dims[0],
     heightRatio = size[1] / dims[1]
   // Keep the entire imported photo accessible. Only the demo has known safe margins.
@@ -257,6 +270,15 @@ export function Canvas({
                 }}
               />
             </>
+          )}
+          {automaticZone && !paint && !before && !quick.loading && !live && (
+            <canvas
+              aria-hidden="true"
+              ref={flash}
+              style={{ opacity: 0, pointerEvents: 'none' }}
+              width={dims[0]}
+              height={dims[1]}
+            />
           )}
           {paint && !before && (
             <canvas

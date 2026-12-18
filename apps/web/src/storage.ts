@@ -34,7 +34,7 @@ export type Project = z.infer<typeof schema> & {
   favorite: boolean
   updated: number
   partPhotos?: Record<string, string>
-  draft?: Build & { lines: Stroke[] }
+  draft?: Build & { lines: Stroke[]; unrestricted?: boolean; flipSide?: boolean }
 }
 export const demo = (): Project => ({
   format: 1,

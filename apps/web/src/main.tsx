@@ -1,3 +1,4 @@
+import { Protection, useProtection } from './Protection'
 import { Scene } from './Scene'
 import { VersionMenu } from './VersionMenu'
 import { Choice as ChoiceField } from './Choice'
@@ -149,7 +150,10 @@ function App() {
     src = current.image,
     base = p.versions[baseIndex]?.image || p.versions[0].image
   const draft = p.draft ?? emptyDraft
-  const { mods, parts: photos, lines } = draft
+  const area = useProtection(src, draft)
+  const { lines } = area
+  const working = { ...draft, lines }
+  const { mods, parts: photos } = draft
   const refs = references(photos)
   const all = categories(t),
     tool = all[cat]
@@ -163,8 +167,8 @@ function App() {
   const quick = useQuickPreview({
     project: p,
     provider,
-    draft,
-    enabled: ready && count > 0 && connected,
+    draft: working,
+    enabled: !area.pending && ready && count > 0 && connected,
     paused: !!dialog || paint || busy || loading || details,
     list,
     t,
@@ -178,6 +182,8 @@ function App() {
   function update(patch: Partial<typeof draft>) {
     const next = { ...draft, ...patch }
     if (!next.parts.length && !Object.keys(next.mods).length) {
+      delete next.unrestricted
+      delete next.flipSide
       delete next.refinements
       setDetails(false)
     }
@@ -296,7 +302,8 @@ function App() {
       versions,
       index,
       updated: Date.now(),
-      draft: p.index === deleting ? { ...draft, lines: [] } : p.draft,
+      draft:
+        p.index === deleting ? { ...draft, lines: [], unrestricted: false, flipSide: false } : p.draft,
     })
     setPaint(false)
     open('')
@@ -345,11 +352,11 @@ function App() {
   function choose(index: number) {
     if (index === p.index) return
     setPaint(false)
-    setP({ ...p, index, draft: { ...draft, lines: [] } })
+    setP({ ...p, index, draft: { ...draft, lines: [], unrestricted: false, flipSide: false } })
     if (index === baseIndex) baseSelect(0)
   }
   function keepPreview() {
-    if (quick.image) add(quick.image, t('Preview · ', 'Aperçu · ') + summary, brief(draft))
+    if (quick.image) add(quick.image, t('Preview · ', 'Aperçu · ') + summary, brief(working))
   }
   function add(image: string, name: string, instruction?: string) {
     if (p.versions.length >= 100) {
@@ -359,7 +366,7 @@ function App() {
     setDetails(false)
     setP({
       ...p,
-      draft: instruction ? undefined : { ...draft, lines: [] },
+      draft: instruction ? undefined : { ...draft, lines: [], unrestricted: false, flipSide: false },
       index: p.versions.length,
       versions: [
         ...p.versions,
@@ -517,7 +524,34 @@ function App() {
       if ((e as Error).name !== 'AbortError') notify(t('Export failed', 'Export impossible'))
     }
   }
+  function adjustProtection() {
+    quick.stop()
+    if (area.pending) update({ unrestricted: true })
+    if (dialog) open('')
+    setPaint(true)
+  }
+  function protection(review: boolean) {
+    return (
+      <Protection
+        src={src}
+        area={area}
+        t={t}
+        review={review}
+        edit={adjustProtection}
+        flip={() => {
+          if (dialog === 'review') setPrompt(brief({ ...working, lines: area.flipped() }))
+          update({ flipSide: !draft.flipSide })
+        }}
+        reset={() => update({ lines: [], unrestricted: false, flipSide: false })}
+        disable={() => update({ lines: [], unrestricted: true, flipSide: false })}
+      />
+    )
+  }
   function review(preview = false) {
+    if (area.pending) {
+      notify(t('Finding the car on this device…', 'Repérage de la voiture en cours…'))
+      return
+    }
     if (!count || loading || !ready || busy || quick.loading) return
     if (p.versions.length >= 100) {
       notify(t('Project full. Start a new project.', 'Projet plein. Créez un projet.'))
@@ -540,7 +574,7 @@ function App() {
       return
     }
     assist(false)
-    setPrompt(brief(draft))
+    setPrompt(brief(working))
     open('review')
   }
   async function run() {
@@ -812,10 +846,11 @@ function App() {
               base={base}
               pending={count}
               demo={src.startsWith('/')}
+              automaticZone={area.automatic}
               lines={lines}
-              setLines={(lines) => update({ lines })}
+              setLines={(lines) => update({ lines, unrestricted: !lines.length })}
               paint={paint}
-              setPaint={setPaint}
+              setPaint={(v) => (v ? adjustProtection() : setPaint(false))}
               hide={async () => {
                 if (hasSelection(lines)) add(await redact(src, lines), t('Redacted', 'Masqué'))
                 else notify(t('Brush an area first.', 'Peignez d’abord une zone.'))
@@ -890,7 +925,7 @@ function App() {
                 ))}
                 <button
                   className="add"
-                  disabled={!count || loading || quick.loading}
+                  disabled={!count || loading || quick.loading || area.pending}
                   title={t('New version', 'Nouvelle version')}
                   onClick={() => review()}
                 >
@@ -919,48 +954,36 @@ function App() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.18 }}
             >
-              {(cat === 3 || cat === 7 || lines.length > 0) && (
+              {quick.image && [2, 3, 7].includes(cat) ? (
                 <div className="lockTools">
-                  {quick.image ? (
-                    <>
-                      <button onClick={keepPreview}>
-                        <LockKeyhole />
-                        {t('Lock in this preview', 'Figer cet aperçu')}
-                      </button>
-                      <small>
-                        {t(
-                          'Use it as your base before changing another part. Preview resolution applies.',
-                          'Utilisez-le comme base avant de changer une autre pièce. Résolution de l’aperçu.',
-                        )}
-                      </small>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        disabled={quick.loading}
-                        className={lines.length ? 'sel' : ''}
-                        onClick={() => {
-                          quick.stop()
-                          setPaint(true)
-                        }}
-                      >
-                        <LockKeyhole />
-                        {lines.length
-                          ? t('Edit locked area', 'Ajuster la zone')
-                          : t('Lock everything else', 'Verrouiller le reste')}
-                      </button>
-                      <small>
-                        {lines.length
-                          ? t('Only the blue area can change.', 'Seule la zone bleue peut changer.')
-                          : t(
-                              'Outline the part and leave space for its new shape. Paint and wrap stay intact outside.',
-                              'Entourez la pièce en laissant de la place pour sa nouvelle forme. Peinture et covering restent intacts ailleurs.',
-                            )}
-                      </small>
-                    </>
-                  )}
+                  <button onClick={keepPreview}>
+                    <LockKeyhole />
+                    {t('Lock in this preview', 'Figer cet aperçu')}
+                  </button>
+                  <small>
+                    {t(
+                      'Save the preview as your base before changing another part.',
+                      'Utilisez cet aperçu comme base avant de modifier une autre pièce.',
+                    )}
+                  </small>
                 </div>
-              )}
+              ) : !quick.loading && (area.manual || area.available) ? (
+                protection(false)
+              ) : cat === 3 && !quick.loading ? (
+                <div className="lockTools">
+                  <small>
+                    {count
+                      ? t(
+                          'Combined changes can affect the entire photo. Save your finish first to use automatic kit protection.',
+                          'Ces choix peuvent modifier toute la photo. Figez d’abord la finition pour protéger automatiquement le reste.',
+                        )
+                      : t(
+                          'Select a kit. The studio will estimate the area to edit automatically.',
+                          'Choisissez un kit. Le studio estimera automatiquement la zone à modifier.',
+                        )}
+                  </small>
+                </div>
+              ) : null}
               {[1, 2, 3, 7].includes(cat) && (
                 <div className="browseRow">
                   <button
@@ -1292,11 +1315,13 @@ function App() {
             <div className="generate">
               <button
                 className="primary wide"
-                disabled={!count || !ready || loading || quick.loading}
+                disabled={!count || !ready || loading || quick.loading || area.pending}
                 onClick={() => review()}
               >
                 <Aperture />
-                {t('Review changes', 'Vérifier les choix')}
+                {area.pending
+                  ? t('Finding the car…', 'Repérage de la voiture…')
+                  : t('Review changes', 'Vérifier les choix')}
               </button>
               <button className="plain wide provider connect" title={AI} onClick={() => connect()}>
                 {keys[provider] ? (
@@ -1379,7 +1404,9 @@ function App() {
                       index: p.versions.length,
                       versions: [...p.versions, { image, name, prompt, sourceIndex: p.index }],
                       updated: Date.now(),
-                      draft: p.draft ? { ...draft, lines: [] } : undefined,
+                      draft: p.draft
+                        ? { ...draft, lines: [], unrestricted: false, flipSide: false }
+                        : undefined,
                     })
                     baseSelect(p.index)
                     open('')
@@ -1635,6 +1662,7 @@ function App() {
                     <img key={i} src={s} alt="" />
                   ))}
                 </div>
+                {(area.available || area.manual) && protection(true)}
                 {!connected || !quick.model ? (
                   <>
                     <p className="connectionNotice">
@@ -1734,6 +1762,7 @@ function App() {
                         <img key={i} src={s} />
                       ))}
                     </div>
+                    {!assistant && (area.available || area.manual) && protection(true)}
                     <div className="reviewList">
                       {changes.map(({ index, description }) => (
                         <div key={index} className="row">
@@ -1752,7 +1781,7 @@ function App() {
                         <p>{draft.refinements.trim()}</p>
                       </div>
                     )}
-                    <details open={assistant === false && prompt !== brief(draft)}>
+                    <details open={assistant === false && prompt !== brief(working)}>
                       <summary>
                         {t('View generated instructions', 'Voir les instructions générées')}
                       </summary>
@@ -1841,7 +1870,7 @@ function App() {
                         {t('Back to review', 'Retour au récapitulatif')}
                       </button>
                     )}
-                    {!assistant && hasKey('claude') && prompt === brief(draft) && (
+                    {!assistant && hasKey('claude') && prompt === brief(working) && (
                       <button onClick={() => assist(true)}>
                         {t('Optional analysis with Claude', 'Analyse facultative avec Claude')}
                       </button>

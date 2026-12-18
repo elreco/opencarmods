@@ -526,8 +526,7 @@ test('Body kit edits preserve original pixels outside the locked rectangle', asy
       })
   const [original, center] = await sample()
   await page.locator('aside button').nth(3).click()
-  await page.getByText('Widebody', { exact: true }).click()
-  await page.getByText('Lock everything else').click()
+  await page.getByText('Edit area', { exact: true }).click()
   await page.getByTitle('Rectangle', { exact: true }).click()
   const box = (await page.locator('.picture canvas').boundingBox())!
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3)
@@ -535,6 +534,7 @@ test('Body kit edits preserve original pixels outside the locked rectangle', asy
   await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.7)
   await page.mouse.up()
   await page.getByTitle('OK', { exact: true }).click()
+  await page.getByText('Widebody', { exact: true }).click()
   await page.locator('.generate .primary').click()
   await page.getByText('Send & generate').click()
   await expect(page.locator('.strip .chosen')).toHaveText('Widebody')
@@ -605,4 +605,61 @@ test('Claude via OpenRouter only analyzes after confirmation and preserves the i
   await page.getByText('Refine prompt').click()
   await expect(page.getByText('Send & generate')).toBeVisible()
   expect(requests).toEqual(['anthropic/claude-sonnet-4.6'])
+})
+test('Automatic kit protection follows the selected part, requires no tracing and preserves the roof', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Test the actual local detector once')
+  let calls = 0
+  await page.route('**/api/edit', (route) => {
+    calls++
+    return route.fulfill({ json: { image: '/silver.webp' } })
+  })
+  await connect(page)
+  const sample = () =>
+    page
+      .locator('.picture img')
+      .first()
+      .evaluate(async (el: HTMLImageElement) => {
+        await el.decode()
+        const c = document.createElement('canvas')
+        c.width = el.naturalWidth
+        c.height = el.naturalHeight
+        const g = c.getContext('2d')!
+        g.drawImage(el, 0, 0)
+        return [
+          g.getImageData(c.width * 0.55, c.height * 0.3, 20, 20),
+          g.getImageData(c.width * 0.68, c.height * 0.67, 20, 20),
+        ].map((p) => Array.from(p.data))
+      })
+  const [roof, lower] = await sample()
+  await page.locator('aside button').nth(3).click()
+  await page.getByText('Rear wing', { exact: true }).click()
+  await expect(page.getByText('Auto protection')).toBeVisible({ timeout: 20000 })
+  const thumb = page.locator('.protection canvas')
+  await expect.poll(() => thumb.evaluate((c) => (c as HTMLCanvasElement).width)).toBe(480)
+  const wing = await thumb.evaluate((c) => (c as HTMLCanvasElement).toDataURL())
+  const flip = page.getByText('Flip side', { exact: true })
+  await flip.click()
+  await expect
+    .poll(() => thumb.evaluate((c, previous) => (c as HTMLCanvasElement).toDataURL() !== previous, wing))
+    .toBeTruthy()
+  await flip.click()
+  await page.getByText('Side skirts', { exact: true }).click()
+  await expect
+    .poll(() => thumb.evaluate((c, previous) => (c as HTMLCanvasElement).toDataURL() !== previous, wing))
+    .toBeTruthy()
+  await page.getByText('Full image', { exact: true }).click()
+  await expect(thumb).toHaveCount(0)
+  await page.getByText('Auto', { exact: true }).click()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.review .checkArea canvas')).toBeVisible()
+  expect(calls).toBe(0)
+  await page.getByText('Send & generate').click()
+  await expect(page.locator('.strip .chosen')).toHaveText('Side skirts')
+  expect(calls).toBe(1)
+  const [kept, changed] = await sample()
+  expect(kept).toEqual(roof)
+  expect(changed).not.toEqual(lower)
 })
