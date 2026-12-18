@@ -533,18 +533,29 @@ function App() {
       window.removeEventListener('pagehide', flush)
     }
   }, [p, ready])
+  const garageRequest = useRef(0)
   useEffect(() => {
-    if (dialog === 'garage') {
+    if (dialog !== 'garage') return
+    void refresh()
+    return () => {
+      garageRequest.current++
       inspect(undefined)
-      void refresh()
+      setItems([])
     }
   }, [dialog])
   async function refresh() {
-    setItems(
-      [p, ...(await projects.orderBy('updated').reverse().toArray()).filter((x) => x.id !== p.id)].sort(
-        (a, b) => +b.favorite - +a.favorite,
-      ),
-    )
+    const request = ++garageRequest.current
+    const stored = await projects
+      .orderBy('updated')
+      .reverse()
+      .toArray()
+      .catch(() => {
+        if (request === garageRequest.current)
+          notify(t('Could not load saved cars.', 'Impossible de charger les voitures enregistrées.'))
+        return []
+      })
+    if (request !== garageRequest.current) return
+    setItems([p, ...stored.filter((x) => x.id !== p.id)].sort((a, b) => +b.favorite - +a.favorite))
   }
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
@@ -1627,6 +1638,9 @@ function App() {
                   <button onClick={() => go({ ...demo(), id: uid() })}>{t('Demo car', 'Démo')}</button>
                 </div>
                 <div className="cars">
+                  {!items.length && (
+                    <span role="status">{t('Loading garage…', 'Chargement du garage…')}</span>
+                  )}
                   {items.map((v) => (
                     <div key={v.id}>
                       <button className="car" onClick={() => go(v)}>

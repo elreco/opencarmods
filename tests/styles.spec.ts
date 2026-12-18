@@ -223,6 +223,7 @@ test('Saved inspiration and settings survive project file export and import with
     .setInputFiles({ name: 'demo.opencarmods', mimeType: 'application/zip', buffer })
   await expect(p.locator('.strip .chosen')).toHaveText('Lava Orange')
   await p.locator('.bar .save').click()
+  await expect(p.locator('.viewHistory')).toHaveCount(2)
   await p.locator('.viewHistory').first().click()
   await p.locator('.config').filter({ hasText: 'Finish A' }).click()
   await p.locator('.generate .primary').click()
