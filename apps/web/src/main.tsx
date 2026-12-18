@@ -28,6 +28,10 @@ import {
   Save,
   SlidersHorizontal,
   Warehouse,
+  ShoppingBag,
+  BookOpen,
+  Link2,
+  Box,
   Pipette,
   LoaderCircle,
   X,
@@ -45,7 +49,19 @@ import { Wheel } from './Automotive'
 import { Canvas } from './Canvas'
 import { Connections } from './Connections'
 import { modelName } from './modelOptions'
-import { brief, categories, colors, names, targets, selections, type Settings } from './options'
+import { PartsStudio, type Section } from './PartsStudio'
+import type { Listing } from './catalog'
+import {
+  brief,
+  references,
+  partName,
+  categories,
+  colors,
+  names,
+  targets,
+  selections,
+  type Settings,
+} from './options'
 import { hasSelection, redact, save, readPhoto, exported, composite, picture } from './images'
 import {
   models,
@@ -59,6 +75,7 @@ import {
   type Choice,
 } from './ai'
 
+const bodyTargets = [0, 4, 2, 5, 6, 2]
 const emptyDraft: NonNullable<Project['draft']> = { mods: {}, parts: [], lines: [] }
 const github = 'https://github.com/elreco/opencarmods'
 function App() {
@@ -70,6 +87,13 @@ function App() {
   const [saved, setSaved] = useState<Project | null>()
   const [details, setDetails] = useState(false)
   const [more, setMore] = useState(false)
+  const [startSection, setStartSection] = useState<Section>('catalog')
+  const [catalogFilter, setCatalogFilter] = useState(0)
+  function browse(section: Section, group = 0) {
+    setCatalogFilter(group)
+    setStartSection(section)
+    open('parts')
+  }
   const [dialog, open] = useState(''),
     [msg, show] = useState(''),
     timer = useRef<number>(0)
@@ -115,7 +139,7 @@ function App() {
     base = p.versions[baseIndex]?.image || p.versions[0].image
   const draft = p.draft ?? emptyDraft
   const { mods, parts: photos, lines } = draft
-  const refs = photos.map((part) => part.image)
+  const refs = references(photos)
   const all = categories(t),
     tool = all[cat]
   const { option, hex, amount, camber } = mods[cat] ?? {}
@@ -148,6 +172,37 @@ function App() {
     }
     setP({ ...p, draft: next })
   }
+  function applyPart({ item, image }: Listing) {
+    const others = photos.filter(
+      (part) => part.product?.id !== item.id && (!item.target || part.target !== item.target),
+    )
+    if (others.length >= 3) {
+      notify(
+        t(
+          'Remove a part first. Three references maximum.',
+          'Retirez une pièce. Trois références maximum.',
+        ),
+      )
+      return
+    }
+    const next = { ...mods }
+    if (item.target === 1) delete next[2]
+    if (item.target === 13) {
+      delete next[0]
+      delete next[1]
+    }
+    if (item.target >= 2 && item.target <= 6 && bodyTargets[mods[3]?.option ?? 0] === item.target)
+      delete next[3]
+    update({ parts: [...others, { image, target: item.target, product: item }], mods: next })
+    switchTool(7)
+    open('')
+    notify(
+      t(
+        'Added to your draft. Select AI preview to try it.',
+        'Ajout au brouillon. Lancez Aperçu IA pour l’essayer.',
+      ),
+    )
+  }
   function change(values: Settings) {
     const settings = { ...mods[cat], ...values }
     if (
@@ -161,7 +216,19 @@ function App() {
     if (cat === 2 && settings.option !== undefined) settings.amount ??= 20
     if (Object.entries(values).every(([key, v]) => mods[cat]?.[key as keyof Settings] === v)) return
     if (!Object.values(settings).some((value) => value !== undefined)) remove(cat)
-    else update({ mods: { ...mods, [cat]: settings } })
+    else {
+      const target =
+        cat === 2 ? 1 : cat === 1 || cat === 0 ? 13 : cat === 3 ? bodyTargets[settings.option ?? 0] : 0
+      const keep = photos.filter((part) => !target || !part.product || part.target !== target)
+      update({
+        mods: { ...mods, [cat]: settings },
+        ...(keep.length !== photos.length && { parts: keep }),
+      })
+      if (keep.length !== photos.length)
+        notify(
+          t('New selection replaced the catalog part.', 'Ce réglage remplace la pièce du catalogue.'),
+        )
+    }
   }
   function remove(i: number) {
     if (i === 7) update({ parts: [] })
@@ -230,7 +297,15 @@ function App() {
       index: p.versions.length,
       versions: [
         ...p.versions,
-        { image, name, prompt: instruction, sourceIndex: instruction ? p.index : undefined },
+        {
+          image,
+          name: name.slice(0, 120),
+          products: instruction
+            ? photos.flatMap((part) => (part.product ? [part.product] : []))
+            : undefined,
+          prompt: instruction,
+          sourceIndex: instruction ? p.index : undefined,
+        },
       ],
       updated: Date.now(),
     })
@@ -414,6 +489,7 @@ function App() {
     }
   }
   const headings: Record<string, string> = {
+    parts: t('Parts & budget', 'Pièces et budget'),
     quick: t('AI preview', 'Aperçu IA'),
     ai: t('AI connections', 'Connexions IA'),
     garage: t('My garage', 'Mon garage'),
@@ -461,7 +537,7 @@ function App() {
         multiple
         accept="image/*"
         onChange={async (e) => {
-          const files = Array.from(e.target.files || []).slice(0, 3 - refs.length)
+          const files = Array.from(e.target.files || []).slice(0, 3 - photos.length)
           e.target.value = ''
           if (!files.length || loading) return
           setLoading(true)
@@ -643,6 +719,15 @@ function App() {
                 <span>{String(p.versions.length).padStart(2, '0')}</span>
                 <div className="grow" />
                 <button
+                  className="plain listLink"
+                  title={t('Parts & budget', 'Pièces et budget')}
+                  onClick={() => browse(p.shopping?.length ? 'list' : 'catalog')}
+                >
+                  <ShoppingBag />
+                  {t('Parts & budget', 'Pièces et budget')}
+                  {!!p.shopping?.length && <i>{p.shopping.length}</i>}
+                </button>
+                <button
                   className="plain"
                   aria-label={t('Compare versions', 'Comparer les versions')}
                   disabled={p.versions.length < 2}
@@ -713,6 +798,22 @@ function App() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.18 }}
             >
+              {[1, 2, 3, 7].includes(cat) && (
+                <div className="browseRow">
+                  <button
+                    className="grow"
+                    onClick={() => browse('catalog', cat === 1 ? 13 : cat === 2 ? 1 : cat === 3 ? 2 : 0)}
+                  >
+                    <BookOpen />
+                    {t('Browse catalog', 'Catalogue')}
+                    <ChevronRight />
+                  </button>
+                  <button title={t('Import link', 'Importer le lien')} onClick={() => browse('import')}>
+                    <Link2 />
+                    {cat === 7 ? t('Import', 'Importer') : null}
+                  </button>
+                </div>
+              )}
               {cat !== 0 && tool.options.length > 0 && (
                 <div className="options">
                   {tool.options.map((o, i) => (
@@ -859,30 +960,47 @@ function App() {
                 <div className="partsList">
                   <p>
                     {t(
-                      'Add up to three reference photos. Choose where each part goes, or let the model match it.',
-                      'Ajoutez jusqu’à trois photos de référence. Précisez l’emplacement ou laissez l’IA le reconnaître.',
+                      'Try up to three products or photos together. Choose a location for each photo.',
+                      'Essayez jusqu’à trois produits ou photos ensemble. Précisez l’emplacement de chaque photo.',
                     )}
                   </p>
                   {photos.map((part, i) => (
                     <div key={i} className="row gap-2">
-                      <img src={part.image} alt="" />
-                      <select
-                        aria-label={t('Location', 'Emplacement') + ' ' + (i + 1)}
-                        value={part.target}
-                        onChange={(e) =>
-                          update({
-                            parts: photos.map((x, j) =>
-                              i === j ? { ...x, target: Number(e.target.value) } : x,
-                            ),
-                          })
-                        }
-                      >
-                        {targets(t).map((target, index) => (
-                          <option key={index} value={index}>
-                            {target}
-                          </option>
-                        ))}
-                      </select>
+                      {part.image ? (
+                        <img src={part.image} alt="" />
+                      ) : part.product?.color ? (
+                        <i className="refColor" style={{ background: part.product.color }} />
+                      ) : (
+                        <Box />
+                      )}
+                      {part.product ? (
+                        <div className="refLabel">
+                          <b>{partName(part, t)}</b>
+                          <small>
+                            {[part.product.finish, part.product.diameter && part.product.diameter + '″']
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                        </div>
+                      ) : (
+                        <select
+                          aria-label={t('Location', 'Emplacement') + ' ' + (i + 1)}
+                          value={part.target}
+                          onChange={(e) =>
+                            update({
+                              parts: photos.map((x, j) =>
+                                i === j ? { ...x, target: Number(e.target.value) } : x,
+                              ),
+                            })
+                          }
+                        >
+                          {targets(t).map((target, index) => (
+                            <option key={index} value={index}>
+                              {target}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <button
                         className="plain square"
                         title={t('Remove photo', 'Retirer la photo')}
@@ -894,7 +1012,7 @@ function App() {
                   ))}
                   <button
                     className="wide"
-                    disabled={loading || refs.length >= 3}
+                    disabled={loading || photos.length >= 3}
                     onClick={() => parts.current?.click()}
                   >
                     <ImagePlus />
@@ -1021,7 +1139,7 @@ function App() {
                 {keys[provider] ? (
                   <>
                     <i />
-                    <span>{modelName(provider,list)}</span>
+                    <span>{modelName(provider, list)}</span>
                   </>
                 ) : (
                   <>
@@ -1051,6 +1169,23 @@ function App() {
                 <X />
               </Dialog.Close>
             </div>
+            {dialog === 'parts' && (
+              <PartsStudio
+                t={t}
+                p={p}
+                provider={provider}
+                initial={startSection}
+                category={catalogFilter}
+                change={(patch) => setP({ ...p, ...patch, updated: Date.now() })}
+                apply={applyPart}
+                notify={notify}
+                connect={() => {
+                  setStartSection('vehicle')
+                  resume('parts')
+                  open('ai')
+                }}
+              />
+            )}
             {dialog === 'ai' && (
               <Connections
                 {...{
@@ -1079,6 +1214,10 @@ function App() {
                   {t('Name', 'Nom')}
                   <input maxLength={100} value={title} onChange={(e) => rename(e.target.value)} />
                 </label>
+                <button type="button" onClick={() => browse('vehicle')}>
+                  <Box />
+                  {t('Vehicle profile', 'Profil véhicule')}
+                </button>
                 <button type="button" onClick={() => duplicate(p)}>
                   <Copy />
                   {t('Duplicate project', 'Dupliquer le projet')}
@@ -1264,8 +1403,8 @@ function App() {
                 </button>
                 <small>
                   {t(
-                    'Project files include original photos, saved versions and prompts. Share images only to keep the original private.',
-                    'Le projet inclut les originaux, versions et consignes. Partagez uniquement l’image pour conserver l’original privé.',
+                    'Project files include photos, saved versions, prompts, vehicle and shopping links. Share images only to keep the original private.',
+                    'Le projet inclut les photos, versions, consignes, le véhicule et la liste d’achat. Partagez uniquement l’image pour conserver l’original privé.',
                   )}
                 </small>
               </>
@@ -1382,7 +1521,7 @@ function App() {
                           <b>{all[index].name}</b>
                           <span>
                             {index === 7
-                              ? photos.map((p, i) => i + 1 + ' · ' + targets(t)[p.target]).join(', ')
+                              ? photos.map((p, i) => i + 1 + ' · ' + partName(p, t)).join(', ')
                               : description}
                           </span>
                         </div>

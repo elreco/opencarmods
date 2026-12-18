@@ -23,6 +23,15 @@ Previews use the connected GPT Image model at low quality with OpenAI or Gemini 
 
 Preview size and stance are visual approximations. Check physical fitment independently. Models may change details or miss part geometry. Brush a mask to limit the result to selected pixels. The model still receives the full working photo.
 
+## Parts & budget
+
+Open the bag beside **Versions**, or choose **Browse catalog** in Wheels, Wrap, Body kit or Parts. Browse the independent pilot catalog, filter by diameter and finish, and save favorites. Choose **Try on my car** to stage a part for the next preview or render. This step does not contact an AI.
+
+- **Import** reads supported OZ Racing and Maxton Design product pages. For other stores, keep the HTTPS link and add a reference photo or product details. Check variants and prices before saving.
+- **Vehicle** accepts manual details or a separately confirmed, potentially billable image analysis. Review the suggestion before saving. Only the two documented Golf splitter applications have match rules. A match is not a mechanical guarantee.
+- **Shopping list** lets you add products from the draft or current render, adjust quantities and prices, and download CSV subtotals by currency. Unknown prices remain visible.
+- [Catalog sources, pack format and matching rules](docs/catalog.md)
+
 ## Bring your own AI
 
 Open **Connect AI**, choose a provider and select a model. The hint tells you which model handles previews. OpenRouter loads a live catalog with a built-in fallback. Your selection survives the authorization redirect. Other providers use curated lists, and access depends on your account.
@@ -77,6 +86,6 @@ Use HTTPS for a network deployment. Set `OCM_IMAGE_ENDPOINT` on your own server 
 
 - The image editor normalizes orientation, removes metadata and limits the working image to 2400 pixels on its longest side. AI inputs are resized to at most 1800 pixels. Maximum upload is 25 MB per image.
 - **Mask → Redact** blacks out a selection in a new version. Check the preview before sending. Earlier versions and full project archives still contain the original. Use a single exported image when sharing a redacted photo.
-- Browser storage can be cleared or evicted. Project files include saved versions and prompts. They omit API keys, uncommitted changes and temporary reference uploads.
+- Browser storage can be cleared or evicted. Project files include saved versions, prompts, vehicle profile, selected products and shopping links. They omit API keys, uncommitted changes and temporary reference uploads.
 - [Architecture and API](docs/architecture.md) · [Validation and limitations](docs/validation.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md)
 - [Apache 2.0](LICENSE) for the application. The demo images are AI-generated illustrations. Vehicle names and marks belong to their owners. No affiliation or endorsement is implied. [Asset notes](docs/assets.md).

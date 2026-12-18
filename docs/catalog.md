@@ -1,0 +1,44 @@
+# Parts & budget
+
+## Pilot sources
+
+The catalog is independent. Product names and images belong to the respective brands. No endorsement is implied. The repository includes metadata and approximate swatches. Opening the catalog can load the six manufacturer photos through the host's relay. The browser keeps these results in memory for the session. Photos added to the draft or shopping list are saved locally. Check usage rights before publishing third-party content.
+
+- The OZ Racing pages for [Ultraleggera](https://www.ozracing.com/alloy-wheels/oz-racing/sport/ultraleggera), [Superturismo WRC](https://www.ozracing.com/alloy-wheels/oz-racing/sport/superturismo-wrc), [Superturismo GT](https://www.ozracing.com/alloy-wheels/oz-racing/sport/superturismo-gt) and [Superturismo LM](https://www.ozracing.com/alloy-wheels/oz-racing/sport/superturismo-lm) list model-level diameters. Availability varies by finish. The default quantity is four wheels. Enter a price per wheel.
+- The [3M 2080 color chart](https://multimedia.3m.com/mws/media/1724492O/3m-wrap-film-series-2080-colour-swatch-poster.pdf) supplies finish names and references. RGB values are illustrative. Obtain a physical sample and enter a quote for the required material.
+- Maxton Design lists [VW-GO-8-GTI-FD1G](https://maxtondesign.com/products/front-splitter-compatible-with-volkswagen-golf-gti-gte-gtd-r-line-mk8) and [VW-GO-8F-GTI-FD2G](https://maxtondesign.com/products/front-splitter-v-2-compatible-with-volkswagen-golf-gti-gte-r-line-mk8-facelift). The pilot records €199 per splitter from the public product pages checked on 2026-12-18. This is a snapshot, not an offer. Import the original URL to read current default metadata, when available. Check stock, tax, shipping and installation independently.
+
+## Matching
+
+Confirm the make, model, generation, trim and year in Vehicle. A confirmed profile is stored in this project. A model suggestion is never saved automatically. Recognition is a separate request using the listed vision model. OpenRouter receives requests directly. The host relays OpenAI, Gemini and Claude requests. Manual entry works without a key.
+
+Only the two documented Maxton applications can display a manufacturer listing. Use Volkswagen or VW, Golf and the exact trim. The 2019–2024 Mk8 entry covers GTI, GTE, GTD and R-Line. The 2024+ Mk8 Facelift entry covers GTI, GTE and R-Line. A generic Mk8 in the overlap year remains unverified until the phase is specified. Other products remain unverified. Check the actual vehicle and exact part number before ordering. An AI rendering does not establish physical clearance, road legality or safe installation.
+
+## Local catalog packs
+
+Under **Parts & budget → Import → Community catalogs**, download the example or load a UTF-8 JSON file up to 500,000 bytes. A browser can hold up to 200 pack products. Reimporting an ID replaces its catalog record. Existing shopping list entries retain the saved details. The built-in IDs are reserved. Unloading the catalog removes its records from this browser, leaving projects intact.
+
+```json
+{
+  "format": "opencarmods.parts.v1",
+  "products": [
+    {
+      "id": "example-rim",
+      "brand": "Example",
+      "name": "Touring",
+      "sku": "EX-18",
+      "target": 1,
+      "finish": "Satin",
+      "sizes": [17, 18],
+      "quantity": 4,
+      "currency": "EUR"
+    }
+  ]
+}
+```
+
+Include id, brand, name and target. Optional fields include an HTTPS url, unit price, currency, quantity, sku, finish, sizes, diameter and a six-digit hex color. Omit unknown prices. The schema in [parts.mjs](../packages/core/parts.mjs) validates the records. The target codes follow the order of the location selector, starting at 0 for automatic, then wheels, front bumper, rear bumper, spoiler, side skirts, diffuser, headlights, tail lights, mirrors, hood, grille, exhaust and wrap. Packs cannot supply remote image requests, executable code or verified fitment rules.
+
+## Extending connectors
+
+Add an explicit product route and media prefix in [product.mjs](../apps/server/product.mjs). Construct fresh HTTPS requests to fixed origins. Do not copy query strings, cookies, credentials or arbitrary redirect targets. Limit response size and type. Handle missing fields and blocked images without inventing a price. Add fixture tests to [catalog.test.mjs](../tests/catalog.test.mjs), update the supported origins in the web client and document the source. Never commit third-party photos or private API keys.

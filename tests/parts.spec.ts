@@ -1,0 +1,165 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+test.use({ serviceWorkers: 'block' })
+test.beforeEach(async ({ page }) => {
+  const image =
+    'data:image/webp;base64,' + (await readFile('apps/web/public/wheels.webp')).toString('base64')
+  await page.route('**/api/product', (r) =>
+    r.fulfill({
+      json: {
+        item: {
+          id: 'oz-ultraleggera',
+          name: 'Ultraleggera',
+          brand: 'OZ Racing',
+          target: 1,
+          quantity: 4,
+          url: r.request().postDataJSON().url,
+        },
+        image,
+      },
+    }),
+  )
+  await page.route('https://openrouter.ai/**', (r) => r.fulfill({ json: { data: [] } }))
+  await page.goto('/')
+  await page.locator('main[aria-busy=false]').waitFor()
+})
+test('Catalog filters, favorites, totals, CSV, shopping list and photo render', async ({ page }) => {
+  const drawer = page.locator('.partsStudio')
+  await page.locator('.listLink').click()
+  await expect(page.locator('.productCard')).toHaveCount(14)
+  await drawer.getByLabel('Filter diameter').selectOption('18')
+  await drawer.getByLabel('Filter finish').selectOption('Matt Bronze')
+  await expect(page.locator('.productCard')).toHaveCount(1)
+  await drawer.getByTitle('Favorites').click()
+  await expect(page.locator('.productCard')).toHaveCount(0)
+  await drawer.getByTitle('Favorites').click()
+  await drawer.getByLabel('Favorite Ultraleggera').click()
+  await page.locator('.productCard').first().click()
+  await expect(drawer.locator('.productArt img')).toBeVisible()
+  await expect(drawer.getByRole('combobox', { name: 'Diameter', exact: true })).toHaveValue('18')
+  await drawer.getByLabel('Unit price').fill('201.25')
+  await drawer.getByText('Add to list').click()
+  await expect(drawer.locator('.budgetTotal')).toContainText('805')
+  const download = page.waitForEvent('download')
+  await drawer.getByText('CSV').click()
+  expect(await readFile(await (await download).path(), 'utf8')).toContain('Ultraleggera')
+  await page.keyboard.press('Escape')
+  await page.locator('.save[aria-busy=false]').waitFor()
+  await page.reload()
+  await page.locator('main[aria-busy=false]').waitFor()
+  await page.locator('.listLink').click()
+  await drawer.getByText('Ultraleggera', { exact: false }).first().click()
+  await drawer.getByText('Try on my car').click()
+  await expect(page.locator('.chip')).toContainText('Ultraleggera')
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.instructions')).toContainText('Image 2: Wheels')
+  await expect(page.locator('.instructions')).toContainText('18 inch')
+  await expect(page.locator('.reviewPics img')).toHaveCount(2)
+})
+test('Vehicle suggestion requires confirmation before catalog matching', async ({ page }) => {
+  let calls = 0
+  await page.route('**/api/identify', (r) => {
+    const data = r.request().postDataJSON()
+    expect(data.image).toMatch(/^data:image\/jpeg/)
+    expect(data.provider).toBe('openai')
+    calls++
+    return r.fulfill({
+      json: { make: 'Volkswagen', model: 'Golf', generation: 'Mk8', trim: 'GTI', year: '2022' },
+    })
+  })
+  await page.locator('.listLink').click()
+  await page.locator('.profileLink').click()
+  await page.locator('.carProfile').getByText('Connect AI').click()
+  await page.locator('.providers').getByText('OpenAI', { exact: true }).click()
+  await page.locator('input[type=password]').fill('test-only')
+  await page.getByText('Use this connection').click()
+  expect(calls).toBe(0)
+  await page.getByText('Send & identify').click()
+  await expect(page.getByLabel('Make', { exact: true })).toHaveValue('Volkswagen')
+  await page.getByText('Confirm vehicle').click()
+  await expect(page.locator('.profileLink')).toContainText('Golf Mk8 GTI')
+  await page.getByLabel('Brand', { exact: true }).selectOption('Maxton Design')
+  await expect(page.locator('[data-fit=listed]')).toHaveCount(1)
+  await expect(page.locator('[data-fit=outside]')).toHaveCount(1)
+  expect(calls).toBe(1)
+})
+test('Mobile URL import and manual fallback keep photos, prices and links independent of AI', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.locator('aside button').nth(7).click()
+  await page.getByTitle('Import link').click()
+  const drawer = page.locator('.partsStudio')
+  await drawer
+    .getByLabel('Product URL')
+    .fill('https://www.ozracing.com/alloy-wheels/oz-racing/sport/ultraleggera')
+  await drawer.getByText('Import link', { exact: true }).click()
+  await expect(drawer.getByLabel('Product name')).toHaveValue('Ultraleggera')
+  await drawer.getByText('Add to list').click()
+  await expect(drawer.locator('.budgetTotal')).toContainText('1 unpriced')
+  await page.locator('.partsTabs').getByText('Import').click()
+  await drawer.getByLabel('Product URL').fill('https://example.org/kit')
+  await drawer.getByText('Import link', { exact: true }).click()
+  await expect(drawer.getByRole('alert')).toContainText('link is kept')
+  await drawer.getByLabel('Product name').fill('Roof spoiler')
+  await drawer.locator('input[type=file]').setInputFiles('apps/web/public/silver.webp')
+  await expect(drawer.locator('.productArt img')).toBeVisible()
+  await drawer.getByRole('combobox', { name: 'Location', exact: true }).selectOption('4')
+  await drawer.getByLabel('Unit price').fill('240')
+  await drawer.getByText('Add to list').click()
+  await expect(drawer.locator('.budgetTotal')).toContainText('240')
+  await expect(drawer.locator('.budgetLine')).toHaveCount(2)
+  expect(await drawer.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  await page.keyboard.press('Escape')
+  await page.locator('.export').click()
+  const archive = page.waitForEvent('download')
+  await page.getByText('Save project file').click()
+  const buffer = await readFile(await (await archive).path())
+  await page.keyboard.press('Escape')
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'x.opencarmods', mimeType: 'application/zip', buffer })
+  await page.locator('main[aria-busy=false]').waitFor()
+  await page.locator('.listLink').click()
+  await expect(page.locator('.budgetLine')).toHaveCount(2)
+})
+test('Wrap swatches and community packs provide text references without uploading extra photos', async ({
+  page,
+}) => {
+  await page.locator('.listLink').click()
+  await page.getByText('2080 Hot Rod Red').click()
+  await page.getByText('Try on my car').click()
+  await page.locator('.listLink').click()
+  await page.locator('.partsTabs').getByText('Import').click()
+  await page.getByText('Community catalogs').click()
+  await page.locator('input[accept=".json"]').setInputFiles({
+    name: 'parts.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'opencarmods.parts.v1',
+        products: [{ id: 'my-wing', name: 'Touring wing', brand: 'Test', target: 4 }],
+      }),
+    ),
+  })
+  await page.getByText('Touring wing').click()
+  await page.getByText('Try on my car').click()
+  await page.locator('.generate .primary').click()
+  await expect(page.locator('.instructions')).toContainText('Hot Rod Red')
+  await expect(page.locator('.instructions')).toContainText('Touring wing')
+  await expect(page.locator('.reviewPics img')).toHaveCount(1)
+  await page.route('**/api/edit', (route) => route.fulfill({ json: { image: '/wheels.webp' } }))
+  await page.locator('.modal .primary').click()
+  await page.locator('.providers').getByText('OpenAI', { exact: true }).click()
+  await page.locator('input[type=password]').fill('test-only')
+  await page.getByText('Use this connection').click()
+  await page.getByText('Send & generate').click()
+  await expect(page.locator('.chip')).toHaveCount(0)
+  await page.locator('.listLink').click()
+  await page.locator('.partsTabs').getByText('Shopping list').click()
+  await expect(page.locator('.buildSuggestions button')).toHaveCount(2)
+  await page.locator('.buildSuggestions button').first().click()
+  await page.getByText('Add to list').click()
+  await expect(page.locator('.budgetLine')).toHaveCount(1)
+})

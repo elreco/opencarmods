@@ -1,0 +1,548 @@
+.browseRow,
+.shopActions,
+.shopMeta,
+.budgetTotal,
+.budgetLine,
+.partsTabs,
+.importPanel b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.browseRow button {
+  height: 32px;
+  font-size: 11px;
+}
+.refLabel {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.refColor {
+  width: 50px;
+  height: 46px;
+  border-radius: 6px;
+  border: 1px solid var(--outline);
+}
+.listLink i,
+.partsTabs i {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  font: 10px monospace;
+  background: #ff72261a;
+  border-radius: 5px;
+  color: var(--accent-text);
+}
+.modal.parts {
+  width: min(820px, 95vw);
+  padding: 0;
+  gap: 0;
+  max-height: 92dvh;
+  overflow: hidden;
+}
+.modal.parts > .heading {
+  margin: 0;
+  padding: 17px 22px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--edge);
+}
+.modal.parts > .partsStudio {
+  padding: 0 22px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex-shrink: 1;
+  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.partsStudio > * {
+  flex-shrink: 0;
+}
+.partsStudio small {
+  font-size: 11px;
+  line-height: 1.55;
+  display: block;
+  color: var(--sub);
+}
+.partsStudio button,
+.partsStudio input,
+.partsStudio select {
+  font-size: 12px;
+}
+.partsStudio input,
+.partsStudio select {
+  height: 36px;
+  padding: 0 10px;
+}
+.partsStudio input:focus,
+.partsStudio select:focus {
+  border-color: var(--accent);
+}
+.partsStudio label {
+  font-size: 11px;
+  color: var(--sub);
+}
+.partsStudio label :is(input, select) {
+  margin-top: 5px;
+  color: var(--text);
+}
+.partsStudio b {
+  font-weight: 550;
+  font-size: 13px;
+}
+.partsStudio p {
+  font-size: 12px;
+}
+.partsStudio [role='alert'],
+.partsStudio [data-fit='outside'],
+.partsStudio [data-fit='outside'] b {
+  color: #ffa877;
+}
+.partsStudio [data-fit='listed'],
+.partsStudio [data-fit='listed'] b {
+  color: #7edab0;
+}
+.partsTabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+  border-bottom: 1px solid var(--edge);
+  gap: 20px;
+}
+.partsTabs button,
+.partsTabs button:not(:disabled):hover {
+  background: none;
+  border-radius: 0;
+  padding: 0 1px;
+  height: 43px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--sub);
+  font-weight: 520;
+}
+.partsTabs button.current,
+.partsTabs .current:not(:disabled):hover {
+  border-bottom-color: var(--accent);
+  color: white;
+}
+.partsTabs button:not(:disabled):hover {
+  color: white;
+}
+.profileLink span {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profileLink svg:first-child {
+  color: var(--accent);
+}
+.shopFilters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 36px;
+  gap: 8px;
+}
+.shopFilters button {
+  width: 36px;
+  padding: 0;
+}
+.shopMeta {
+  gap: 12px;
+}
+.shopMeta b {
+  margin-right: auto;
+  font-size: 11px;
+}
+.shopMeta select {
+  width: auto;
+  max-width: 29%;
+  height: 28px;
+  font-size: 11px;
+  padding: 0 6px;
+}
+.shopMeta button {
+  font-size: 11px;
+}
+.productGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.productGrid article {
+  position: relative;
+  min-width: 0;
+}
+.productGrid .productCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 5px;
+  text-align: left;
+  height: 100%;
+  width: 100%;
+  background: #ffffff03;
+  padding: 8px 8px 13px;
+  border-radius: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.productCard:not(:disabled):hover {
+  border-color: var(--accent-border);
+  background: #ffffff07;
+}
+.productCard :is(b, small),
+.productCard > span {
+  padding: 0 5px;
+}
+.productCard > span {
+  color: var(--quiet);
+  font-size: 11px;
+  font-weight: 450;
+}
+.productCard small {
+  font-size: 10px;
+  font-weight: 520;
+}
+.productGrid .starPart {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border-radius: 50%;
+  background: #121315bc;
+  color: white;
+}
+.starPart svg {
+  width: 14px;
+}
+.starPart[aria-pressed='true'] {
+  color: var(--accent);
+}
+.productArt {
+  background: radial-gradient(ellipse at 42% 32%, #383a40, #18191e 90%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  position: relative;
+  aspect-ratio: 1.85;
+  border-radius: 7px;
+  margin-bottom: 5px;
+}
+.productArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.productArt span {
+  width: 100%;
+  height: 100%;
+  background-image: linear-gradient(
+    140deg,
+    #0004 8%,
+    transparent 34%,
+    #ffffff52 47%,
+    #fff2 53%,
+    transparent 59%,
+    #0004
+  );
+}
+.productArt svg {
+  height: 27px;
+  width: 27px;
+  color: var(--sub);
+}
+.rotor {
+  animation: spin 1s linear infinite;
+}
+.productCard .rotor {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+}
+.partsStudio .prev {
+  align-self: flex-start;
+  height: auto;
+}
+.productEditor,
+.carIntro {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+  gap: 22px;
+}
+.productAside,
+.carProfile,
+.carIntro > div,
+.importPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.productAside .productArt {
+  aspect-ratio: 1.6;
+  margin: 0;
+}
+.partsStudio a {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+}
+.partsStudio a svg {
+  width: 13px;
+}
+.fitNote {
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--sub);
+  padding: 13px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.fitNote b {
+  font-size: 12px;
+}
+.fitNote span {
+  color: var(--sub);
+}
+.partsStudio .fileButton {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  border: 1px dashed var(--outline);
+  padding: 11px 6px;
+  border-radius: 9px;
+  position: relative;
+  align-items: center;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 12px;
+}
+.fileButton input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  margin: 0 !important;
+  cursor: pointer;
+}
+.fileButton:focus-within,
+.fileButton:hover {
+  border-color: var(--accent);
+}
+.fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+.fields .span {
+  grid-column: 1/-1;
+}
+.shopActions button {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.carIntro img {
+  width: 100%;
+  height: 165px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: var(--bg);
+}
+.budgetTotal,
+.importPanel {
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.budgetTotal strong {
+  display: block;
+  font:
+    600 19px/1.5 'Manrope Variable',
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.budgetTotal > div,
+.budgetLine button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.budgetLine {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--edge);
+}
+.budgetLine .plain:first-child {
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.budgetLine .productArt {
+  width: 70px;
+  flex-shrink: 0;
+  aspect-ratio: 1.2;
+}
+.budgetLine > div {
+  text-align: right;
+}
+.partsStudio details button {
+  margin-right: 8px;
+}
+@media (max-width: 640px) {
+  .modal.parts {
+    width: 97vw;
+    max-height: 95dvh;
+  }
+  .modal.parts > .heading {
+    padding: 13px;
+  }
+  .modal.parts > .partsStudio {
+    padding: 0 12px 14px;
+    gap: 10px;
+    scrollbar-gutter: auto;
+  }
+  .partsTabs {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .partsTabs button {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .shopFilters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+  }
+  .shopFilters input {
+    grid-column: 1/-1;
+  }
+  .partsStudio select,
+  .partsStudio input {
+    font-size: 11px;
+  }
+  .shopMeta {
+    gap: 4px;
+  }
+  .shopMeta select,
+  .shopMeta button,
+  .shopMeta b {
+    font-size: 10px;
+  }
+  .productGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .productCard > span {
+    font-size: 10px;
+  }
+  .productCard b {
+    font-size: 12px;
+  }
+  .productArt {
+    aspect-ratio: 1.45;
+  }
+  .productGrid .starPart {
+    width: 23px;
+    height: 23px;
+    top: 10px;
+    right: 10px;
+  }
+  .productEditor,
+  .carIntro {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .productAside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+  }
+  .productAside .productArt {
+    grid-row: span 2;
+    aspect-ratio: 1.6;
+  }
+  .productAside .fitNote {
+    grid-column: 1/-1;
+    padding: 9px;
+    gap: 3px;
+  }
+  .carIntro img {
+    height: 125px;
+  }
+  .budgetLine .productArt {
+    display: none;
+  }
+  .budgetLine b {
+    font-size: 11px;
+  }
+  .shopActions button,
+  .partsStudio .fileButton {
+    font-size: 11px;
+    padding: 6px;
+    height: auto;
+    min-height: 36px;
+    text-align: center;
+  }
+  .listLink i {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .partsTabs button {
+    font-size: 10px;
+  }
+  .partsTabs i {
+    display: none;
+  }
+  .shopActions svg {
+    display: none;
+  }
+}
+.partsStudio .shopActions {
+  position: sticky;
+  bottom: -20px;
+  z-index: 2;
+  background: var(--panel);
+  padding: 10px 0 15px;
+  box-shadow: 0 -8px 12px var(--panel);
+}
+@media (max-width: 640px) {
+  .partsStudio .shopActions {
+    bottom: -14px;
+  }
+  .shopMeta {
+    flex-wrap: wrap;
+  }
+}
+.buildSuggestions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.buildSuggestions small {
+  width: 100%;
+}
+.buildSuggestions button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-height: 34px;
+  height: auto;
+  padding-block: 6px;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { generate, keys, models, previewModel, type Choice, type Provider } from './ai'
 import { composite, hasSelection } from './images'
-import { brief, type Translate } from './options'
+import { brief, references, type Translate } from './options'
 import type { Project } from './storage'
 
 export function useQuickPreview({
@@ -61,7 +61,7 @@ export function useQuickPreview({
     try {
       const result = await generate(
         provider,
-        [src, ...parts.map((p) => p.image)],
+        [src, ...references(parts)],
         prompt,
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(180000)]),
         list.find((m) => m.id === model),

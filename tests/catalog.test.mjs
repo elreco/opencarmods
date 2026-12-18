@@ -1,0 +1,106 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { server } from '../apps/server/index.mjs'
+import { products, budget, fitment, packSchema } from '../packages/core/parts.mjs'
+import { productURL } from '../apps/server/product.mjs'
+import { identify } from '../packages/core/identify.mjs'
+test('Catalog links are limited to public manufacturer routes and fixed media origins', async () => {
+  for (const url of [
+    'https://other.invalid/products/part',
+    'https://maxtondesign.com/',
+    'https://maxtondesign.com:8001/products/fake',
+    'http://maxtondesign.com/products/fake',
+  ])
+    assert.throws(() => productURL(url))
+  const urls = []
+  const app = await server(async (url, options) => {
+    urls.push(url)
+    assert.equal(options.redirect, 'error')
+    return new Response(
+      '<meta property="og:title" content="Front Splitter"><meta property="og:image" content="https://other.invalid/asset.jpg"><meta property="og:price:amount" content="249,90"><meta property="og:price:currency" content="EUR">',
+      { headers: { 'Content-Type': 'text/html' } },
+    )
+  })
+  const post = (url) => app.inject({ method: 'POST', url: '/api/product', payload: { url } })
+  assert.equal((await post('https://other.invalid/products/fake')).statusCode, 400)
+  const reply = await post('https://maxtondesign.com/products/test-part/?ref=test')
+  assert.equal(reply.statusCode, 200)
+  assert.equal(reply.json().item.price, 249.9)
+  assert.equal(reply.json().image, undefined)
+  assert.deepEqual(urls, ['https://maxtondesign.com/products/test-part'])
+  await app.close()
+})
+test('Import manufacturer image, finish and wheel sizes without redirect', async () => {
+  const app = await server(async (url) =>
+    url.endsWith('rim.png')
+      ? new Response('image', { headers: { 'Content-Type': 'image/png' } })
+      : new Response(
+          '<meta property="og:title" content="Alloy Wheels - Ultraleggera - OZ Racing"><meta property="og:image" content="https://www.ozracing.com/images/products/wheels/rim.png">',
+          { headers: { 'Content-Type': 'text/html' } },
+        ),
+  )
+  const reply = await app.inject({
+    method: 'POST',
+    url: '/api/product',
+    payload: { url: products[0].url },
+  })
+  assert.equal(reply.json().image, 'data:image/png;base64,aW1hZ2U=')
+  assert.equal(reply.json().item.finish, 'Matt Bronze')
+  assert.deepEqual(reply.json().item.sizes, [15, 16, 17, 18])
+  await app.close()
+})
+test('Fitment needs a curated reference, generation, phase, trim and year', () => {
+  const car = { make: 'Volkswagen', model: 'Golf', generation: 'Mk8', trim: 'GTI', year: '2022' }
+  const early = products.at(-2),
+    late = products.at(-1)
+  assert.equal(fitment(early, car), 'listed')
+  assert.equal(fitment(late, car), 'outside')
+  assert.equal(fitment(early, { ...car, year: '2024' }), 'unknown')
+  assert.equal(fitment(late, { ...car, year: '2024', generation: 'Mk8 Facelift' }), 'listed')
+  assert.equal(fitment({ ...early, url: 'https://example.org' }, car), 'unknown')
+  assert.equal(fitment(products[0], car), 'unknown')
+  assert.equal(fitment(early, { ...car, trim: '' }), 'unknown')
+  assert.equal(fitment(early, { ...car, make: 'BMW' }), 'outside')
+})
+test('Pack validation and subtotals never mix currencies or assume missing prices', () => {
+  const sum = budget([
+    products[0],
+    { ...products[0], price: 125.99 },
+    { ...products[0], price: 195, currency: 'USD' },
+  ])
+  assert.deepEqual(sum, {
+    totals: [
+      { currency: 'EUR', amount: 503.96 },
+      { currency: 'USD', amount: 780 },
+    ],
+    missing: 1,
+  })
+  assert.throws(() =>
+    packSchema.parse({
+      format: 'opencarmods.parts.v1',
+      products: [{ ...products[0], url: 'javascript:foo' }],
+    }),
+  )
+})
+test('Identification accepts only structured vehicle fields and uses fixed vision endpoints', async () => {
+  const car = { make: 'Porsche', model: '911', generation: '992', trim: 'GT3', year: '2023' }
+  for (const provider of ['openrouter', 'openai', 'gemini', 'claude']) {
+    const result = await identify(
+      async (url, init) => {
+        assert.equal(init.redirect, 'error')
+        assert.ok(url.startsWith('https://'))
+        const text = JSON.stringify({ ...car, private: 'skip' })
+        return Response.json(
+          provider === 'gemini'
+            ? { candidates: [{ content: { parts: [{ text }] } }] }
+            : provider === 'claude'
+              ? { content: [{ type: 'text', text }] }
+              : { choices: [{ message: { content: text } }] },
+        )
+      },
+      { image: 'data:image/png;base64,AAAA', key: 'test-only', provider },
+      new AbortController().signal,
+    )
+    assert.deepEqual(result, car)
+  }
+})

@@ -3,6 +3,9 @@ import type { Stroke } from './images'
 import Dexie, { type Table } from 'dexie'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { z } from 'zod'
+import { productSchema, vehicleSchema } from '../../../packages/core/parts.mjs'
+export type Product = z.infer<typeof productSchema>
+export type Vehicle = z.infer<typeof vehicleSchema>
 import { create } from 'zustand'
 import i18next from 'i18next'
 const version = z.object({
@@ -11,12 +14,15 @@ const version = z.object({
     .max(32000000)
     .regex(/^(?:data:image\/(?:jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*|\/(?:gt3|wheels|silver)\.webp)$/),
   name: z.string().max(120),
+  products: z.array(productSchema).max(3).optional(),
   sourceIndex: z.number().int().nonnegative().optional(),
   prompt: z.string().max(6000).optional(),
 })
 const schema = z
   .object({
     format: z.literal(1),
+    vehicle: vehicleSchema.optional(),
+    shopping: z.array(productSchema).max(200).optional(),
     title: z.string().max(128),
     versions: z.array(version).min(1).max(100),
     index: z.number().int().nonnegative(),
@@ -27,6 +33,7 @@ export type Project = z.infer<typeof schema> & {
   id: string
   favorite: boolean
   updated: number
+  partPhotos?: Record<string, string>
   draft?: Build & { lines: Stroke[] }
 }
 export const demo = (): Project => ({

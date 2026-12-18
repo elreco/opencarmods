@@ -10,6 +10,15 @@ Importez une photo ou utilisez la Porsche de démonstration. Les trois versions 
 
 Dans **Pièces**, ajoutez jusqu’à trois photos de référence et sélectionnez les emplacements. Le garage garde vos réglages et références dans ce navigateur. Les fichiers de projet exportés contiennent les versions enregistrées et leurs consignes, sans les sélections en attente ni les photos de référence.
 
+## Pièces et budget
+
+Ouvrez le sac à côté de **Versions** ou choisissez **Catalogue** dans les outils Jantes, Covering, Kit carrosserie ou Pièces. Le catalogue indépendant contient quatre jantes OZ Racing, huit teintes 3M et deux lames Maxton Design. Les teintes à l’écran sont indicatives.
+
+- **Importer** récupère les informations disponibles sur les fiches compatibles OZ Racing et Maxton Design via le relais. Les variantes et les tarifs doivent être vérifiés. Pour les autres sites, conservez le lien HTTPS, ajoutez une photo et complétez la fiche. Vous pouvez aussi charger un [catalogue JSON](catalog.md).
+- **Véhicule** permet une saisie manuelle ou une reconnaissance facultative. L’analyse transmet la photo entière au modèle affiché après confirmation et peut coûter des crédits. Corrigez la génération, la phase, l’année et la finition avant de valider. Seules les deux lames pour Golf 8 ont des règles de correspondance. Vérifiez le montage avec un professionnel.
+- **Essayer sur ma voiture** ajoute le produit au brouillon sans lancer de génération. Le contrôle générique correspondant peut remplacer cette sélection.
+- **Liste d’achat** permet de reprendre les pièces du brouillon ou du rendu courant. Renseignez les prix et les quantités, puis exportez le CSV. Chaque devise a son propre total, hors pose, livraison et prix manquants.
+
 ## Essayer un réglage
 
 Cliquez sur **Aperçu IA** sous la photo. Vérifiez le modèle et les photos avant l’envoi. Avec OpenAI, le studio demande une image JPEG de qualité réduite à GPT Image. Avec Gemini ou OpenRouter, il demande un aperçu de 512 px à Gemini 3.1 Flash Image. Codex et les API personnalisées conservent le parcours de rendu classique.
@@ -49,7 +58,7 @@ Dans **Connecter une IA → ChatGPT · Codex**, saisissez le code à usage uniqu
 
 ## Sauvegarde et partage
 
-Le garage est enregistré dans ce navigateur. Exportez régulièrement un fichier **.opencarmods** puis réimportez-le avec **Importer**. Il contient les anciennes versions, la photo d’origine et les consignes. Pour partager uniquement le résultat, choisissez une image PNG, JPEG ou WebP.
+Le garage est enregistré dans ce navigateur. Exportez régulièrement un fichier **.opencarmods** puis réimportez-le avec **Importer**. Il contient les anciennes versions, la photo d’origine, les consignes, le profil du véhicule, les produits et les liens de la liste d’achat. Pour partager uniquement le résultat, choisissez une image PNG, JPEG ou WebP.
 
 ## Auto-hébergement
 

@@ -9,7 +9,7 @@ The browser owns the project. A stateless Fastify process serves the built Vite 
 3. Build the English edit brief from the selected settings and reference locations. Display the exact read-only instructions for review. Claude can refine them on a separate opt-in request. Confirm once to send all edits to the image provider. A synchronous in-flight guard blocks duplicate submissions. Cancellation and errors preserve the draft without automatic retries. A successful render appends one version and clears the draft.
 4. Send JPEGs up to 1800 pixels for the source and 1024 for each reference. A provider receives the entire working frame. The mask stays on the client. The provider can change areas outside the mask in its intermediate output.
 5. Fit the returned image to the working canvas. Composite only the selected area when a mask exists. Export the version in PNG internally. For large changes in aspect ratio, inspect alignment before saving or sharing.
-6. Reopen or fork any saved version. Project format 1 is a ZIP with a stored project.json containing title, format, index and an array of image, name and optional prompt fields. At most 100 versions and 100 MB of uncompressed JSON. Built-in images are identified by their bundled paths.
+6. Reopen or fork any saved version. Project format 1 is a ZIP with a stored project.json containing title, format, index and an array of image, name and optional prompt, source index and product fields. The project can include a confirmed vehicle and shopping list. Reference photos, API keys, catalog packs and favorites stay out of project files. At most 100 versions and 100 MB of uncompressed JSON. Built-in images are identified by their bundled paths.
 
 ## Preview lifecycle
 
@@ -23,6 +23,8 @@ The opt-in automatic mode waits 1.2 seconds after the last selection and allows 
 | --- | --- | --- |
 | GET /health | None | ok and version from REVISION |
 | GET /api/providers | None | Model defaults, plus custom only when configured |
+| POST /api/product | Supported HTTPS product URL | Product metadata and an optional raster reference via a fixed manufacturer connector |
+| POST /api/identify | Provider, session key and JPEG photo | Validated vehicle suggestion for review |
 | POST /api/edit | JSON with provider, model, key, prompt and an array of 1–4 JPEG, WebP or PNG data URLs | image as a data URL or prompt for Claude |
 | POST /pair on loopback | One-time pairing code in pin | Ephemeral bearer token |
 | POST /edit on loopback | Paired bearer, prompt and images | Image data URL from the local CLI |

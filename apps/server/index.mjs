@@ -1,3 +1,5 @@
+import { productURL, fetchProduct } from './product.mjs'
+import { identify, identification } from '../../packages/core/identify.mjs'
 import Fastify from 'fastify'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -33,6 +35,44 @@ export async function server(transport = fetch) {
     ...defaults,
     ...(custom ? { custom: process.env.OCM_IMAGE_MODEL || 'default' } : {}),
   }))
+  for (const route of ['product', 'identify']) {
+    let active = 0
+    app.post(
+      '/api/' + route,
+      {
+        bodyLimit: route === 'product' ? 2048 : 3000000,
+        config: { rateLimit: { max: route === 'product' ? 24 : 8, timeWindow: 60000 } },
+      },
+      async (req, res) => {
+        res.header('Cache-Control', 'no-store')
+        if (req.headers['sec-fetch-site'] === 'cross-site')
+          return res.code(403).send({ error: 'Origin' })
+        let input
+        try {
+          input = route === 'product' ? productURL(req.body?.url) : identification.parse(req.body)
+        } catch {
+          return res.code(400).send({ error: 'Invalid request' })
+        }
+        if (active >= 6) return res.code(429).send({ error: 'Busy' })
+        const stop = new AbortController()
+        res.raw.once('close', () => stop.abort())
+        const signal = AbortSignal.any([
+          stop.signal,
+          AbortSignal.timeout(route === 'product' ? 15000 : 60000),
+        ])
+        active++
+        try {
+          return route === 'product'
+            ? await fetchProduct(transport, input, signal)
+            : await identify(transport, input, signal)
+        } catch {
+          return res.code(502).send({ error: 'Unavailable' })
+        } finally {
+          active--
+        }
+      },
+    )
+  }
   let active = 0
   app.post('/api/edit', { config: { rateLimit: { max: 15, timeWindow: 60000 } } }, async (req, res) => {
     res.header('Cache-Control', 'no-store')
