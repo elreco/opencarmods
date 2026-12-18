@@ -127,7 +127,7 @@ export const categories = (t: Translate) => [
     options: [
       t('Window tint', 'Vitres teintées'),
       t('Calipers', 'Étriers'),
-      t('Black trim', 'Déchromage'),
+      t('Trim', 'Baguettes'),
       t('Exhaust', 'Échappement'),
       t('Mirrors', 'Rétroviseurs'),
       t('Roof', 'Toit'),
@@ -156,11 +156,7 @@ export function controls(t: Translate) {
   const choices = [
     [t('Tinted', 'Teintées'), t('Light smoke', 'Fumé clair'), t('Dark smoke', 'Fumé foncé')],
     [t('Sport', 'Sport'), t('Six piston', 'Six pistons'), t('Monoblock', 'Monobloc')],
-    [
-      t('Gloss black', 'Noir brillant'),
-      t('Satin black', 'Noir satiné'),
-      t('Brushed metal', 'Métal brossé'),
-    ],
+    [t('Gloss', 'Brillant'), t('Satin', 'Satiné'), t('Brushed metal', 'Métal brossé')],
     [
       t('Sport tips', 'Embouts sport'),
       t('Dual tips', 'Sortie double'),
@@ -307,7 +303,7 @@ export function brief({
   const edits = Object.entries(mods).map(([key, { option, hex, amount, camber }]) => {
     const i = Number(key)
     const style = option === undefined ? '' : groups[i].options[option]
-    const color = hex ? ' in ' + hex : ''
+    const color = hex ? ' in ' + hex : i === 11 && option !== 2 ? ' in black' : ''
     switch (i) {
       case 0:
         return (

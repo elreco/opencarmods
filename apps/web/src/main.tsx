@@ -1240,7 +1240,13 @@ function App() {
                           aria-label={field.name}
                           value={value?.option ?? ''}
                           onValueChange={(n) =>
-                            n === '' ? remove(k) : setExtra(k, { ...value, option: +n })
+                            n === ''
+                              ? remove(k)
+                              : setExtra(k, {
+                                  ...(k === 11 && +n !== 2 && !value?.hex ? { hex: '#202020' } : {}),
+                                  ...value,
+                                  option: +n,
+                                })
                           }
                         >
                           <option value="">{t('Original', 'Origine')}</option>

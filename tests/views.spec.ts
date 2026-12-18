@@ -52,9 +52,10 @@ test('View histories, guide, local garage and project roundtrip', async ({ page:
 })
 test('Independent equipment edits, presets and clear a single group', async ({ page: p }) => {
   await p.locator('aside button').nth(6).click()
-  for (const name of ['Window tint', 'Calipers', 'Black trim', 'Exhaust', 'Mirrors', 'Roof'])
+  for (const name of ['Window tint', 'Calipers', 'Trim', 'Exhaust', 'Mirrors', 'Roof'])
     await pick(p.getByRole('combobox', { name, exact: true }), '1')
   await p.getByLabel('Calipers color').fill('#cc0000')
+  await p.getByLabel('Trim color').fill('#cc55ff')
   await p.getByLabel('Roof color').fill('#33bb22')
   await p.locator('aside button').nth(2).click()
   await pick(p.getByLabel('Tires', { exact: true }), '2')
@@ -64,7 +65,15 @@ test('Independent equipment edits, presets and clear a single group', async ({ p
   await pick(p.getByLabel('Grille'), '1')
   await expect(p.locator('.chip')).toHaveCount(10)
   await p.locator('.generate .primary').click()
-  for (const value of ['#CC0000', '#33BB22', 'Vented', 'Vertical slats', 'All-terrain', 'Drilled'])
+  for (const value of [
+    'Trim: Satin in #CC55FF',
+    '#CC0000',
+    '#33BB22',
+    'Vented',
+    'Vertical slats',
+    'All-terrain',
+    'Drilled',
+  ])
     await expect(p.locator('.instructions')).toContainText(value)
   await p.keyboard.press('Escape')
   await p.getByTitle('Reset settings').click()
