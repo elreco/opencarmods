@@ -1,0 +1,218 @@
+[
+  {
+    "name": "OEM+",
+    "art": 0,
+    "refinements": "Factory sport trim with discreet upgrades and precise panel gaps.",
+    "mods": {
+      "0": {
+        "option": 1,
+        "hex": "#ADB2B8"
+      },
+      "2": {
+        "option": 5,
+        "hex": "#62666B",
+        "amount": 18
+      },
+      "3": {
+        "option": 2
+      },
+      "4": {
+        "option": 0,
+        "amount": 15
+      }
+    }
+  },
+  {
+    "name": "Track Edition",
+    "art": 1,
+    "refinements": "Race-ready materials and a purposeful, functional circuit setup.",
+    "mods": {
+      "0": {
+        "option": 0,
+        "hex": "#B02329"
+      },
+      "2": {
+        "option": 1,
+        "hex": "#202226",
+        "amount": 19
+      },
+      "3": {
+        "option": 1
+      },
+      "4": {
+        "option": 3,
+        "amount": 30
+      },
+      "6": {
+        "option": 1,
+        "hex": "#E8B131"
+      }
+    }
+  },
+  {
+    "name": "Stance",
+    "art": 2,
+    "refinements": "Flush fitment and polished wheel lips, keeping the tires clear of the body.",
+    "mods": {
+      "0": {
+        "option": 1,
+        "hex": "#472C52"
+      },
+      "2": {
+        "option": 4,
+        "hex": "#ADB2B8",
+        "amount": 19
+      },
+      "4": {
+        "option": 2,
+        "amount": 70,
+        "camber": -5
+      }
+    }
+  },
+  {
+    "name": "JDM",
+    "art": 3,
+    "refinements": "Japanese street tuning with clean styling inspired by 1990s sports cars.",
+    "mods": {
+      "0": {
+        "option": 4,
+        "hex": "#F6F6F4"
+      },
+      "2": {
+        "option": 0,
+        "hex": "#996644",
+        "amount": 18
+      },
+      "3": {
+        "option": 1
+      },
+      "4": {
+        "option": 0,
+        "amount": 30
+      }
+    }
+  },
+  {
+    "name": "Blackout",
+    "art": 4,
+    "refinements": "Restrained monochrome styling with subtle tonal contrast between materials.",
+    "mods": {
+      "0": {
+        "option": 3,
+        "hex": "#202226"
+      },
+      "2": {
+        "option": 5,
+        "hex": "#202226",
+        "amount": 20
+      },
+      "5": {
+        "option": 2
+      },
+      "6": {
+        "option": 2
+      }
+    }
+  },
+  {
+    "name": "Rally",
+    "art": 5,
+    "refinements": "Gravel rally preparation with practical protective detailing and no sponsor text.",
+    "mods": {
+      "0": {
+        "option": 0,
+        "hex": "#234997"
+      },
+      "1": {
+        "option": 4,
+        "hex": "#E8B131"
+      },
+      "2": {
+        "option": 1,
+        "hex": "#F6F6F4",
+        "amount": 17
+      },
+      "4": {
+        "option": 1,
+        "amount": 40
+      },
+      "5": {
+        "option": 4
+      }
+    }
+  },
+  {
+    "name": "Luxury",
+    "art": 6,
+    "refinements": "Luxury grand touring with fine materials, elegant proportions and a restrained finish.",
+    "mods": {
+      "0": {
+        "option": 4,
+        "hex": "#19805D"
+      },
+      "2": {
+        "option": 1,
+        "hex": "#ADB2B8",
+        "amount": 20
+      },
+      "4": {
+        "option": 0,
+        "amount": 12
+      },
+      "6": {
+        "option": 0
+      }
+    }
+  },
+  {
+    "name": "Restomod",
+    "art": 7,
+    "refinements": "Modern craftsmanship faithful to the original era and character of this model.",
+    "mods": {
+      "0": {
+        "option": 1,
+        "hex": "#996644"
+      },
+      "2": {
+        "option": 0,
+        "hex": "#62666B",
+        "amount": 17
+      },
+      "4": {
+        "option": 0,
+        "amount": 22
+      },
+      "5": {
+        "option": 1
+      }
+    }
+  },
+  {
+    "name": "Cyberpunk",
+    "art": 8,
+    "refinements": "Futuristic industrial styling with precise detailing and a restrained neon palette.",
+    "mods": {
+      "0": {
+        "option": 1,
+        "hex": "#62666B"
+      },
+      "2": {
+        "option": 3,
+        "hex": "#202226",
+        "amount": 20
+      },
+      "3": {
+        "option": 0
+      },
+      "4": {
+        "option": 0,
+        "amount": 40
+      },
+      "5": {
+        "option": 5,
+        "hex": "#277980"
+      }
+    }
+  }
+]

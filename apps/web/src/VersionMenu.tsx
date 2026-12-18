@@ -11,6 +11,8 @@ export function VersionMenu({
   choose,
   scene,
   download,
+  rebuild,
+  sheet,
   remove,
   locked,
 }: {
@@ -20,6 +22,8 @@ export function VersionMenu({
   choose: () => void
   scene: () => void
   download: () => void
+  rebuild?: () => void
+  sheet: () => void
   remove: () => void
   locked: boolean
 }) {
@@ -45,6 +49,16 @@ export function VersionMenu({
           <Item onSelect={scene} disabled={locked}>
             <Wallpaper />
             {t('Change background', 'Changer le décor')}
+          </Item>
+          {rebuild && (
+            <Item disabled={locked} onSelect={rebuild}>
+              <SquareMousePointer />
+              {t('Rebuild from original', 'Repartir de l’original')}
+            </Item>
+          )}
+          <Item onSelect={sheet} disabled={locked}>
+            <Download />
+            {t('Build sheet', 'Fiche de préparation')}
           </Item>
           <Item onSelect={download}>
             <Download />

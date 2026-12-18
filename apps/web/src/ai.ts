@@ -168,7 +168,40 @@ export function previewModel(provider: Provider, selected = models[provider]) {
   if (provider === 'gemini') return 'gemini-3.1-flash-image'
   if (provider === 'openrouter') return 'google/gemini-3.1-flash-image'
 }
-export async function generate(
+const historyKey = 'ocm.timings'
+type History = Record<string, number[]>
+function timings(): History {
+  try {
+    return JSON.parse(localStorage.getItem(historyKey) || '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
+export function typicalTime(id: Provider, quick = false) {
+  const samples =
+    timings()[id + '/' + (quick ? previewModel(id) : models[id]) + (quick ? '/preview' : '/full')]
+  return Array.isArray(samples) && samples.length
+    ? Math.round((samples.reduce((a, b) => a + b, 0) * 10) / samples.length) / 10
+    : null
+}
+export async function generate(...args: Parameters<typeof requestImage>) {
+  const [id, , , , , quick] = args
+  const model = (quick ? previewModel(id) : models[id]) || id
+  const start = performance.now()
+  const result = await requestImage(...args)
+  if (!result.image) return result
+  const seconds = Math.max(0.1, Math.round((performance.now() - start) / 100) / 10)
+  const key = id + '/' + model + (quick ? '/preview' : '/full')
+  try {
+    const log = timings()
+    log[key] = [...(log[key] || []), seconds].slice(-10)
+    localStorage.setItem(historyKey, JSON.stringify(log))
+  } catch {
+    /* Timing history is optional. */
+  }
+  return { ...result, timing: { model, seconds } }
+}
+async function requestImage(
   provider: Provider,
   sources: string[],
   prompt: string,

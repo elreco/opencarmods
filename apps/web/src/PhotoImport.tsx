@@ -31,7 +31,7 @@ export function usePhotoImport(
   t: Translate,
   dialog: string,
   open: (value: string) => void,
-  go: (p: Project, scene?: number) => void,
+  go: (p: Project, scene?: number, identify?: boolean) => void,
   enabled: boolean,
 ) {
   const [picked, select] = useState<Selection>()
@@ -117,7 +117,7 @@ export function usePhotoImport(
       if (seq === serial.current) wait(false)
     }
   }
-  async function accept() {
+  async function accept(identify = false) {
     if (!picked || working) return
     const seq = ++serial.current
     wait(true)
@@ -142,6 +142,7 @@ export function usePhotoImport(
             index: 0,
           },
           picked.scene,
+          identify,
         )
     } catch {
       error(t('Could not prepare this image.', 'Impossible de préparer cette image.'))
@@ -286,11 +287,17 @@ export function PhotoImport({ t, source }: { t: Translate; source: ReturnType<ty
                   ))}
                 </Choice>
               </label>
+              {!picked.scene && (
+                <button type="button" className="identifyUpload" onClick={() => accept(true)}>
+                  {t('Use photo & identify vehicle', 'Importer et identifier le véhicule')}{' '}
+                  <ArrowRight />
+                </button>
+              )}
               <div className="row gap-2">
                 <button onClick={() => select(undefined)}>
                   {t('Change photo', 'Changer de photo')}
                 </button>
-                <button className="primary grow" onClick={accept}>
+                <button className="primary grow" onClick={() => accept()}>
                   <Check />
                   {picked.scene
                     ? t('Prepare scene', 'Préparer le décor')

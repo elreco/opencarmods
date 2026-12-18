@@ -1,0 +1,125 @@
+import type { Project } from './storage'
+import { categories, type Translate, type Build, selections, partName } from './options'
+import { picture, canvas, save } from './images'
+
+export function snapshot(draft: Build): Build {
+  const { mods, parts, style, inspiration, refinements } = draft
+  return { mods, parts, style, inspiration, refinements }
+}
+export function replay(p: Project, index: number, extra?: Build) {
+  const stack: Build[] = []
+  if (extra) stack.push(extra)
+  let gap = false
+  while (index > 0) {
+    const v = p.versions[index]
+    if (!v) break
+    if (v.recipe) stack.push(v.recipe)
+    else gap = true
+    if (v.sourceIndex === undefined || v.sourceIndex >= index) break
+    index = v.sourceIndex
+  }
+  let build: Build = { mods: {}, parts: [] }
+  for (const step of stack.reverse()) {
+    const mods = { ...build.mods }
+    let parts = build.parts
+    let inspiration = step.inspiration ?? build.inspiration
+    if (step.inspiration) {
+      const chosen = step.inspiration.features
+      if (chosen.includes(5)) {
+        for (const k of Object.keys(mods)) delete mods[+k]
+        parts = []
+      }
+      for (const k of chosen) delete mods[k]
+      if (build.inspiration) gap = true
+    }
+    for (const key of Object.keys(step.mods)) {
+      const k = +key
+      mods[k] = step.mods[k]
+      parts = parts.filter(
+        (p) =>
+          !(k === 2 && p.target === 1) &&
+          !((k === 0 || k === 1) && p.target === 13) &&
+          !(k === 3 && p.target >= 2 && p.target <= 6),
+      )
+      if (inspiration?.features.includes(k)) {
+        const features = inspiration.features.filter((x) => x !== k)
+        inspiration = features.length ? { ...inspiration, features } : undefined
+      }
+    }
+    for (const part of step.parts) {
+      if (part.target === 13) {
+        delete mods[0]
+        delete mods[1]
+      }
+      if (part.target === 1) delete mods[2]
+      parts = [...parts.filter((p) => !part.target || p.target !== part.target), part]
+    }
+    const max = inspiration ? 2 : 3
+    if (parts.length > max) gap = true
+    const text = [build.refinements, step.refinements].filter(Boolean).join(' ')
+    if (text.length > 360) gap = true
+    build = {
+      mods,
+      parts: parts.slice(-max),
+      inspiration,
+      style: step.style,
+      refinements: text.slice(-360) || undefined,
+    }
+  }
+  return { build, gap }
+}
+
+export async function sheet(p: Project, index: number, t: Translate) {
+  const v = p.versions[index]
+  const img = await picture(v.image)
+  const { build } = replay(p, index)
+  const labels = categories(t)
+  const lines = selections(build, t)
+    .filter((x) => x.index !== 7)
+    .map((x) => (x.index === 8 ? 'Inspiration' : labels[x.index].name) + '   ·   ' + x.description)
+    .concat(build.parts.map((x) => partName(x, t)))
+  const rowCount = Math.max(1, lines.length)
+  const c = canvas(1400, 1090 + rowCount * 64),
+    g = c.getContext('2d')!
+  g.fillStyle = '#111317'
+  g.fillRect(0, 0, c.width, c.height)
+  function text(s: string, y: number, size: number, color = '#f7f7f8', x = 64, max = 1270) {
+    g.font = '600 ' + size + 'px Arial'
+    g.fillStyle = color
+    g.fillText(s, x, y, max)
+  }
+  text('OpenCarMods   /   ' + t('BUILD SHEET', 'FICHE DE PRÉPARATION'), 72, 24, '#ff8551')
+  text(p.title, 152, 56)
+  text(
+    [v.name, p.vehicle?.generation, p.vehicle?.trim, p.vehicle?.year].filter(Boolean).join('   ·   '),
+    209,
+    30,
+    '#c7c9cd',
+  )
+  const scale = Math.min(1272 / img.width, 665 / img.height)
+  g.drawImage(
+    img,
+    (1400 - img.width * scale) / 2,
+    247 + (665 - img.height * scale) / 2,
+    img.width * scale,
+    img.height * scale,
+  )
+  text(t('SAVED SETTINGS', 'RÉGLAGES ENREGISTRÉS'), 972, 22, '#ff8551')
+  ;(lines.length ? lines : [v.name]).forEach((line, i) => {
+    const y = 1025 + i * 64
+    text(String(i + 1).padStart(2, '0'), y, 22, '#858993')
+    text(line, y, 28, '#fafafa', 132, 1190)
+  })
+  text(
+    t(
+      'Visual concept only. Check fitment separately.',
+      'Simulation visuelle. Compatibilité à vérifier séparément.',
+    ),
+    c.height - 48,
+    20,
+    '#a1a5ac',
+  )
+  const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'))
+  if (!blob) throw Error()
+  save(blob, 'OpenCarMods-' + index + '.png')
+}

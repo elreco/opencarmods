@@ -1,3 +1,4 @@
+import { recipe } from '../../../packages/core/styles.mjs'
 import type { Build } from './options'
 import type { Stroke } from './images'
 import Dexie, { type Table } from 'dexie'
@@ -14,6 +15,9 @@ const version = z.object({
     .max(32000000)
     .regex(/^(?:data:image\/(?:jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*|\/(?:gt3|wheels|silver)\.webp)$/),
   name: z.string().max(120),
+  favorite: z.boolean().optional(),
+  recipe: recipe.optional(),
+  timing: z.object({ model: z.string().max(130), seconds: z.number().positive().max(86400) }).optional(),
   products: z.array(productSchema).max(3).optional(),
   sourceIndex: z.number().int().nonnegative().optional(),
   prompt: z.string().max(6000).optional(),
@@ -21,6 +25,17 @@ const version = z.object({
 const schema = z
   .object({
     format: z.literal(1),
+    protectedIndex: z.number().int().min(0).max(99).optional(),
+    configurations: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(64),
+          source: z.number().int().min(0).max(99),
+          build: recipe,
+        }),
+      )
+      .max(32)
+      .optional(),
     vehicle: vehicleSchema.optional(),
     shopping: z.array(productSchema).max(200).optional(),
     title: z.string().max(128),

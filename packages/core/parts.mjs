@@ -2,6 +2,19 @@ import { z } from 'zod'
 export const vehicleSchema = z.object({
   make: z.string().trim().max(48),
   model: z.string().trim().max(64),
+  color: z.string().trim().max(64).optional(),
+  existing: z.string().trim().max(240).optional(),
+  protectedAreas: z
+    .array(
+      z.object({
+        x: z.number().min(0).max(1),
+        y: z.number().min(0).max(1),
+        w: z.number().positive().max(0.36),
+        h: z.number().positive().max(0.22),
+      }),
+    )
+    .max(8)
+    .optional(),
   generation: z.string().trim().max(48),
   trim: z.string().trim().max(64),
   year: z.string().regex(/^(?:19\d\d|20\d\d)?$/),

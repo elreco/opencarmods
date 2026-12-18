@@ -154,7 +154,7 @@ function region(s: Shape, zone: Zone, flip: boolean): Stroke {
   return { polygon: true, width: 0, points: [...edge, ...bottom.reverse()], erase: false }
 }
 
-function plan({ mods, parts: refs }: Draft) {
+function plan({ mods, parts: refs, inspiration }: Draft) {
   const zones: Zone[] = []
   for (const key of Object.keys(mods)) {
     if (key === '2') zones.push('arches')
@@ -167,13 +167,36 @@ function plan({ mods, parts: refs }: Draft) {
       )
     else zones.push('body')
   }
+  for (const i of inspiration?.features ?? [])
+    zones.push((['body', 'body', 'arches', 'stance', 'stance', 'stance'] as Zone[])[i])
   for (const ref of refs) {
     zones.push(parts[ref.target] ?? 'stance')
   }
   return [...new Set(zones)].sort().join(',')
 }
 
-export function useProtection(src: string, draft: Draft) {
+type Areas = NonNullable<Project['vehicle']>['protectedAreas']
+export function exclusions(areas: Areas): Stroke[] {
+  return (areas ?? []).map(({ x, y, w, h }) => ({
+    rect: true,
+    width: 0,
+    erase: true,
+    points: [
+      [x, y],
+      [Math.min(1, x + w), Math.min(1, y + h)],
+    ],
+  }))
+}
+function automatic(shape: Shape, key: string, flipped: boolean, areas: Areas) {
+  return [...(key.split(',') as Zone[]).map((z) => region(shape, z, flipped)), ...exclusions(areas)]
+}
+export async function batchAreas(src: string, areas: Areas) {
+  const shape = Object.hasOwn(demoShapes, src)
+    ? demoShapes[src as keyof typeof demoShapes]
+    : silhouette(await (await import('./detect')).detect(src, 321))
+  return (draft: Draft) => automatic(shape, plan(draft), false, areas)
+}
+export function useProtection(src: string, draft: Draft, areas?: Areas) {
   const recipe = plan(draft)
   const preset = Object.hasOwn(demoShapes, src) ? demoShapes[src as keyof typeof demoShapes] : undefined
   const manual = !!draft.lines.length
@@ -205,15 +228,13 @@ export function useProtection(src: string, draft: Draft) {
   }, [enabled, src, result, preset])
   const shape = enabled ? (preset ?? (result?.src === src ? result.shape : undefined)) : undefined
   const lines = useMemo(
-    () =>
-      shape ? (recipe.split(',') as Zone[]).map((z) => region(shape, z, !!draft.flipSide)) : draft.lines,
-    [shape, recipe, draft.lines, draft.flipSide],
+    () => (shape ? automatic(shape, recipe, !!draft.flipSide, areas) : draft.lines),
+    [shape, recipe, draft.lines, draft.flipSide, areas],
   )
   const pending = enabled && !preset && result?.src !== src
   return {
     lines,
-    flipped: () =>
-      shape ? (recipe.split(',') as Zone[]).map((z) => region(shape, z, !draft.flipSide)) : lines,
+    flipped: () => (shape ? automatic(shape, recipe, !draft.flipSide, areas) : lines),
     manual,
     pending,
     automatic: !!shape,

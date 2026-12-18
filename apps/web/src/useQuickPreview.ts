@@ -29,13 +29,23 @@ export function useQuickPreview({
   const prompt = brief(draft)
   // Consent and cache are deliberately scoped to one set of uploads and one connection.
   const scope = useMemo(
-    () => new Map<string, string>(),
-    [project.id, project.index, src, parts, lines, provider, models[provider], keys[provider]],
+    () => new Map<string, { image: string; timing?: { model: string; seconds: number } }>(),
+    [
+      project.id,
+      project.index,
+      src,
+      parts,
+      draft.inspiration,
+      lines,
+      provider,
+      models[provider],
+      keys[provider],
+    ],
   )
   const [permission, authorize] = useState<typeof scope>()
   const [loading, setLoading] = useState(false)
   const [frame, setFrame] = useState<{
-    scope: Map<string, string>
+    scope: typeof scope
     prompt: string
     image: string
     index: number
@@ -43,7 +53,8 @@ export function useQuickPreview({
   const partial = frame?.scope === scope && frame.prompt === prompt && loading ? frame : undefined
   const active = useRef<AbortController | null>(null)
   const auto = enabled && permission === scope
-  const image = enabled ? scope.get(prompt) : undefined
+  const cached = enabled ? scope.get(prompt) : undefined
+  const image = cached?.image
 
   function stop() {
     authorize(undefined)
@@ -70,7 +81,7 @@ export function useQuickPreview({
     try {
       const result = await generate(
         provider,
-        [src, ...references(parts)],
+        [src, ...references(draft)],
         prompt,
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(180000)]),
         list.find((m) => m.id === model),
@@ -90,7 +101,7 @@ export function useQuickPreview({
       const picture = await composite(src, result.image, lines, true)
       ctrl.signal.throwIfAborted()
       if (scope.size >= 4) scope.delete(scope.keys().next().value!)
-      scope.set(prompt, picture)
+      scope.set(prompt, { image: picture, timing: result.timing })
     } catch (error) {
       if (!ctrl.signal.aborted) {
         authorize(undefined)
@@ -131,5 +142,5 @@ export function useQuickPreview({
     )
     return () => window.clearTimeout(id)
   }, [scope, prompt, auto, paused, loading, image])
-  return { image, partial, loading, auto, model, start, stop }
+  return { image, timing: cached?.timing, partial, loading, auto, model, start, stop }
 }

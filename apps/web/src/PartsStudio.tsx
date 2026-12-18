@@ -586,8 +586,11 @@ export function PartsStudio({
           provider={provider}
           src={p.versions[p.index].image}
           connect={connect}
-          save={(vehicle) => {
-            change({ vehicle })
+          save={(vehicle, analyzed) => {
+            change({
+              vehicle,
+              protectedIndex: analyzed ? p.index : vehicle ? p.protectedIndex : undefined,
+            })
             move('catalog')
           }}
         />

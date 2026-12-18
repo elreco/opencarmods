@@ -48,7 +48,12 @@ export function Scene({
   provider: Provider
   model?: Model
   connect: () => void
-  save: (image: string, name: string, prompt: string) => void
+  save: (
+    image: string,
+    name: string,
+    prompt: string,
+    timing?: { model: string; seconds: number },
+  ) => void
   busy: boolean
   wait: (v: boolean) => void
 }) {
@@ -147,7 +152,7 @@ export function Scene({
       fg.globalCompositeOperation = 'destination-in'
       fg.drawImage(ref.current!, 0, 0, out.width, out.height)
       ctx.drawImage(original, 0, 0)
-      if (!ctrl.signal.aborted) save(out.toDataURL('image/png'), names[id][0], prompt)
+      if (!ctrl.signal.aborted) save(out.toDataURL('image/png'), names[id][0], prompt, result.timing)
     } catch {
       if (!ctrl.signal.aborted)
         error(

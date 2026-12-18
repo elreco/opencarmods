@@ -4,6 +4,16 @@
 
 Cliquez sur **EN** pour passer en français. Aucune inscription à OpenCarMods n’est nécessaire.
 
+## Styles et inspiration
+
+Dans **Styles**, un clic applique une des neuf préparations au brouillon. Tous les réglages restent modifiables. Sauvegardez le brouillon actuel dans le garage avant de le remplacer.
+
+- **Inspiration** reprend des éléments d’une deuxième voiture. Choisissez la peinture, la livrée, les jantes, le kit, la hauteur ou le style global. Les réglages correspondants sont remplacés. Vérifiez les deux photos avant le rendu. Vous pouvez ajouter deux photos de pièces en complément.
+- **Explorer** permet de comparer trois ou quatre styles ou de varier les réglages actuels. Chaque image correspond à une génération distincte, potentiellement payante. Deux requêtes au maximum partent en parallèle, une avec Codex. Arrêter interrompt les envois restants. Les frais déjà engagés peuvent rester dus. Les résultats obtenus restent dans les versions. Les temps moyens sont calculés localement pour chaque modèle et qualité sur les dix derniers succès.
+- **Importer et identifier le véhicule** ouvre la fiche sans lancer l’analyse. Après l’envoi facultatif, vérifiez l’identité de la voiture, sa couleur et ses modifications. Le studio suggère des styles avec des règles locales. Les plaques et les logos repérés apparaissent dans des cadres verts. Touchez un cadre pour le retirer avant de confirmer. Ces zones sont conservées en protection automatique sur la photo analysée. Le repérage reste approximatif.
+- **Garage → Versions · Préparations** permet d’enregistrer et de dupliquer des configurations, de comparer jusqu’à quatre versions, de choisir des favoris et de télécharger une fiche PNG. **Repartir de l’original** reprend les réglages enregistrés au fil des versions. Les anciens rendus sans réglages, les décors et les tracés manuels ne peuvent pas être reconstitués. Vérifiez le contenu de l’original avant tout partage.
+- **Styles → Communauté** permet d’importer des styles JSON ou de partager ses réglages et sa miniature. Les [contributions GitHub](../apps/web/src/community/README.md) sont examinées avant intégration.
+
 ## Importer et changer le décor
 
 Sur mobile, choisissez la caméra arrière ou la galerie. Sur ordinateur, glissez la photo dans le studio, collez-la avec Ctrl/⌘ + V ou ouvrez le sélecteur. Vérifiez l’orientation et le nom du projet.
@@ -71,7 +81,7 @@ Chaque version conserve son garage et ses clés séparément. Utilisez un fichie
 
 ## Sauvegarde et partage
 
-Le garage est enregistré dans ce navigateur. Exportez régulièrement un fichier **.opencarmods** puis réimportez-le avec **Importer**. Il contient les anciennes versions, la photo d’origine, les consignes, le profil du véhicule, les produits et les liens de la liste d’achat. Pour partager uniquement le résultat, choisissez une image PNG, JPEG ou WebP.
+Le garage est enregistré dans ce navigateur. Exportez régulièrement un fichier **.opencarmods** puis réimportez-le avec **Importer**. Il contient les anciennes versions, la photo d’origine, les configurations enregistrées et leurs références visuelles, les consignes, le profil du véhicule, les produits et les liens de la liste d’achat. Pour partager uniquement le résultat, choisissez une image PNG, JPEG ou WebP.
 
 ## Auto-hébergement
 

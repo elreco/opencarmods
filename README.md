@@ -8,6 +8,16 @@
 
 Try a different finish, swap a wheel design, lower the ride height or bring in a photo of a real part. OpenCarMods is an English and French web app. It works without an OpenCarMods account. Planning a build is free. Rendering the changes uses your own image provider and may cost credits.
 
+## Find a direction
+
+Open **Styles** and pick OEM+, Track Edition, Stance, JDM, Blackout, Rally, Luxury, Restomod or Cyberpunk. Each applies editable controls to your draft without calling a model. Save a draft in the garage before replacing it. The [illustrative thumbnails](docs/style-art.md) are bundled with the studio.
+
+- **Inspiration** takes a second photo. Select paint, livery, wheels, body kit, ride height or the overall look. Matching controls are replaced. Both photos go to the provider when you confirm. You can combine the inspiration with up to two part references.
+- **Explore** compares three or four preset styles or interpretations of your own draft. Each uses the same working photo. Review the count and model before confirming. Each result uses a separate generation. Up to two requests run concurrently, or one with Codex. Stopping cannot reverse charges for requests already sent. Completed variants stay in Versions. Pick one to continue. Recent generation times are measured locally per model and quality over ten successful calls.
+- **Vehicle** offers an optional analysis during import or under Parts & budget. Confirm or correct the suggested model, generation, trim, year, color and existing changes. Local rules suggest styles for the profile. When the model identifies badges and plates, the studio shows estimated boxes for review. Tap any incorrect box to remove it. Automatic protection excludes those regions on the analyzed version. Detection can miss details.
+- **Garage → Versions · Builds** shows the visual history. Save, duplicate or restore named drafts. Favorite versions, compare up to four saved images, or export a PNG build sheet. **Rebuild from original** combines available settings along the version history. Manual strokes, background edits and older photos without saved controls cannot be reconstructed. Always check the source photo and draft before sending.
+- **Styles → Community** imports and exports local JSON. A style includes its thumbnail, controls and notes. See [contributing a style](apps/web/src/community/README.md).
+
 ## Try it in one minute
 
 1. Choose a photo from your library or camera, drop a photo into the studio, paste with Ctrl/⌘ + V, or use the demo. Check the framing and orientation before importing. The three demo versions are existing photos.
@@ -15,7 +25,7 @@ Try a different finish, swap a wheel design, lower the ride height or bring in a
 3. In **Parts**, add up to three reference photos and pick their locations. Click a build row to edit it or the × to remove it.
 4. For a lighter test, choose **AI preview**. Review the model and photos before sending. **Keep preview as base** saves that image as a version without a second request.
 5. For full quality, choose **Review changes**. Check the images, automatically generated instructions and destination. Connect an image provider and confirm with **Send & generate** for one combined render. You can also use **Manual transfer to ChatGPT**. The full render starts from the working photo and may differ from the preview.
-6. The garage saves versions and pending selections, including reference photos, in this browser. Download a PNG, JPEG, WebP or split image. Back up the entire project with **Export → Save project file**. Reopen it with **Upload photo**.
+6. The garage saves versions and pending selections, including reference photos, in this browser. Download a PNG, JPEG, WebP or split image. Save named drafts before backing up with **Export → Save project file**. Reopen it with **Upload photo**.
 
 **Auto preview** is off by default. Enabling it for a photo allows further paid requests after a 1.2 second pause in changes. Finish editing details with **Done** to resume. Stop it on the canvas. Changing the source, reference photos, mask or connection disables it. Cancellation may still incur charges. The last four previews are cached in memory for the current inputs.
 

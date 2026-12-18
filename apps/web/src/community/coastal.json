@@ -1,0 +1,26 @@
+{
+  "format": "opencarmods.styles.v1",
+  "styles": [
+    {
+      "name": "Coastal GT",
+      "author": "OpenCarMods",
+      "art": 6,
+      "refinements": "Restrained coastal grand touring style with fine metallic paint.",
+      "mods": {
+        "0": {
+          "hex": "#125865",
+          "option": 1
+        },
+        "2": {
+          "option": 1,
+          "hex": "#D7B691",
+          "amount": 19
+        },
+        "4": {
+          "option": 0,
+          "amount": 18
+        }
+      }
+    }
+  ]
+}

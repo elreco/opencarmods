@@ -1,3 +1,4 @@
+import { recommend, builtins } from './styles'
 import { Choice } from './Choice'
 import { useState, useRef, useEffect } from 'react'
 import { ScanLine, LoaderCircle, Check, Plug } from 'lucide-react'
@@ -19,7 +20,7 @@ export function CarProfile({
   vehicle?: Vehicle
   src: string
   provider: Provider
-  save: (car?: Vehicle) => void
+  save: (car?: Vehicle, analyzed?: boolean) => void
   t: Translate
   connect: () => void
 }) {
@@ -56,12 +57,14 @@ export function CarProfile({
       control.current = null
     }
   }
-  const labels: Record<keyof Vehicle, string> = {
+  const labels: Record<Exclude<keyof Vehicle, 'protectedAreas'>, string> = {
     make: t('Make', 'Marque'),
     model: t('Model', 'Modèle'),
     generation: t('Generation / facelift', 'Génération / phase'),
     trim: t('Trim', 'Finition'),
     year: t('Year', 'Année'),
+    color: t('Current color', 'Teinte actuelle'),
+    existing: t('Visible modifications', 'Modifications visibles'),
   }
   const examples = {
     make: 'Volkswagen',
@@ -69,12 +72,36 @@ export function CarProfile({
     generation: 'Mk8 Facelift',
     trim: 'GTI',
     year: '2024',
+    color: t('Metallic grey', 'Gris métallisé'),
+    existing: t('Lowered, aftermarket wheels', 'Abaissée, jantes modifiées'),
   }
   const valid = vehicleSchema.safeParse(car).success && !!car.make.trim() && !!car.model.trim()
   return (
     <div className="carProfile">
       <div className="carIntro">
-        <img src={src} alt="" />
+        {suggested && !!car.protectedAreas?.length ? (
+          <div className="identityMap">
+            <img src={src} alt="" />
+            {car.protectedAreas.map((b, i) => (
+              <button
+                key={i}
+                title={t('Remove protected area', 'Retirer la zone protégée')}
+                aria-label={t('Remove protected area ', 'Retirer la zone protégée ') + (i + 1)}
+                style={{
+                  left: b.x * 100 + '%',
+                  top: b.y * 100 + '%',
+                  width: b.w * 100 + '%',
+                  height: b.h * 100 + '%',
+                }}
+                onClick={() =>
+                  setCar({ ...car, protectedAreas: car.protectedAreas?.filter((_, j) => j !== i) })
+                }
+              />
+            ))}
+          </div>
+        ) : (
+          <img src={src} alt="" />
+        )}
         <div>
           <b>{t('Vehicle identification', 'Identification du véhicule')}</b>
           {id ? (
@@ -127,24 +154,34 @@ export function CarProfile({
           )}
         </div>
       </div>
+      {valid && (
+        <p className="advice">
+          {recommend(car, t).reason} ·{' '}
+          {recommend(car, t)
+            .indices.map((i) => builtins[i].name)
+            .join(' / ')}
+          {(car.protectedAreas?.length ?? 0) > 0 &&
+            t(' · Badge and plate protection estimated', ' · Protection estimée des logos et plaques')}
+        </p>
+      )}
       {error && <small role="alert">{error}</small>}
       {suggested && (
         <p className="advice">
           {t(
-            'AI suggestion · Correct any uncertain details, especially year and trim.',
-            'Suggestion IA · Vérifiez surtout l’année et la finition.',
+            'Review year and trim. Tap a green box to remove an incorrect protection.',
+            'Vérifiez l’année et la finition. Touchez un cadre vert pour retirer une protection erronée.',
           )}
         </p>
       )}
       <div className="fields">
-        {(Object.keys(labels) as (keyof Vehicle)[]).map((k) => (
+        {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
           <label key={k}>
             {labels[k]}
             <input
               disabled={busy}
               placeholder={examples[k]}
-              value={car[k]}
-              maxLength={k === 'year' ? 4 : 48}
+              value={car[k] ?? ''}
+              maxLength={k === 'existing' ? 240 : k === 'color' ? 64 : k === 'year' ? 4 : 48}
               inputMode={k === 'year' ? 'numeric' : 'text'}
               onChange={(e) => setCar({ ...car, [k]: e.target.value })}
             />
@@ -153,8 +190,8 @@ export function CarProfile({
       </div>
       <small>
         {t(
-          'Make and model are required. Leave unknown fields blank. The confirmed profile is used for catalog matching only.',
-          'Marque et modèle obligatoires. Laissez les autres champs vides en cas de doute. Le profil confirmé sert uniquement au catalogue.',
+          'Make and model are required. Leave unknown fields blank. Your profile guides style suggestions and catalog matching.',
+          'Marque et modèle obligatoires. Laissez les autres champs vides en cas de doute. Le profil guide les suggestions de styles et le catalogue.',
         )}
       </small>
       <div className="row gap-2">
@@ -166,7 +203,7 @@ export function CarProfile({
         <button
           className="primary grow"
           disabled={busy || !valid}
-          onClick={() => save(vehicleSchema.parse(car))}
+          onClick={() => save(vehicleSchema.parse(car), suggested)}
         >
           <Check />
           {t('Confirm vehicle', 'Confirmer le véhicule')}

@@ -11,3 +11,5 @@ Browser profiles are a trust boundary. The studio stores API keys in IndexedDB e
 The desktop app exposes only status, sign-in, edit and cancellation to its main frame. It uses standard input and output to communicate with Codex. Forget disconnects the studio without signing out of Codex. The desktop app uses a separate storage profile from the public site. Catalog searches send the query to the selected store via a fixed relay. No vehicle image or API credentials are required for browsing.
 
 If a key is exposed, revoke it with the provider and terminate the session. Rotate deployment credentials through the operator's secret store. For security reports include your version, browser, impact, and steps using synthetic data.
+
+Named configurations and saved versions can include inspiration and part photos. A project export may contain those references and the unredacted original. Export a single image when sharing a result. Downloaded community styles include the current thumbnail and optional styling notes. Inspect them before publishing. Protection boxes preserve source pixels and do not anonymize plates.

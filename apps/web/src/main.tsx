@@ -1,3 +1,10 @@
+import { GarageDetails } from './GarageDetails'
+import { sheet, replay, snapshot } from './garage'
+import { StyleLab, type Mode } from './StyleLab'
+import { PanelsTopLeft, Images } from 'lucide-react'
+import { type Build } from './options'
+import { typicalTime } from './ai'
+import { type Version } from './storage'
 import { Protection, useProtection } from './Protection'
 import { Scene } from './Scene'
 import { VersionMenu } from './VersionMenu'
@@ -48,6 +55,7 @@ import '@fontsource-variable/manrope/index.css'
 
 import './styles.css'
 import './fields.css'
+import './styleLab.css'
 import { projects, archive, uid, demo, useLang, type Project } from './storage'
 import { RenderProgress } from './RenderProgress'
 import { useQuickPreview } from './useQuickPreview'
@@ -105,6 +113,8 @@ function App() {
     setStartSection(section)
     open('parts')
   }
+  const [mode, tabMode] = useState<Mode>('looks')
+  const [collection, inspect] = useState<Project>()
   const [dialog, open] = useState(''),
     [msg, show] = useState(''),
     timer = useRef<number>(0)
@@ -148,18 +158,46 @@ function App() {
     src = current.image,
     base = p.versions[baseIndex]?.image || p.versions[0].image
   const draft = p.draft ?? emptyDraft
-  const area = useProtection(src, draft)
+  const area = useProtection(
+    src,
+    draft,
+    p.protectedIndex === p.index ? p.vehicle?.protectedAreas : undefined,
+  )
   const { lines } = area
   const working = { ...draft, lines }
   const { mods, parts: photos } = draft
-  const refs = references(photos)
+  const refs = references(draft)
+  const maxParts = draft.inspiration ? 2 : 3
+  const inspTool = { name: 'Inspiration', heading: 'Inspiration', icon: Images }
+  function styles(next: Mode) {
+    if (quick.loading || busy) return
+    quick.stop()
+    tabMode(next)
+    open('styling')
+  }
+  function applyBuild(value: Build) {
+    quick.stop()
+    setDetails(false)
+    setPaint(false)
+    setP({ ...p, draft: { ...value, lines: [] }, updated: Date.now() })
+    switchTool(+Object.keys(value.mods)[0] || 0)
+    open('')
+    show('')
+  }
+  function override(i: number) {
+    const ref = draft.inspiration
+    if (!ref || !ref.features.includes(i)) return {}
+    const features = ref.features.filter((v) => v !== i)
+    return { inspiration: features.length ? { ...ref, features } : undefined }
+  }
   const all = categories(t),
     tool = all[cat]
   const { option, hex, amount, camber } = mods[cat] ?? {}
   const colorName = hex ? names[colors.indexOf(hex)] || hex : t('Original color', 'Couleur d’origine')
   const changes = selections(draft, t)
   const count = changes.length
-  const summary = count === 1 ? changes[0].description : count + t(' changes', ' modifications')
+  const summary =
+    draft.style || (count === 1 ? changes[0].description : count + t(' changes', ' modifications'))
   const choice = list.find((m) => m.id === models.openrouter)
   const connected = !!keys[provider]
   const quick = useQuickPreview({
@@ -179,7 +217,8 @@ function App() {
   }, [cat, mods, photos])
   function update(patch: Partial<typeof draft>) {
     const next = { ...draft, ...patch }
-    if (!next.parts.length && !Object.keys(next.mods).length) {
+    if (!next.inspiration && !next.parts.length && !Object.keys(next.mods).length) {
+      delete next.style
       delete next.unrestricted
       delete next.flipSide
       delete next.refinements
@@ -191,10 +230,10 @@ function App() {
     const others = photos.filter(
       (part) => part.product?.id !== item.id && (!item.target || part.target !== item.target),
     )
-    if (others.length >= 3) {
+    if (others.length >= maxParts) {
       notify(
         t(
-          'Remove a part first. Three references maximum.',
+          'Remove a reference first. Three photos maximum.',
           'Retirez une pièce. Trois références maximum.',
         ),
       )
@@ -208,7 +247,13 @@ function App() {
     }
     if (item.target >= 2 && item.target <= 6 && bodyTargets[mods[3]?.option ?? 0] === item.target)
       delete next[3]
-    update({ parts: [...others, { image, target: item.target, product: item }], mods: next })
+    update({
+      parts: [...others, { image, target: item.target, product: item }],
+      mods: next,
+      ...override(
+        item.target === 1 ? 2 : item.target === 13 ? 1 : item.target >= 2 && item.target <= 6 ? 3 : -1,
+      ),
+    })
     switchTool(7)
     open('')
     notify(
@@ -237,6 +282,7 @@ function App() {
       const keep = photos.filter((part) => !target || !part.product || part.target !== target)
       update({
         mods: { ...mods, [cat]: settings },
+        ...override(cat),
         ...(keep.length !== photos.length && { parts: keep }),
       })
       if (keep.length !== photos.length)
@@ -246,7 +292,8 @@ function App() {
     }
   }
   function remove(i: number) {
-    if (i === 7) update({ parts: [] })
+    if (i === 8) update({ inspiration: undefined })
+    else if (i === 7) update({ parts: [] })
     else {
       const next = { ...mods }
       delete next[i]
@@ -298,6 +345,11 @@ function App() {
     setP({
       ...p,
       versions,
+      configurations: p.configurations?.map((c) => ({ ...c, source: remap(c.source) })),
+      protectedIndex:
+        p.protectedIndex === undefined || p.protectedIndex === deleting
+          ? undefined
+          : remap(p.protectedIndex),
       index,
       updated: Date.now(),
       draft:
@@ -312,6 +364,22 @@ function App() {
       id: i,
       locked: busy || quick.loading || loading,
       choose: () => choose(i),
+      rebuild: p.versions[i].recipe
+        ? () => {
+            if (count && !confirm(t('Replace the current draft?', 'Remplacer le brouillon actuel ?')))
+              return
+            const { build, gap } = replay(p, i)
+            go({ ...p, index: 0, draft: { ...build, lines: [] } })
+            if (gap)
+              notify(
+                t(
+                  'Only available settings were restored. Check your draft.',
+                  'Seuls les réglages disponibles ont été repris. Vérifiez le brouillon.',
+                ),
+              )
+          }
+        : undefined,
+      sheet: () => sheet(p, i, t).catch(() => notify(t('Export failed', 'Export impossible'))),
       scene: () => {
         if (p.versions.length >= 100) {
           notify(t('Project full', 'Projet plein'))
@@ -338,14 +406,16 @@ function App() {
       },
     }
   }
-  function go(project: Project, scene = 0) {
+  function go(project: Project, scene = 0, identify = false) {
+    quick.stop()
     setDetails(false)
     switchTool(0)
     setPaint(false)
     baseSelect(0)
     setP(project)
     if (scene) setScene(scene)
-    open(scene ? 'scene' : '')
+    if (identify) browse('vehicle')
+    else open(scene ? 'scene' : '')
   }
   function choose(index: number) {
     if (index === p.index) return
@@ -354,9 +424,10 @@ function App() {
     if (index === baseIndex) baseSelect(0)
   }
   function keepPreview() {
-    if (quick.image) add(quick.image, t('Preview · ', 'Aperçu · ') + summary, brief(working))
+    if (quick.image)
+      add(quick.image, t('Preview · ', 'Aperçu · ') + summary, brief(working), quick.timing)
   }
-  function add(image: string, name: string, instruction?: string) {
+  function add(image: string, name: string, instruction?: string, timing?: Version['timing']) {
     if (p.versions.length >= 100) {
       notify(t('Project full. Start a new project.', 'Projet plein. Créez un projet.'))
       return
@@ -374,6 +445,8 @@ function App() {
           products: instruction
             ? photos.flatMap((part) => (part.product ? [part.product] : []))
             : undefined,
+          timing,
+          recipe: instruction ? snapshot(draft) : undefined,
           prompt: instruction,
           sourceIndex: instruction ? p.index : undefined,
         },
@@ -461,11 +534,16 @@ function App() {
     }
   }, [p, ready])
   useEffect(() => {
-    if (dialog === 'garage') void refresh()
+    if (dialog === 'garage') {
+      inspect(undefined)
+      void refresh()
+    }
   }, [dialog])
   async function refresh() {
     setItems(
-      (await projects.orderBy('updated').reverse().toArray()).sort((a, b) => +b.favorite - +a.favorite),
+      [p, ...(await projects.orderBy('updated').reverse().toArray()).filter((x) => x.id !== p.id)].sort(
+        (a, b) => +b.favorite - +a.favorite,
+      ),
     )
   }
   useEffect(() => {
@@ -592,7 +670,7 @@ function App() {
         return
       }
       const image = await composite(src, result.image, lines)
-      if (!abort.signal.aborted) add(image, summary, prompt)
+      if (!abort.signal.aborted) add(image, summary, prompt, result.timing)
     } catch (e) {
       const reason = (e as Error).message
       if (!abort.signal.aborted)
@@ -617,6 +695,7 @@ function App() {
     }
   }
   const headings: Record<string, string> = {
+    styling: t('Style studio', 'Studio de styles'),
     scene: t('Change background', 'Changer le décor'),
     deleteVersion: t('Delete version?', 'Supprimer la version ?'),
     importPhoto: source.picked
@@ -669,7 +748,7 @@ function App() {
         multiple
         accept="image/*"
         onChange={async (e) => {
-          const files = Array.from(e.target.files || []).slice(0, 3 - photos.length)
+          const files = Array.from(e.target.files || []).slice(0, maxParts - photos.length)
           e.target.value = ''
           if (!files.length || loading) return
           setLoading(true)
@@ -717,6 +796,18 @@ function App() {
             <button className="active" onClick={() => open('')}>
               <SlidersHorizontal />
               Studio
+            </button>
+            <button className="openStyles" disabled={quick.loading} onClick={() => styles('looks')}>
+              <PanelsTopLeft />
+              Styles
+            </button>
+            <button
+              className="inspoDirect"
+              disabled={quick.loading}
+              onClick={() => styles('inspiration')}
+            >
+              <Images />
+              Inspiration
             </button>
             <button onClick={() => open('garage')}>
               <Warehouse />
@@ -1157,7 +1248,7 @@ function App() {
                   ))}
                   <button
                     className="wide"
-                    disabled={loading || photos.length >= 3}
+                    disabled={loading || photos.length >= maxParts}
                     onClick={() => parts.current?.click()}
                   >
                     <ImagePlus />
@@ -1206,10 +1297,26 @@ function App() {
               )}
               <div className="row buildHead">
                 <ListChecks />
-                <b>{t('Your build', 'Modifications')}</b>
+                <b>{draft.style || t('Your build', 'Modifications')}</b>
                 <span>{count}</span>
                 {count > 0 && (
-                  <button className="plain" onClick={() => update({ mods: {}, parts: [], lines: [] })}>
+                  <button
+                    className="plain moreIdeas"
+                    onClick={() => styles('explore')}
+                    disabled={quick.loading}
+                  >
+                    {t('Explore', 'Explorer')}
+                  </button>
+                )}
+                {count > 0 && (
+                  <button
+                    className="plain"
+                    onClick={() => {
+                      quick.stop()
+                      setDetails(false)
+                      setP({ ...p, draft: undefined })
+                    }}
+                  >
                     {t('Clear all', 'Tout effacer')}
                   </button>
                 )}
@@ -1224,12 +1331,12 @@ function App() {
                   </p>
                 )}
                 {changes.map(({ index, hex, description }) => {
-                  const section = all[index]
+                  const section = index === 8 ? inspTool : all[index]
                   return (
                     <div key={index} ref={index === cat ? selectedRow : undefined} className="chip">
                       <button
                         className="plain"
-                        onClick={() => switchTool(index)}
+                        onClick={() => (index === 8 ? styles('inspiration') : switchTool(index))}
                         title={section.heading + ' · ' + description}
                       >
                         {hex ? <i style={{ background: hex }} /> : <section.icon />}
@@ -1322,6 +1429,33 @@ function App() {
                 <X />
               </Dialog.Close>
             </div>
+            {(dialog === 'styling' || (dialog === 'ai' && returnDialog === 'styling')) && (
+              <div hidden={dialog !== 'styling'}>
+                <StyleLab
+                  mode={mode}
+                  tab={tabMode}
+                  t={t}
+                  p={p}
+                  draft={draft}
+                  provider={provider}
+                  model={choice}
+                  apply={applyBuild}
+                  wait={wait}
+                  busy={busy}
+                  commit={(v) =>
+                    setP((prev) => ({ ...prev, versions: [...prev.versions, v], updated: Date.now() }))
+                  }
+                  choose={(v) => {
+                    go({ ...p, index: p.versions.indexOf(v), draft: undefined })
+                    baseSelect(p.index)
+                  }}
+                  connect={() => {
+                    resume('styling')
+                    open('ai')
+                  }}
+                />
+              </div>
+            )}
             {dialog === 'deleteVersion' && p.versions[deleting] && (
               <>
                 <img className="banner" alt="" src={p.versions[deleting].image} />
@@ -1357,11 +1491,11 @@ function App() {
                   }}
                   busy={busy}
                   wait={wait}
-                  save={(image, name, prompt) => {
+                  save={(image, name, prompt, timing) => {
                     setP({
                       ...p,
                       index: p.versions.length,
-                      versions: [...p.versions, { image, name, prompt, sourceIndex: p.index }],
+                      versions: [...p.versions, { image, name, prompt, timing, sourceIndex: p.index }],
                       updated: Date.now(),
                       draft: p.draft
                         ? { ...draft, lines: [], unrestricted: false, flipSide: false }
@@ -1467,7 +1601,23 @@ function App() {
                 <a href={github}>GitHub ↗</a>
               </>
             )}
-            {dialog === 'garage' && (
+            {dialog === 'garage' && collection && (
+              <GarageDetails
+                key={collection.id}
+                p={collection}
+                t={t}
+                notify={notify}
+                back={() => inspect(undefined)}
+                go={go}
+                change={(v) => {
+                  inspect(v)
+                  setItems((old) => old.map((x) => (x.id === v.id ? v : x)))
+                  if (v.id === p.id) setP(v)
+                  else void projects.put(v).catch(() => notify(t('Storage full', 'Stockage plein')))
+                }}
+              />
+            )}
+            {dialog === 'garage' && !collection && (
               <>
                 <div className="row gap-2">
                   <button onClick={source.show}>
@@ -1484,7 +1634,10 @@ function App() {
                         {v.title}
                       </button>
                       <div className="row">
-                        <small>{v.versions.length} versions</small>
+                        <button className="viewHistory" onClick={() => inspect(v)}>
+                          {v.versions.length} versions · {t('Builds', 'Préparations')}
+                          <ChevronRight />
+                        </button>
                         <span className="grow" />
                         <button
                           className="plain square"
@@ -1493,7 +1646,11 @@ function App() {
                             const next = { ...v, favorite: !v.favorite }
                             await projects.put(next)
                             if (p.id === v.id) setP(next)
-                            refresh()
+                            setItems((old) =>
+                              old
+                                .map((x) => (x.id === v.id ? next : x))
+                                .sort((a, b) => +b.favorite - +a.favorite),
+                            )
                           }}
                         >
                           <Heart fill={v.favorite ? 'var(--accent)' : 'none'} />
@@ -1553,6 +1710,10 @@ function App() {
             )}
             {dialog === 'export' && (
               <>
+                <button onClick={versionActions(p.index).sheet}>
+                  <Download />
+                  {t('Download build sheet', 'Télécharger la fiche de préparation')}
+                </button>
                 <img className="banner" src={src} />
                 {quick.image ? (
                   <button onClick={keepPreview}>
@@ -1608,8 +1769,8 @@ function App() {
                 </button>
                 <small>
                   {t(
-                    'Project files include photos, saved versions, prompts, vehicle and shopping links. Share images only to keep the original private.',
-                    'Le projet inclut les photos, versions, consignes, le véhicule et la liste d’achat. Partagez uniquement l’image pour conserver l’original privé.',
+                    'Project files include photos, saved settings, reference photos, prompts, vehicle and shopping links. Share images only to keep the original private.',
+                    'Le projet inclut les photos, réglages sauvegardés, références, consignes, le véhicule et la liste d’achat. Partagez uniquement l’image pour conserver l’original privé.',
                   )}
                 </small>
               </>
@@ -1622,6 +1783,12 @@ function App() {
                   ))}
                 </div>
                 {(area.available || area.manual) && protection(true)}
+                {quick.model && typicalTime(provider, true) !== null && (
+                  <small className="timingNote">
+                    {t('Average preview time', 'Temps moyen des aperçus')} ·{' '}
+                    {typicalTime(provider, true)} s
+                  </small>
+                )}
                 {!connected || !quick.model ? (
                   <>
                     <p className="connectionNotice">
@@ -1722,10 +1889,38 @@ function App() {
                       ))}
                     </div>
                     {!assistant && (area.available || area.manual) && protection(true)}
+                    {!assistant && p.index > 0 && (
+                      <button
+                        className="plain useOriginal"
+                        onClick={() => {
+                          const { build, gap } = replay(p, p.index, draft)
+                          if (
+                            gap &&
+                            !confirm(
+                              t(
+                                'Only recorded settings can be carried over. The original may contain unredacted details. Continue?',
+                                'Seuls les réglages enregistrés seront repris. L’original peut contenir des détails non masqués. Continuer ?',
+                              ),
+                            )
+                          )
+                            return
+                          go({ ...p, index: 0, draft: { ...build, lines: [] } })
+                        }}
+                      >
+                        <RotateCcw />
+                        {t('Move settings to original', 'Reprendre les réglages sur l’original')}
+                      </button>
+                    )}
+                    {!assistant && typicalTime(provider) !== null && (
+                      <small className="timingNote">
+                        {t('Recent average for this model', 'Moyenne récente pour ce modèle')} ·{' '}
+                        {typicalTime(provider)} s
+                      </small>
+                    )}
                     <div className="reviewList">
                       {changes.map(({ index, description }) => (
                         <div key={index} className="row">
-                          <b>{all[index].name}</b>
+                          <b>{index === 8 ? 'Inspiration' : all[index].name}</b>
                           <span>
                             {index === 7
                               ? photos.map((p, i) => i + 1 + ' · ' + partName(p, t)).join(', ')

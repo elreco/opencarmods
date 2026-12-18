@@ -9,3 +9,5 @@ Use [Discussions](https://github.com/elreco/opencarmods/discussions) for design 
 5. Describe visible changes, tests and limitations. Use only assets you have permission to publish. Never submit API keys, user images or unredacted project files.
 
 Read [the architecture](docs/architecture.md) before changing providers or project format. Discuss format migrations before shipping them. Contributions are licensed under Apache 2.0. Be respectful, explain tradeoffs and keep criticism focused on the work.
+
+To share a configuration, follow the [community style guide](apps/web/src/community/README.md). Check that its embedded thumbnail is safe to publish.

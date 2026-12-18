@@ -8,6 +8,7 @@ self.addEventListener('install', (e) =>
         c.addAll([
           '/',
           '/gt3.webp',
+          '/styles.webp',
           '/silver.webp',
           '/wheels.webp',
           '/mark.svg',
