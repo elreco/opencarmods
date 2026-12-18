@@ -211,3 +211,37 @@ button.choice[data-state='open']:not(:disabled) {
     animation: none;
   }
 }
+/* Mobile Safari can enlarge small fields on focus. Include the studio editor and
+   portalled controls, while preserving user zoom and the desktop typography. */
+@media (pointer: coarse) and (max-width: 1024px) {
+  :root {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  :root
+    body
+    :is(
+      input:not([type='range'], [type='checkbox'], [type='radio'], [type='file'], [type='hidden']),
+      textarea,
+      select,
+      [contenteditable='true']
+    ) {
+    font-size: max(16px, 1em);
+  }
+  /* Low specificity leaves drawing, slider and 3D gestures in control. */
+  :where(*) {
+    touch-action: manipulation;
+  }
+  .stage:not(.painting, .comparing) .picture {
+    touch-action: pinch-zoom;
+  }
+  .modal,
+  .choices {
+    animation-name: mobileFade;
+  }
+}
+@keyframes mobileFade {
+  from {
+    opacity: 0;
+  }
+}
