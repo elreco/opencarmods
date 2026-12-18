@@ -321,6 +321,37 @@ test('Full-quality render requires consent, reuses results and saves without ano
   await expect(page.locator('.strip .chosen')).toHaveText('Emerald Green')
   expect(requests).toHaveLength(1)
 })
+test('Switching views restores each unsaved render without flashing its base photo', async ({
+  page,
+}) => {
+  test.skip(page.context().browser()?.browserType().name() !== 'chromium')
+  let calls = 0
+  await page.route('**/api/edit', (r) =>
+    r.fulfill({
+      json: { image: ['/demo/three-quarter-before.jpg', '/demo/front-before.jpg'][calls++] },
+    }),
+  )
+  await page.goto('/?demo=m4')
+  await page.locator('.stage.comparing .compareView').click()
+  await connect(page)
+  const save = page.getByText('Save version', { exact: true })
+  const photo = page.locator('.picture img').first()
+  const images = []
+  for (const color of ['Emerald Green', 'Guards Red']) {
+    if (images.length) await page.getByLabel('Next view', { exact: true }).click()
+    await page.getByTitle(color, { exact: true }).click()
+    await expect(save).toBeVisible({ timeout: 15000 })
+    images.push(await photo.getAttribute('src'))
+  }
+  expect(images[0] !== images[1]).toBe(true)
+  for (const index of [0, 1, 0]) {
+    await page.getByLabel(index ? 'Next view' : 'Previous view', { exact: true }).click()
+    // Check immediately. Waiting for the mask to be recomputed would hide the flash.
+    expect(await save.isVisible()).toBe(true)
+    expect((await photo.getAttribute('src')) === images[index]).toBe(true)
+  }
+  expect(calls).toBe(2)
+})
 test('Auto preview groups changes, ignores stale results and stops on keep', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   let release!: () => void

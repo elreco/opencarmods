@@ -189,15 +189,15 @@ function App() {
   const savedBuild = useMemo(() => replay(p, p.index), [p.versions, p.index, p.interior])
   const applied = savedBuild.build.mods
   const draft = p.draft ?? emptyDraft
-  const sourcePhoto =
+  const sourceVersion =
     current.recipe && current.sourceIndex !== undefined && current.sourceIndex < p.index
-      ? p.versions[current.sourceIndex]?.image
+      ? p.versions[current.sourceIndex]
       : undefined
   const area = useProtection(
-    src,
+    current,
     draft,
     p.protectedIndex === p.index ? p.vehicle?.protectedAreas : undefined,
-    sourcePhoto,
+    sourceVersion,
   )
   const { lines } = area
   const working = { ...draft, lines }
@@ -2046,7 +2046,7 @@ function App() {
             {(dialog === 'scene' || (dialog === 'ai' && returnDialog === 'scene')) && (
               <div hidden={dialog !== 'scene'}>
                 <Scene
-                  parent={sourcePhoto}
+                  parent={sourceVersion?.image}
                   t={t}
                   src={src}
                   project={p.id + ':' + (p.activeView ?? 0) + ':' + p.index}

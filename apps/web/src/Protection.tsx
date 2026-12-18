@@ -5,7 +5,7 @@ import { Brush, PanelTop, ArrowLeftRight, ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LockKeyhole, LoaderCircle, ShieldAlert } from 'lucide-react'
 import { canvas, drawMask, picture, resize, type Stroke, type Matte } from './images'
-import type { Project } from './storage'
+import type { Project, Version } from './storage'
 import type { Translate } from './options'
 import './protection.css'
 
@@ -315,39 +315,42 @@ export async function batchAreas(src: string, areas: Areas) {
   const shape = presetFor(src) ?? (await locate(src)).shape
   return (draft: Draft) => automatic(shape, plan(draft), false, areas)
 }
-export function useProtection(src: string, draft: Draft, areas?: Areas, parent?: string) {
+export function useProtection(version: Version, draft: Draft, areas?: Areas, parent?: Version) {
+  const src = version.image
   const recipe = plan(draft)
   const preset = presetFor(src)
   const manual = !!draft.lines.length
   const enabled = !!recipe && !manual && !draft.unrestricted
   type Located = { shape: Shape; inherited?: boolean }
-  const [result, setResult] = useState<{
-    src: string
-    shape?: Shape
-    inherited?: boolean
-    reason?: string
-  }>()
-  const previous = useRef<{ src: string; shape: Shape } | undefined>(undefined)
-  const cache = useRef<{ src: string; task: Promise<Located> } | null>(null)
+  // The automatic mask is part of the render signature. Restore the silhouette
+  // synchronously with its version so an unsaved render stays visible on return.
+  const [shapes] = useState(() => new WeakMap<Version, Located>())
+  const [last, setLast] = useState<{ version: Version; data?: Located; reason?: string }>()
+  const result = last?.version === version ? last.data : shapes.get(version)
+  const failed = last?.version === version && !last.data
+  const cache = useRef<{ version: Version; task: Promise<Located> } | null>(null)
   const retry = () => {
     cache.current = null
-    setResult(undefined)
+    setLast(undefined)
   }
   useEffect(() => {
-    if (!enabled || preset || result?.src === src) return
+    if (!enabled || preset || result || failed) return
     let active = true
     const timer = setTimeout(() => {
-      if (cache.current?.src !== src) {
-        const prior =
-          presetFor(parent) ?? (previous.current?.src === parent ? previous.current?.shape : undefined)
-        cache.current = { src, task: locate(src, parent, prior) }
+      if (cache.current?.version !== version) {
+        const source = parent && shapes.get(parent)
+        const prior = presetFor(parent?.image) ?? (source?.inherited ? undefined : source?.shape)
+        cache.current = { version, task: locate(src, parent?.image, prior) }
       }
       cache.current.task.then(
         (data) => {
-          if (active) setResult({ src, ...data })
+          if (active) {
+            shapes.set(version, data)
+            setLast({ version, data })
+          }
         },
         (e) => {
-          if (active) setResult({ src, reason: e.message })
+          if (active) setLast({ version, reason: e.message })
         },
       )
     }, 120)
@@ -355,16 +358,13 @@ export function useProtection(src: string, draft: Draft, areas?: Areas, parent?:
       active = false
       clearTimeout(timer)
     }
-  }, [enabled, src, parent, result, preset])
-  useEffect(() => {
-    if (result?.shape && !result.inherited) previous.current = { src: result.src, shape: result.shape }
-  }, [result])
-  const shape = enabled ? (preset ?? (result?.src === src ? result.shape : undefined)) : undefined
+  }, [enabled, src, parent, version, result, preset, failed, shapes])
+  const shape = enabled ? (preset ?? result?.shape) : undefined
   const lines = useMemo(
     () => (shape ? automatic(shape, recipe, !!draft.flipSide, areas) : draft.lines),
     [shape, recipe, draft.lines, draft.flipSide, areas],
   )
-  const pending = enabled && !preset && result?.src !== src
+  const pending = enabled && !shape && !failed
   return {
     lines,
     flipped: () => (shape ? automatic(shape, recipe, !draft.flipSide, areas) : lines),
@@ -373,8 +373,8 @@ export function useProtection(src: string, draft: Draft, areas?: Areas, parent?:
     automatic: !!shape,
     available: !!recipe,
     retry,
-    reason: result?.reason,
-    inherited: result?.src === src && result.inherited,
+    reason: failed ? last.reason : undefined,
+    inherited: !!result?.inherited,
     failed: enabled && !shape && !pending,
     canFlip:
       !!shape &&
