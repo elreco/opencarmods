@@ -49,6 +49,13 @@ export function ExportPanel({
       /* Optional when storage is disabled. */
     }
   }
+  const [shop, setShop] = useState(() => {
+    try {
+      return localStorage.getItem('workshopName') || ''
+    } catch {
+      return ''
+    }
+  })
   const branding = useSignature()
   const { signed } = branding
   const source = project.versions[project.index].image
@@ -178,6 +185,37 @@ export function ExportPanel({
             <X />
           </button>
         </div>
+      )}
+      {project.index > 0 && !pending && (
+        <details className="clientSheet">
+          <summary>
+            {t('Client presentation · Before & after', 'Présentation client · Avant / après')}
+          </summary>
+          <label>
+            {t('Workshop name (optional)', 'Nom de l’atelier (facultatif)')}
+            <input maxLength={54} value={shop} onChange={(e) => setShop(e.target.value)} />
+          </label>
+          <small>
+            {t(
+              'Includes the original photo and saved changes. Workshop name saved on this device.',
+              'Inclut la photo originale et les modifications enregistrées. Nom mémorisé sur cet appareil.',
+            )}
+          </small>
+          <button
+            className="wide"
+            onClick={() => {
+              try {
+                localStorage.setItem('workshopName', shop.trim())
+              } catch {
+                /* Optional */
+              }
+              void sheet(project, project.index, t, shop.trim()).catch(() => notify(error))
+            }}
+          >
+            <FileImage />
+            {t('Download client sheet', 'Télécharger la fiche client')} · PNG
+          </button>
+        </details>
       )}
       <div className="exportFiles">
         <button onClick={() => sheet(project, project.index, t).catch(() => notify(error))}>

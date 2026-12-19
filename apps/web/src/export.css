@@ -172,3 +172,23 @@
 .exportInvite a {
   color: var(--accent-text);
 }
+
+.clientSheet {
+  background: #101114;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+.clientSheet summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.clientSheet label {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 8px;
+}
+.clientSheet button {
+  margin-top: 12px;
+}

@@ -55,6 +55,14 @@ export function Connections({
     mq.addEventListener('change', update)
     return () => mq.removeEventListener('change', update)
   }, [])
+  const keyUrl = {
+    openrouter: 'https://openrouter.ai/settings/keys',
+    openai: 'https://platform.openai.com/api-keys',
+    gemini: 'https://aistudio.google.com/apikey',
+    claude: 'https://platform.claude.com/settings/keys',
+    custom: '',
+    codex: '',
+  }[id]
   const options = modelOptions(id, list)
   const listed = options.some((option) => option.id === model)
   const unavailable = !listed
@@ -244,13 +252,49 @@ export function Connections({
                   'L’application Windows utilise le compte ChatGPT connecté à Codex sur ce PC, selon votre forfait et vos limites.',
                 )}
               </p>
-              <a target="_blank" rel="noreferrer" href="https://github.com/elreco/opencarmods#chatgpt">
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href="https://github.com/elreco/opencarmods/releases/latest"
+              >
                 {t('Windows setup', 'Installation sous Windows')} ↗
               </a>
             </div>
           )
         ) : (
           <>
+            {id === 'openrouter' && !desktop && !keys.openrouter && (
+              <>
+                <b>{t('No API key to copy', 'Aucune clé à copier')}</b>
+                <small>
+                  {t(
+                    'Sign in and return to the studio. Renders use your OpenRouter credits.',
+                    'Connectez-vous puis revenez au studio. Les rendus utilisent vos crédits OpenRouter.',
+                  )}
+                </small>
+                <button
+                  className="wide primary"
+                  disabled={saving || pending || unavailable}
+                  onClick={async () => {
+                    wait(true)
+                    try {
+                      await authorize(model)
+                    } catch {
+                      wait(false)
+                      notify(
+                        t(
+                          'Sign-in unavailable. Use an API key below.',
+                          'Connexion indisponible. Utilisez une clé ci-dessous.',
+                        ),
+                      )
+                    }
+                  }}
+                >
+                  {t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
+                  <ExternalLink />
+                </button>
+              </>
+            )}
             <div className="modelPicker">
               <label htmlFor="connectionModel">{t('Model', 'Modèle')}</label>
               <small>
@@ -295,21 +339,6 @@ export function Connections({
                 {modelNote()}
               </small>
             </div>
-            {id === 'openrouter' && !desktop && !keys.openrouter && (
-              <>
-                <button
-                  className="wide primary"
-                  disabled={saving || pending || unavailable}
-                  onClick={() => authorize(model)}
-                >
-                  {t('Continue with OpenRouter', 'Continuer avec OpenRouter')}
-                  <ExternalLink />
-                </button>
-                <div className="authAlternative">
-                  {t('or use an API key', 'ou utilisez une clé API')}
-                </div>
-              </>
-            )}
             {id === 'claude' && (!desktop || !!keys.openrouter) && (
               <>
                 <button
@@ -329,23 +358,35 @@ export function Connections({
                     'Utilise les crédits OpenRouter. Vous pouvez aussi utiliser votre clé API Anthropic.',
                   )}
                 </small>
-                <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">
-                  {t('Get an Anthropic API key', 'Obtenir une clé API Anthropic')} ↗
-                </a>
               </>
             )}
-            <label className="keyField">
-              {id === 'claude'
-                ? t('Anthropic API key', 'Clé API Anthropic')
-                : t('Personal API key', 'Clé API personnelle')}
-              <input
-                type="password"
-                autoComplete="off"
-                placeholder={keys[id] ? '••••••••••••' : 'API key'}
-                value={value}
-                onChange={(e) => input(e.target.value)}
-              />
-            </label>
+            <div className="keyEntry">
+              {keyUrl && (
+                <a href={keyUrl} target="_blank" rel="noreferrer">
+                  {t('Get a key', 'Créer une clé')} ↗
+                </a>
+              )}
+              <label className="keyField">
+                {id === 'claude'
+                  ? t('Anthropic API key', 'Clé API Anthropic')
+                  : id === 'openrouter' && !desktop && !keys.openrouter
+                    ? t('Or paste a key', 'Ou collez une clé')
+                    : t('Personal API key', 'Clé API personnelle')}
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={keys[id] ? '••••••••••••' : 'API key'}
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && value.trim() && !pending && !unavailable && model.trim())
+                      void connect()
+                  }}
+                  value={value}
+                  onChange={(e) => input(e.target.value)}
+                />
+              </label>
+            </div>
             {id === 'openai' && (
               <small className="keyNote">
                 {t(
@@ -365,37 +406,39 @@ export function Connections({
                     'Chaque requête transmet votre clé et vos images via notre relais sans stockage. Tarifs du fournisseur applicables.',
                   )}
             </small>
-            <div className="row gap-2 authActions">
-              {(keys[id] || hasKey(id)) && (
+            {(id !== 'openrouter' || desktop || keys.openrouter || value.trim()) && (
+              <div className="row gap-2 authActions">
+                {(keys[id] || hasKey(id)) && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        await forgetAccess(id)
+                        close()
+                      } catch {
+                        notify(
+                          t(
+                            'Could not remove saved connection.',
+                            'Suppression de la connexion impossible.',
+                          ),
+                        )
+                      }
+                    }}
+                  >
+                    {t('Forget', 'Oublier')}
+                  </button>
+                )}
                 <button
-                  onClick={async () => {
-                    try {
-                      await forgetAccess(id)
-                      close()
-                    } catch {
-                      notify(
-                        t(
-                          'Could not remove saved connection.',
-                          'Suppression de la connexion impossible.',
-                        ),
-                      )
-                    }
-                  }}
+                  className="primary grow"
+                  disabled={pending || unavailable || (!value.trim() && !keys[id]) || !model.trim()}
+                  onClick={() => connect()}
                 >
-                  {t('Forget', 'Oublier')}
+                  <KeyRound />
+                  {pending
+                    ? t('Connecting…', 'Connexion…')
+                    : t('Use this connection', 'Utiliser cette connexion')}
                 </button>
-              )}
-              <button
-                className="primary grow"
-                disabled={pending || unavailable || (!value.trim() && !keys[id]) || !model.trim()}
-                onClick={() => connect()}
-              >
-                <KeyRound />
-                {pending
-                  ? t('Connecting…', 'Connexion…')
-                  : t('Use this connection', 'Utiliser cette connexion')}
-              </button>
-            </div>
+              </div>
+            )}
           </>
         )}
       </section>

@@ -82,7 +82,7 @@ export function replay(p: Project, index: number, extra?: Build) {
   return { build, gap }
 }
 
-export async function sheet(p: Project, index: number, t: Translate) {
+export async function sheet(p: Project, index: number, t: Translate, workshop?: string) {
   const v = p.versions[index]
   const img = await picture(v.image)
   const { build } = replay(p, index)
@@ -112,14 +112,40 @@ export async function sheet(p: Project, index: number, t: Translate) {
     30,
     '#c7c9cd',
   )
-  const scale = Math.min(1272 / img.width, 665 / img.height)
-  g.drawImage(
-    img,
-    (1400 - img.width * scale) / 2,
-    247 + (665 - img.height * scale) / 2,
-    img.width * scale,
-    img.height * scale,
-  )
+  if (workshop !== undefined) {
+    const original = await picture(p.versions[0].image)
+    if (workshop) {
+      g.textAlign = 'center'
+      text(workshop, 74, 26, '#fff', 700, 640)
+      g.textAlign = 'left'
+    }
+    const scale = Math.min(
+      624 / Math.max(original.width, img.width),
+      600 / Math.max(original.height, img.height),
+    )
+    ;[original, img].forEach((photo, i) => {
+      const x = 64 + i * 648
+      const w = photo.width * scale,
+        h = photo.height * scale
+      g.drawImage(photo, x + (624 - w) / 2, 247 + (600 - h) / 2, w, h)
+      text(
+        i ? t('AFTER · AI CONCEPT', 'APRÈS · SIMULATION IA') : t('BEFORE', 'AVANT'),
+        893,
+        22,
+        '#c7c9cd',
+        x,
+      )
+    })
+  } else {
+    const scale = Math.min(1272 / img.width, 665 / img.height)
+    g.drawImage(
+      img,
+      (1400 - img.width * scale) / 2,
+      247 + (665 - img.height * scale) / 2,
+      img.width * scale,
+      img.height * scale,
+    )
+  }
   text(t('SAVED SETTINGS', 'RÉGLAGES ENREGISTRÉS'), 972, 22, '#ff8551')
   ;(lines.length ? lines : [v.name]).forEach((line, i) => {
     const y = 1025 + i * 64
@@ -139,5 +165,5 @@ export async function sheet(p: Project, index: number, t: Translate) {
   text('opencarmods.fly.dev', c.height - 48, 22, '#e1e4eb', 1336)
   const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'))
   if (!blob) throw Error()
-  save(blob, 'OpenCarMods-' + index + '.png')
+  save(blob, (workshop === undefined ? 'OpenCarMods-' : 'OpenCarMods-client-') + index + '.png')
 }

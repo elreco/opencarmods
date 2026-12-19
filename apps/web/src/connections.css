@@ -108,19 +108,22 @@
 .providerPanel #connectionModel > span {
   display: flex;
 }
-.providerPanel .authAlternative {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--quiet);
-  font-size: 11px;
+.keyEntry {
+  position: relative;
 }
-.authAlternative:before,
-.authAlternative:after {
-  content: '';
-  height: 1px;
-  background: var(--edge);
-  flex: 1;
+.keyEntry > a {
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: #ff9165;
+  font-size: 12px;
+}
+.keyEntry > a:hover {
+  text-decoration: underline;
+}
+.keyEntry .keyField {
+  display: grid;
+  gap: 8px;
 }
 .providerPanel .authActions {
   margin-top: auto;

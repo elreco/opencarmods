@@ -74,6 +74,12 @@ Open **Shop** in the header, or choose **Browse catalog** in Wheels, Wrap, Body 
 - **Shopping list** lets you add products from the draft or current render, adjust quantities and prices, and download CSV subtotals by currency. Unknown prices remain visible.
 - [Catalog sources, pack format and matching rules](catalog.md)
 
+## Show a build to a client
+
+On the web, choose **Connect AI → Continue with OpenRouter** to authorize your account without copying a key. Renders use your provider credits. On a shared computer, remove the connection with **Forget** after your session.
+
+Save the render as a version, then open **Export → Client presentation · Before & after**. Optionally add your workshop name and download the PNG. It pairs the original photo with the selected version and lists saved changes. Check for visible plates or personal details before sharing. The workshop name stays in this browser. Exporting uses no AI credits.
+
 ## Bring your own AI
 
 Open **Connect AI**, choose a provider and select a model. The same model handles automatic and one-off renders. OpenRouter checks a curated shortlist against its live catalog, with a built-in offline fallback. Your selection survives the authorization redirect. Other providers use curated lists, and access depends on your account.

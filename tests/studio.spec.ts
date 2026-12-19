@@ -66,6 +66,13 @@ test('Generate, save, reopen, compare and export', async ({ page }) => {
   await page.getByText('Download image').click()
   const png = await download
   expect(png.suggestedFilename()).toMatch(/png$/)
+  await page.getByText('Client presentation · Before & after').click()
+  await page.getByLabel('Workshop name (optional)').fill('Studio 42')
+  const client = page.waitForEvent('download')
+  await page.getByText('Download client sheet', { exact: false }).click()
+  const sheet = await client
+  expect(sheet.suggestedFilename()).toMatch(/^OpenCarMods-client-\d+\.png$/)
+  expect((await readFile(await sheet.path())).readUInt32BE(16)).toBe(1400)
   const saved = page.waitForEvent('download')
   await page.getByText('Save project file').click()
   const path = await (await saved).path()
@@ -524,6 +531,11 @@ test('Model picker stays usable offline and sends the selected model', async ({ 
   const picker = page.getByRole('combobox', { name: 'Model', exact: true })
   const providers = page.locator('.providers')
   await expect(page.getByText(/Built-in list/)).toBeVisible()
+  await expect(page.getByText('No API key to copy')).toBeVisible()
+  await expect(page.getByText('Get a key', { exact: false })).toHaveAttribute(
+    'href',
+    'https://openrouter.ai/settings/keys',
+  )
   await picker.click()
   await expect(page.getByRole('option')).not.toHaveCount(0)
   await page.keyboard.press('Escape')
