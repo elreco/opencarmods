@@ -82,7 +82,11 @@ export function replay(p: Project, index: number, extra?: Build) {
   return { build, gap }
 }
 
-export async function sheet(p: Project, index: number, t: Translate, workshop?: string) {
+export type Workshop = { name: string; contact: string; logo: string }
+export async function sheet(p: Project, index: number, t: Translate) {
+  save(await sheetImage(p, index, t), 'OpenCarMods-' + index + '.png')
+}
+export async function sheetImage(p: Project, index: number, t: Translate, workshop?: Workshop) {
   const v = p.versions[index]
   const img = await picture(v.image)
   const { build } = replay(p, index)
@@ -101,7 +105,17 @@ export async function sheet(p: Project, index: number, t: Translate, workshop?: 
     g.fillStyle = color
     g.fillText(s, x, y, max)
   }
-  wordmark(g, await brandMark(), 62, 65, 34)
+  if (!workshop) wordmark(g, await brandMark(), 62, 65, 34)
+  else {
+    let x = 64
+    if (workshop.logo) {
+      const logo = await picture(workshop.logo)
+      const ratio = Math.min(196 / logo.width, 76 / logo.height)
+      g.drawImage(logo, x, 65 - (logo.height * ratio) / 2, logo.width * ratio, logo.height * ratio)
+      x += logo.width * ratio + 22
+    }
+    text(workshop.name, 76, 34, '#fff', x, 940 - x)
+  }
   g.textAlign = 'right'
   text(t('BUILD SHEET', 'FICHE DE PRÉPARATION'), 74, 22, '#ff8551', 1336)
   g.textAlign = 'left'
@@ -114,11 +128,6 @@ export async function sheet(p: Project, index: number, t: Translate, workshop?: 
   )
   if (workshop !== undefined) {
     const original = await picture(p.versions[0].image)
-    if (workshop) {
-      g.textAlign = 'center'
-      text(workshop, 74, 26, '#fff', 700, 640)
-      g.textAlign = 'left'
-    }
     const scale = Math.min(
       624 / Math.max(original.width, img.width),
       600 / Math.max(original.height, img.height),
@@ -160,10 +169,12 @@ export async function sheet(p: Project, index: number, t: Translate, workshop?: 
     c.height - 48,
     20,
     '#a1a5ac',
+    64,
+    740,
   )
   g.textAlign = 'right'
-  text('opencarmods.fly.dev', c.height - 48, 22, '#e1e4eb', 1336)
+  text(workshop ? workshop.contact : 'opencarmods.fly.dev', c.height - 48, 22, '#e1e4eb', 1336, 490)
   const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'))
   if (!blob) throw Error()
-  save(blob, (workshop === undefined ? 'OpenCarMods-' : 'OpenCarMods-client-') + index + '.png')
+  return blob
 }

@@ -10,8 +10,8 @@ import {
   ChevronRight,
   LoaderCircle,
 } from 'lucide-react'
-import { sheet } from './garage'
-import { exported, save } from './images'
+import { sheet, sheetImage, type Workshop } from './garage'
+import { exported, save, readPhoto } from './images'
 import { archive, type Project } from './storage'
 import type { Translate } from './options'
 import './export.css'
@@ -49,13 +49,6 @@ export function ExportPanel({
       /* Optional when storage is disabled. */
     }
   }
-  const [shop, setShop] = useState(() => {
-    try {
-      return localStorage.getItem('workshopName') || ''
-    } catch {
-      return ''
-    }
-  })
   const branding = useSignature()
   const { signed } = branding
   const source = project.versions[project.index].image
@@ -186,37 +179,7 @@ export function ExportPanel({
           </button>
         </div>
       )}
-      {project.index > 0 && !pending && (
-        <details className="clientSheet">
-          <summary>
-            {t('Client presentation · Before & after', 'Présentation client · Avant / après')}
-          </summary>
-          <label>
-            {t('Workshop name (optional)', 'Nom de l’atelier (facultatif)')}
-            <input maxLength={54} value={shop} onChange={(e) => setShop(e.target.value)} />
-          </label>
-          <small>
-            {t(
-              'Includes the original photo and saved changes. Workshop name saved on this device.',
-              'Inclut la photo originale et les modifications enregistrées. Nom mémorisé sur cet appareil.',
-            )}
-          </small>
-          <button
-            className="wide"
-            onClick={() => {
-              try {
-                localStorage.setItem('workshopName', shop.trim())
-              } catch {
-                /* Optional */
-              }
-              void sheet(project, project.index, t, shop.trim()).catch(() => notify(error))
-            }}
-          >
-            <FileImage />
-            {t('Download client sheet', 'Télécharger la fiche client')} · PNG
-          </button>
-        </details>
-      )}
+      {project.index > 0 && !pending && <ClientSheet project={project} t={t} notify={notify} />}
       <div className="exportFiles">
         <button onClick={() => sheet(project, project.index, t).catch(() => notify(error))}>
           <FileImage />
@@ -253,5 +216,159 @@ export function ExportPanel({
         )}
       </small>
     </div>
+  )
+}
+
+function ClientSheet({
+  project,
+  t,
+  notify,
+}: {
+  project: Project
+  t: Translate
+  notify: (message: string) => void
+}) {
+  const empty = { name: '', contact: '', logo: '' }
+  const [shop, setShop] = useState<Workshop>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('clientBrand') || 'null')
+      if (!raw) return { ...empty, name: localStorage.getItem('workshopName') || '' }
+      return {
+        name: String(raw.name || '').slice(0, 54),
+        contact: String(raw.contact || '').slice(0, 60),
+        logo:
+          typeof raw.logo === 'string' && raw.logo.startsWith('data:image/webp;base64,') ? raw.logo : '',
+      }
+    } catch {
+      return empty
+    }
+  })
+  const [open, show] = useState(false)
+  const [busy, wait] = useState(false)
+  const [preview, setPreview] = useState<{ blob: Blob; url: string; brand: Workshop; source: Project }>()
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false,
+      url = ''
+    const timer = setTimeout(() => {
+      sheetImage(project, project.index, t, shop)
+        .then((blob) => {
+          if (cancelled) return
+          url = URL.createObjectURL(blob)
+          setPreview({ blob, url, brand: shop, source: project })
+        })
+        .catch(() => {
+          if (!cancelled) notify(t('Preview unavailable', 'Aperçu indisponible'))
+        })
+    }, 240)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [open, project, shop, t, notify])
+  const ready =
+    open && !busy && preview?.brand === shop && preview.source === project ? preview : undefined
+  return (
+    <details
+      className="clientSheet"
+      onToggle={(e) => {
+        show(e.currentTarget.open)
+        setPreview(undefined)
+      }}
+    >
+      <summary>
+        {t('Client presentation · Before & after', 'Présentation client · Avant / après')}
+      </summary>
+      <small>
+        {t(
+          'White-label PNG with the original photo. Your branding is saved on this device when you download.',
+          'PNG en marque blanche avec la photo originale. Votre identité est mémorisée sur cet appareil au téléchargement.',
+        )}
+      </small>
+      <label>
+        {t('Workshop name (optional)', 'Nom de l’atelier (facultatif)')}
+        <input
+          maxLength={54}
+          value={shop.name}
+          onChange={(e) => setShop({ ...shop, name: e.target.value })}
+        />
+      </label>
+      <label>
+        {t('Website or phone', 'Site ou téléphone')}
+        <input
+          maxLength={60}
+          value={shop.contact}
+          onChange={(e) => setShop({ ...shop, contact: e.target.value })}
+        />
+      </label>
+      <div className="shopTools">
+        <label>
+          {shop.logo ? t('Replace logo', 'Changer le logo') : t('Add logo', 'Ajouter un logo')}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={busy}
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              wait(true)
+              try {
+                const logo = await readPhoto(file, 480)
+                setShop((prev) => ({ ...prev, logo }))
+              } catch {
+                notify(t('Choose a PNG, JPEG or WebP logo', 'Choisissez un logo PNG, JPEG ou WebP'))
+              } finally {
+                wait(false)
+              }
+            }}
+          />
+        </label>
+        {shop.logo && (
+          <button disabled={busy} onClick={() => setShop({ ...shop, logo: '' })}>
+            {t('Remove logo', 'Retirer le logo')}
+          </button>
+        )}
+        <button
+          disabled={busy}
+          onClick={() => {
+            setShop(empty)
+            try {
+              localStorage.removeItem('clientBrand')
+              localStorage.removeItem('workshopName')
+            } catch {
+              notify(t('Could not clear storage', 'Effacement impossible'))
+            }
+          }}
+        >
+          {t('Clear branding', 'Effacer la marque')}
+        </button>
+      </div>
+      {ready && (
+        <img
+          className="sheetSample"
+          src={ready.url}
+          alt={t('Client sheet preview', 'Aperçu de la fiche client')}
+        />
+      )}
+      <button
+        className="wide"
+        disabled={!ready}
+        onClick={() => {
+          if (!ready) return
+          try {
+            localStorage.setItem('clientBrand', JSON.stringify(shop))
+            localStorage.removeItem('workshopName')
+          } catch {
+            notify(t('Branding not saved on device', 'Identité non mémorisée sur cet appareil'))
+          }
+          save(ready.blob, 'client-' + project.index + '.png')
+        }}
+      >
+        <FileImage />
+        {t('Download client sheet', 'Télécharger la fiche client')} · PNG
+      </button>
+    </details>
   )
 }

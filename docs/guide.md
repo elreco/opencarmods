@@ -78,7 +78,7 @@ Open **Shop** in the header, or choose **Browse catalog** in Wheels, Wrap, Body 
 
 On the web, choose **Connect AI → Continue with OpenRouter** to authorize your account without copying a key. Renders use your provider credits. On a shared computer, remove the connection with **Forget** after your session.
 
-Save the render as a version, then open **Export → Client presentation · Before & after**. Optionally add your workshop name and download the PNG. It pairs the original photo with the selected version and lists saved changes. Check for visible plates or personal details before sharing. The workshop name stays in this browser. Exporting uses no AI credits.
+Save the render as a version, then open **Export → Client presentation · Before & after**. Add a logo, shop name and contact details, check the preview and download the white-label PNG. The studio itself and standard build sheets retain OpenCarMods branding. It pairs the original photo with the selected version and lists saved changes. Check for visible plates or personal details before sharing. Branding stays in this browser. Use Clear branding on a shared computer. Exporting uses no AI credits.
 
 ## Bring your own AI
 

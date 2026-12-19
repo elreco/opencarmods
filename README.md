@@ -52,11 +52,13 @@ BMW photos by Damian B Oh · [Video and gallery credits · CC BY-SA 4.0](docs/as
 
 No OpenCarMods account required. Projects stay on your device. AI renders send photos to [your chosen provider](docs/guide.md#bring-your-own-ai) and may cost credits.
 
-## For wrap shops
+<a id="for-wrap-shops"></a>
+
+## For automotive shops
 
 [View a sample client sheet](docs/demo/workshop.png) · [Try the three-angle BMW demo](https://opencarmods.fly.dev/try/?from=github)
 
-Save a version, then choose **Export → Client presentation** to put your shop name on a before-and-after. Use a physical film sample for final color approval.
+Save a version, then choose **Export → Client presentation** to export a white-label PNG with your logo, shop name and contact details. Use a physical film sample for final color approval.
 
 ## Self-host
 
