@@ -1,8 +1,9 @@
 <h1 align="center"><img src="apps/web/public/mark.svg" width="42" alt=""> OpenCarMods</h1>
 
 <p align="center">
-  <strong>Preview car mods on your own photos with AI.</strong><br>
-  Free, open-source virtual tuning for the web and Windows.
+  <strong>Customize your car inside and out, starting with a photo.</strong><br>
+  Try styles with AI, compare versions and see your build from multiple angles.<br>
+  Free, open source and self-hostable.
 </p>
 
 <p align="center">
