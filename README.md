@@ -52,6 +52,12 @@ BMW photos by Damian B Oh · [Video and gallery credits · CC BY-SA 4.0](docs/as
 
 No OpenCarMods account required. Projects stay on your device. AI renders send photos to [your chosen provider](docs/guide.md#bring-your-own-ai) and may cost credits.
 
+## For wrap shops
+
+[View a sample client sheet](docs/demo/workshop.png) · [Try the three-angle BMW demo](https://opencarmods.fly.dev/try/?from=github)
+
+Save a version, then choose **Export → Client presentation** to put your shop name on a before-and-after. Use a physical film sample for final color approval.
+
 ## Self-host
 
 From a clone with Node.js 22.16 or later, run `npm ci`, `npm run build` and `npm start`. Open [localhost:8080](http://localhost:8080).
