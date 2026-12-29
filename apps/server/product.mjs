@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { productSchema, products, webLink } from '../../packages/core/parts.mjs'
 
 // Construct a new request only for a public product route on a fixed origin.
@@ -37,7 +36,18 @@ export async function read(transport, url, signal, limit, types) {
     if (size > limit) throw Error('Size')
     chunks.push(chunk)
   }
-  return { data: Buffer.concat(chunks), type, headers: res.headers }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
+  // Node's Fastify expects Buffer for binary responses; Workers accepts Uint8Array.
+  return { data: typeof Buffer === 'undefined' ? bytes : Buffer.from(bytes.buffer), type, headers: res.headers }
+}
+function base64(bytes) {
+  if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('base64')
+  if (typeof bytes.toBase64 === 'function') return bytes.toBase64()
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768))
+  return btoa(binary)
 }
 function tags(html) {
   const result = new Map()
@@ -50,7 +60,7 @@ function tags(html) {
 }
 export async function fetchProduct(transport, url, signal) {
   const { data } = await read(transport, url, signal, 1800000, ['text/html'])
-  const html = data.toString('utf8')
+  const html = new TextDecoder().decode(data)
   const meta = tags(html)
   const japanese = url.startsWith(enkei + '/')
   const wheel = japanese || url.startsWith(oz + '/')
@@ -80,7 +90,7 @@ export async function fetchProduct(transport, url, signal) {
     ).matchAll(/(\d{2})"/g),
   ].map((m) => Number(m[1]))
   const item = productSchema.parse({
-    id: randomUUID(),
+    id: crypto.randomUUID(),
     brand: japanese ? 'Enkei' : wheel ? 'OZ Racing' : 'Maxton Design',
     url,
     name,
@@ -108,7 +118,7 @@ export async function fetchProduct(transport, url, signal) {
         4000000,
         ['image/png', 'image/webp', 'image/jpeg'],
       )
-      image = 'data:' + asset.type + ';base64,' + asset.data.toString('base64')
+      image = 'data:' + asset.type + ';base64,' + base64(asset.data)
     }
   } catch {
     /* Keep the editable product even if its photo is missing. */

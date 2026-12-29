@@ -173,7 +173,7 @@ export async function sheetImage(p: Project, index: number, t: Translate, worksh
     740,
   )
   g.textAlign = 'right'
-  text(workshop ? workshop.contact : 'opencarmods.fly.dev', c.height - 48, 22, '#e1e4eb', 1336, 490)
+  text(workshop ? workshop.contact : location.host || 'OpenCarMods', c.height - 48, 22, '#e1e4eb', 1336, 490)
   const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'))
   if (!blob) throw Error()
   return blob

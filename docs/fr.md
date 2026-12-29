@@ -1,6 +1,6 @@
 # OpenCarMods en français
 
-[Ouvrir le studio](https://opencarmods.fly.dev) · [Démo vidéo · 52 s](https://github.com/elreco/opencarmods#readme) · [Installation](#auto-hébergement) · [GitHub](https://github.com/elreco/opencarmods)
+[Ouvrir le studio](https://opencarmods.alexandrelecorre-pro.chatgpt.site) · [Démo vidéo · 52 s](https://github.com/elreco/opencarmods#readme) · [Installation](#auto-hébergement) · [GitHub](https://github.com/elreco/opencarmods)
 
 Cliquez sur **EN** pour passer en français. Aucune inscription à OpenCarMods n’est nécessaire.
 
@@ -107,7 +107,7 @@ Sur le web, après vos modifications, ouvrez **ChatGPT → Préparer le transfer
 
 Sous Windows, téléchargez le [ZIP x64 non signé](https://github.com/elreco/opencarmods/releases/latest), comparez son empreinte SHA-256 avec `SHA256SUMS.txt` via `Get-FileHash` dans PowerShell, décompressez tout le dossier et lancez `OpenCarMods.exe`.
 
-Le studio facultatif détecte la session ChatGPT de Codex sur le PC. Installez Codex et connectez-vous. Pour compiler le studio avec Node.js 22.16 ou supérieur, lancez `npm ci` puis `npm run desktop:build`. Ouvrez ensuite **OpenCarMods.cmd**. Aucun jumelage à faire. La génération dépend des droits du compte. Codex peut conserver les images. Les autres fournisseurs utilisent le relais public Fly.io, sauf OpenRouter qui reçoit les requêtes directement.
+Le studio facultatif détecte la session ChatGPT de Codex sur le PC. Installez Codex et connectez-vous. Pour compiler le studio avec Node.js 22.16 ou supérieur, lancez `npm ci` puis `npm run desktop:build`. Ouvrez ensuite **OpenCarMods.cmd**. Aucun jumelage à faire. La génération dépend des droits du compte. Codex peut conserver les images. Les autres fournisseurs utilisent le relais public OpenCarMods, sauf OpenRouter qui reçoit les requêtes directement.
 
 Chaque version conserve son garage et ses clés séparément. Utilisez un fichier .opencarmods pour transférer un projet. Les clés restent sur l’appareil.
 

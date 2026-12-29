@@ -1,14 +1,14 @@
 # OpenCarMods guide
 
-[Open the studio](https://opencarmods.fly.dev) · [Overview](../README.md) · [Français](fr.md) · [Windows](https://github.com/elreco/opencarmods/releases/latest)
+[Open the studio](https://opencarmods.alexandrelecorre-pro.chatgpt.site) · [Overview](../README.md) · [Français](fr.md) · [Windows](https://github.com/elreco/opencarmods/releases/latest)
 
 [Try it in one minute](#try-it-in-one-minute) · [One car, multiple views](#one-car-multiple-views) · [Find a direction](#find-a-direction) · [Exterior and interior in one project](#exterior-and-interior-in-one-project) · [Keep the car or the finish](#keep-the-car-or-the-finish) · [Parts & budget](#parts--budget) · [Bring your own AI](#bring-your-own-ai) · [ChatGPT](#chatgpt) · [Self-host](#self-host) · [Project notes](#project-notes)
 
 ## Try it in one minute
 
-The [three-angle M4 comparison](https://opencarmods.fly.dev/try/?from=github) loads saved photos without a model or API key. Share copies the selected angle and slider position, or opens the device share sheet. No project data is included.
+The [three-angle M4 comparison](https://opencarmods.alexandrelecorre-pro.chatgpt.site/try/?from=github) loads saved photos without a model or API key. Share copies the selected angle and slider position, or opens the device share sheet. No project data is included.
 
-On the public Fly.io comparison page only, each first action per page load (open, compare, GitHub link, studio link, share) sends a fixed action and channel label to the same host for counting in Fly logs. The app logs no IP address, referrer, photo, identifier or free text for those events. Do Not Track and Global Privacy Control disable them. Counts represent actions, not unique visitors or GitHub stars. Self-hosted copies and the studio send no such events.
+The current hosted comparison page runs without a visitor account or an API key and does not send the former Fly.io comparison count events. The studio stores projects and saved connections locally. If you request an AI render using a provider other than OpenRouter, the photo and your provided key are relayed through the hosted OpenCarMods server to your selected provider; no app-side storage or request-content logging is used. Your provider may charge for generation.
 
 1. Choose a photo from your library or camera, drop a photo into the studio, paste with Ctrl/⌘ + V, or use the demo. Check the framing and orientation before importing. The three demo versions are existing photos.
 2. Select a paint color and finish, then choose wheels and a suspension setup. **Your build** updates immediately. Each category keeps its own settings. Use **Add details** to refine selected changes, for example “keep the mirror caps black”.
@@ -116,7 +116,7 @@ npm run desktop:build
 
 Open `apps/desktop/dist/OpenCarMods/OpenCarMods.exe` or double-click `OpenCarMods.cmd`. Keep the executable with its adjacent files. The app detects your Codex session and runs the [Codex App Server](https://developers.openai.com/codex/app-server) over standard input and output. If needed, use **ChatGPT · Codex → Continue with ChatGPT**. Image availability depends on your plan, installed Codex version and quota. Codex may keep generated images. Set `CODEX_BIN` to override the executable and `OCM_RENDER_DIR` to choose a render location. Windows uses drive D when available.
 
-The app and site have separate local garages and saved connections. Transfer projects with an exported .opencarmods file. The desktop app uses the public Fly.io relay for supported stores and API providers other than OpenRouter, which receives direct requests. Codex handles its own requests. Download a newer release or rebuild from source to update.
+The app and site have separate local garages and saved connections. Transfer projects with an exported .opencarmods file. The desktop app uses the public OpenCarMods relay for supported stores and API providers other than OpenRouter, which receives direct requests. Codex handles its own requests. Download a newer release or rebuild from source to update.
 
 ## Self-host
 

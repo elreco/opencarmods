@@ -9,3 +9,6 @@ playwright-report/
 *.opencarmods
 *.tsbuildinfo
 .DS_Store
+
+/apps/edge/assets.generated.mjs
+/dist/
