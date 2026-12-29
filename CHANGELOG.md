@@ -14,7 +14,7 @@
 
 ## 1.2.0 – 2026-12-18
 
-[Open the studio](https://opencarmods.alexandrelecorre-pro.chatgpt.site) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)
+[Open the studio](https://opencarmods.reacloud.app) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)
 
 ### Interior studio
 
@@ -35,7 +35,7 @@ The optional Windows x64 archive is unsigned. Extract the complete folder before
 
 ## 1.1.0 – 2026-12-18
 
-[Open the studio](https://opencarmods.alexandrelecorre-pro.chatgpt.site) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)
+[Open the studio](https://opencarmods.reacloud.app) · [Guide en français](https://github.com/elreco/opencarmods/blob/main/docs/fr.md)
 
 ### Build once, compare angles
 

@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://opencarmods.alexandrelecorre-pro.chatgpt.site"><strong>Open the studio</strong></a> ·
+  <a href="https://opencarmods.reacloud.app"><strong>Open the studio</strong></a> ·
   <a href="https://github.com/elreco/opencarmods/releases/latest">Windows</a> ·
   <a href="#self-host">Self-host</a> ·
   <a href="docs/guide.md">Guide</a> ·
@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/5d2aa00b-6886-4ffb-9ca5-ca58558f6ed0
 
 [Share your own before/after in the community garage](https://github.com/elreco/opencarmods/discussions/6)
 
-**Try the before/after slider without an API key** · [BMW M4](https://opencarmods.alexandrelecorre-pro.chatgpt.site/try/?from=github) · [Porsche 911 GT3](https://opencarmods.alexandrelecorre-pro.chatgpt.site/?demo=911)
+**Try the before/after slider without an API key** · [BMW M4](https://opencarmods.reacloud.app/try/?from=github) · [Porsche 911 GT3](https://opencarmods.reacloud.app/?demo=911)
 
 **Before** · Aventurin Red Metallic and black wheels
 
@@ -48,7 +48,7 @@ BMW photos by Damian B Oh · [Video and gallery credits · CC BY-SA 4.0](docs/as
 2. **Pick a style** or try a wrap, wheels, body kit or upholstery from a reference photo.
 3. **Compare versions**, apply your favorite look to other angles and export a before-and-after image.
 
-[![Compare silver and orange paint on the studio’s demo Porsche using the split slider](docs/studio.jpg)](https://opencarmods.alexandrelecorre-pro.chatgpt.site)
+[![Compare silver and orange paint on the studio’s demo Porsche using the split slider](docs/studio.jpg)](https://opencarmods.reacloud.app)
 
 No OpenCarMods account required. Projects stay on your device. AI renders send photos to [your chosen provider](docs/guide.md#bring-your-own-ai) and may cost credits.
 
@@ -56,7 +56,7 @@ No OpenCarMods account required. Projects stay on your device. AI renders send p
 
 ## For automotive shops
 
-[View a sample client sheet](docs/demo/workshop.png) · [Try the three-angle BMW demo](https://opencarmods.alexandrelecorre-pro.chatgpt.site/try/?from=github)
+[View a sample client sheet](docs/demo/workshop.png) · [Try the three-angle BMW demo](https://opencarmods.reacloud.app/try/?from=github)
 
 Save a version, then choose **Export → Client presentation** to export a white-label PNG with your logo, shop name and contact details. Use a physical film sample for final color approval.
 

@@ -1,12 +1,12 @@
 # OpenCarMods guide
 
-[Open the studio](https://opencarmods.alexandrelecorre-pro.chatgpt.site) · [Overview](../README.md) · [Français](fr.md) · [Windows](https://github.com/elreco/opencarmods/releases/latest)
+[Open the studio](https://opencarmods.reacloud.app) · [Overview](../README.md) · [Français](fr.md) · [Windows](https://github.com/elreco/opencarmods/releases/latest)
 
 [Try it in one minute](#try-it-in-one-minute) · [One car, multiple views](#one-car-multiple-views) · [Find a direction](#find-a-direction) · [Exterior and interior in one project](#exterior-and-interior-in-one-project) · [Keep the car or the finish](#keep-the-car-or-the-finish) · [Parts & budget](#parts--budget) · [Bring your own AI](#bring-your-own-ai) · [ChatGPT](#chatgpt) · [Self-host](#self-host) · [Project notes](#project-notes)
 
 ## Try it in one minute
 
-The [three-angle M4 comparison](https://opencarmods.alexandrelecorre-pro.chatgpt.site/try/?from=github) loads saved photos without a model or API key. Share copies the selected angle and slider position, or opens the device share sheet. No project data is included.
+The [three-angle M4 comparison](https://opencarmods.reacloud.app/try/?from=github) loads saved photos without a model or API key. Share copies the selected angle and slider position, or opens the device share sheet. No project data is included.
 
 The current hosted comparison page runs without a visitor account or an API key and does not send the former Fly.io comparison count events. The studio stores projects and saved connections locally. If you request an AI render using a provider other than OpenRouter, the photo and your provided key are relayed through the hosted OpenCarMods server to your selected provider; no app-side storage or request-content logging is used. Your provider may charge for generation.
 

@@ -72,7 +72,7 @@ async function local(req) {
     const read = u.pathname === '/api/providers' || u.pathname === '/api/part-photo'
     if (req.method !== (read ? 'GET' : 'POST')) return new Response(null, { status: 405 })
     return fetch(
-      'https://opencarmods.alexandrelecorre-pro.chatgpt.site' + u.pathname + (u.pathname === '/api/part-photo' ? u.search : ''),
+      'https://opencarmods.reacloud.app' + u.pathname + (u.pathname === '/api/part-photo' ? u.search : ''),
       {
         method: req.method,
         headers: { 'content-type': 'application/json' },
